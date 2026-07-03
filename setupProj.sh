@@ -9,12 +9,12 @@ source /opt/Xilinx/Vivado/2024.2/.settings64-Vivado.sh
 # # And upgrade the PetaLinux eSDK with Update1:
 # # petalinux-upgrade -u http://petalinux.xilinx.com/sswreleases/rel-v2022/sdkupdate/2022.1_update1/ -p "aarch64" --wget-args "--wait 1 -nH --cut-dirs=4"
 
-# function build_kria_kr260_boardaware3() {
-#   local DIR_ORIGIN=$(pwd)
-#   cd $DIR_PETALINUX_COMMON/Kria_KR260_boardaware3/scripts
-#   date;time tclsh build_targets.tcl
-#   cd $DIR_ORIGIN
-# }
+function build_kria_kr260_boardaware3() {
+  local DIR_ORIGIN=$(pwd)
+  cd $DIR_PETALINUX_COMMON/Kria_KR260_boardaware3/scripts
+  date;time tclsh build_targets.tcl
+  cd $DIR_ORIGIN
+}
 
 # function create_petalinux_project() {
 #   local DIR_ORIGIN=$(pwd)

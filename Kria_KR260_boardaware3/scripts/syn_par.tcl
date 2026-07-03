@@ -1,5 +1,5 @@
-if { [catch {set DIR_PETALINUX_COMMON $::env(DIR_PETALINUX_COMMON)}] } {
-    puts stderr "*** ERROR please set environment var DIR_PETALINUX_COMMON to path of checked out location on your machine"
+if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
+    puts stderr "*** ERROR please set environment var DIR_YOCTO_COMMON to path of checked out location on your machine"
     exit 1
 }
 
@@ -1244,7 +1244,7 @@ report_utilization -hierarchical  -file util_hier.txt
 
 # Export xsa
 update_compile_order -fileset sources_1
-set_property pfm_name {vendor:lib:myplatform:1.0} [get_files -all "$DIR_PETALINUX_COMMON/Kria_KR260_boardaware3/syn/syn.srcs/sources_1/bd/design_1/design_1.bd"]
+set_property pfm_name {vendor:lib:myplatform:1.0} [get_files -all "$DIR_YOCTO_COMMON/Kria_KR260_boardaware3/syn/syn.srcs/sources_1/bd/design_1/design_1.bd"]
 set_property platform.uses_pr {false} [current_project]
 write_hw_platform -hw -include_bit -force -file design_1_wrapper.xsa
 
