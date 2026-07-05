@@ -26,9 +26,8 @@ source ~/.bashrc
 
 Create your project directory and initialize the Yocto manifest for the Xilinx 2024.2 release.
 ```
-
-mkdir -p ~/kr260_yocto
-cd ~/kr260_yocto
+mkdir -p $DIR_YOCTO_COMMON/kr260_yocto
+cd $DIR_YOCTO_COMMON/kr260_yocto
 repo init -u https://github.com/Xilinx/yocto-manifests.git -b rel-v2024.2
 repo sync
 ```
@@ -99,4 +98,31 @@ reset
 * Add the following to `build/conf/local.conf`
 ```
 EXTRA_IMAGE_FEATURES += "ssh-server-dropbear"
+```
+
+
+
+
+
+
+### Setup NFS Server on Ubuntu
+* 1. Install the server
+```
+sudo apt install nfs-kernel-server
+```
+* 2. Create a landing zone and unpack your Yocto rootfs tarball
+```
+DIR_KR260_YOCTO=${HOME}/kr260_yocto
+cd ${DIR_KR260_YOCTO}/build/tmp/deploy/images/k26-smk-kr
+sudo mkdir -p /srv/nfs/kr260_rootfs
+sudo tar -xvf core-image-minimal-k26-smk-kr.rootfs.tar.gz -C /srv/nfs/kr260_rootfs/
+```
+* 3. Export the folder by adding this line to /etc/exports
+* (Replace with your actual subnet or specific target IP)
+```
+/srv/nfs/kr260_rootfs  192.168.0.50(rw,no_root_squash,no_subtree_check,sync)
+```
+# 4. Restart the service
+```
+sudo systemctl restart nfs-kernel-server
 ```
