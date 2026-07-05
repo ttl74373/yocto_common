@@ -117,6 +117,31 @@ function build_all() {
   echo ">>> Build Complete! Images are located in $DIR_KR260_YOCTO/build/tmp/deploy/images/kria-kr260/"
 }
 
+# date; time bitbake core-image-minimal 
+function build_yocto() {
+  IMAGE="core-image-minimal"
+  TFTP_DIR="/var/lib/tftpboot/Kria_KR260_yocto"
+  sudo mkdir -p $TFTP_DIR
+  BUILD_DIR="build"
+  DEPLOY_DIR="$DIR_KR260_YOCTO/$BUILD_DIR/tmp/deploy/images/k26-smk-kr"
+  echo "🚀 Setting up Yocto environment..."
+  # Source the Yocto environment script
+  # source sources/poky/oe-init-build-env $BUILD_DIR
+  echo "🔨 Starting BitBake build for $IMAGE..."
+  # date; time bitbake $IMAGE
+  echo "📦 Deploying build artifacts to TFTP..."
+  if [ -d "$TFTP_DIR" ]; then
+    # cp -v $DEPLOY_DIR/{image.ub,boot.scr} $TFTP_DIR/
+    sudo cp -v $DEPLOY_DIR/{Image,system.dtb,boot.scr} $TFTP_DIR/
+    echo "✅ Successfully deployed to PXE server!"
+  else
+    echo "❌ Error: $TFTP_DIR does not exist or is not writable."
+    # exit 1
+  fi
+}
+
+
+
 # ==============================================================================
 # Create SD card
 # ==============================================================================

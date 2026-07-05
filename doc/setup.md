@@ -59,6 +59,7 @@ Once configured, use BitBake to build your target image (e.g., a minimal core im
 For a completely fresh Yocto project (a "clean build"), running `bitbake core-image-minimal` for a Xilinx architecture 
 typically takes anywhere from 1.5 to 4 hours to complete.
 ```
+# Run entire thing
 date; time bitbake core-image-minimal 
 ```
 If all goes well you'll see this
@@ -95,3 +96,7 @@ sudo ip link set eth0 up
 reset
 ```
 ### Add ssh
+* Add the following to `build/conf/local.conf`
+```
+EXTRA_IMAGE_FEATURES += "ssh-server-dropbear"
+```

@@ -1,0 +1,5 @@
+setenv ipaddr 192.168.0.50
+setenv serverip 192.168.0.100
+tftpboot ${kernel_addr_r} /var/lib/tftpboot/Kria_KR260_yocto/Image
+tftpboot ${fdt_addr_r} /var/lib/tftpboot/Kria_KR260_yocto/system.dtb
+booti ${kernel_addr_r} - ${fdt_addr_r}
