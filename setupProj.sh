@@ -2,7 +2,9 @@
 source /opt/Xilinx/Vivado/2024.2/.settings64-Vivado.sh
 # source /opt/PetaLinux/settings.sh # deprecated, so don't use?
 
-#TODO where should yocto build env live longterm?
+# NOTE yocto build area is kept outside project repo's dir structure
+# and in a centralized location as recommended by docs
+# TODO figure out how to use with multiple project repos on the same server
 export DIR_KR260_YOCTO=${HOME}/kr260_yocto
 
 # # Upgrade PetaLinux eSDK
@@ -24,8 +26,7 @@ function build_kria_kr260_boardaware3() {
 # ==============================================================================
 
 # Variables
-# DIR_KR260_YOCTO="$(pwd)/kr260_yocto"
-XSA_FILE_PATH="/home/randy/projects/yocto_common/Kria_KR260_boardaware3/scripts/design_1_wrapper.xsa" # UPDATE THIS PATH
+XSA_FILE_PATH="$DIR_YOCTO_COMMON/Kria_KR260_boardaware3/scripts/design_1_wrapper.xsa" # UPDATE THIS PATH
 XILINX_TOOLS_PATH="/opt/Xilinx/Vivado/2024.2/settings64.sh" # UPDATE THIS PATH
 YOCTO_MANIFEST_BRANCH="rel-v2024.2"
 
@@ -39,7 +40,6 @@ function install_dependencies() {
     chrpath socat cpio python3 python3-pip python3-pexpect xz-utils debianutils \
     iputils-ping python3-git python3-jinja2 libegl1-mesa libsdl1.2-dev pylint \
     xterm zstd libssl-dev bc rsync curl
-  
   # Install repo tool if not present
   if ! command -v repo &> /dev/null; then
     mkdir -p ~/.bin
@@ -52,15 +52,12 @@ function install_dependencies() {
 function init_and_sync_repo() {
   echo ">>> Step 2: Initializing and Syncing Yocto Manifest..."
   local DIR_ORIGIN=$(pwd)
-  
   mkdir -p $DIR_KR260_YOCTO
   cd $DIR_KR260_YOCTO
-  
   time (
     repo init -u https://github.com/Xilinx/yocto-manifests.git -b $YOCTO_MANIFEST_BRANCH
     repo sync
   )
-  
   cd $DIR_ORIGIN
 }
 
@@ -68,10 +65,8 @@ function configure_build() {
   echo ">>> Step 3: Configuring local.conf and XSA Integration..."
   local DIR_ORIGIN=$(pwd)
   cd $DIR_KR260_YOCTO
-
   # Source the environment (this drops us into the build dir, usually 'build')
   source setupsdk
-  
   # Append machine and XSA configurations to local.conf
   if ! grep -q "kria-kr260" conf/local.conf; then
     echo "" >> conf/local.conf
@@ -81,7 +76,6 @@ function configure_build() {
     echo "HDF_PATH = \"$XSA_FILE_PATH\"" >> conf/local.conf
     echo 'LICENSE_FLAGS_ACCEPTED += "xilinx"' >> conf/local.conf
   fi
-  
   cd $DIR_ORIGIN
 }
 
@@ -89,7 +83,6 @@ function build_image() {
   echo ">>> Step 4: Building the Yocto Image..."
   local DIR_ORIGIN=$(pwd)
   cd $DIR_KR260_YOCTO
-
   # We must source Xilinx tools so meta-xilinx-tools can generate boot components
   if [ -f "$XILINX_TOOLS_PATH" ]; then
     source $XILINX_TOOLS_PATH
@@ -97,24 +90,11 @@ function build_image() {
     echo "WARNING: Xilinx tools settings64.sh not found at $XILINX_TOOLS_PATH!"
     echo "The build may fail if FSBL/PMU generation requires them."
   fi
-
   source setupsdk
-  
   time (
     bitbake core-image-minimal
   )
-  
   cd $DIR_ORIGIN
-}
-
-function build_all() {
-  # build_kria_kr260_boardaware3
-  install_dependencies
-  init_and_sync_repo
-  configure_build
-  build_image
-  
-  echo ">>> Build Complete! Images are located in $DIR_KR260_YOCTO/build/tmp/deploy/images/kria-kr260/"
 }
 
 # date; time bitbake core-image-minimal 
@@ -140,7 +120,25 @@ function build_yocto() {
   fi
 }
 
+# Build yocto from scratch
+function build_all_yocto() {
+  install_dependencies
+  init_and_sync_repo
+  configure_build
+  build_image
+  echo ">>> Build Complete! Images are located in $DIR_KR260_YOCTO/build/tmp/deploy/images/kria-kr260/"
+}
 
+# Build vivado from scratch
+function build_all_vivado() {
+  build_kria_kr260_boardaware3
+}
+
+# Build everything from scratch
+function build_all() {
+  build_all_vivado
+  build_all_yocto
+}
 
 # ==============================================================================
 # Create SD card
