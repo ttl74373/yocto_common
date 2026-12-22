@@ -223,3 +223,9 @@ mpsoc/
 - Which hello-world target addresses/DMA channels the final PL design should expose,
   and how the app discovers them (profile file vs device tree).
 - Host distribution support matrix (Ubuntu version) and minimum disk/RAM requirements.
+
+### Add step by step instructions to
+* /home/randy/projects/yocto_common/README.md
+to setup environment, build, load, and test on the target board
+* these should be general (non-specific to any given hw target) and have links to specifc READMEs in each
+respective dir, for any specific instructions for each target, e.g. kr260
