@@ -1,0 +1,8 @@
+# U-Boot script: load kernel + DTB over TFTP, root filesystem from SD card.
+# Placeholders are filled in by the mpsoc deploy helper before mkimage is run.
+setenv ipaddr @MPSOC_UBOOT_IPADDR@
+setenv serverip @MPSOC_UBOOT_SERVERIP@
+setenv bootargs "@MPSOC_UBOOT_BOOTARGS@"
+tftpboot ${kernel_addr_r} Image
+tftpboot ${fdt_addr_r} system.dtb
+booti ${kernel_addr_r} - ${fdt_addr_r}

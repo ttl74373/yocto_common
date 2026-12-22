@@ -1,1 +1,0 @@
-vivado -mode batch -source $DIR_YOCTO_COMMON/Kria_KR260_boardaware3/scripts/build_targets.tcl -notrace
