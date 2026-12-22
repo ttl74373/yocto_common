@@ -1,1 +1,1 @@
-vivado -mode batch -source $DIR_PETALINUX_COMMON/Kria_KR260_boardaware3/scripts/build_targets.tcl -notrace
+vivado -mode batch -source $DIR_YOCTO_COMMON/Kria_KR260_boardaware3/scripts/build_targets.tcl -notrace

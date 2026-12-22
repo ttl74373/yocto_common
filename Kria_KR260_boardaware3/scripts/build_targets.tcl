@@ -6,8 +6,8 @@ proc dbg {scriptname msg enable} {
   }
 }
 
-if { [catch {set DIR_PETALINUX_COMMON $::env(DIR_PETALINUX_COMMON)}] } {
-    puts stderr "*** ERROR please set environment var DIR_PETALINUX_COMMON to path of checked out location on your machine"
+if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
+    puts stderr "*** ERROR please set environment var DIR_YOCTO_COMMON to path of checked out location on your machine"
     exit 1
 }
 # if { [catch {set DIR_BITFILEPATH $::env(DIR_BITFILEPATH)}] } {
@@ -25,9 +25,9 @@ if { [catch {set DIR_PETALINUX_COMMON $::env(DIR_PETALINUX_COMMON)}] } {
 # # Get args
 # set TARGETNAME [lindex $argv 0]
 # set IMAGENAME pwrdosectrlr
-# set SYNPATH  $DIR_PETALINUX_COMMON/images/${IMAGENAME}/${TARGETNAME}/syn/syn.runs/synth_1
-# set IMPLPATH $DIR_PETALINUX_COMMON/images/${IMAGENAME}/${TARGETNAME}/syn/syn.runs/impl_1
-# set SYMBOLSPATH $DIR_PETALINUX_COMMON/images/${IMAGENAME}/cmdbus_symbols
+# set SYNPATH  $DIR_YOCTO_COMMON/images/${IMAGENAME}/${TARGETNAME}/syn/syn.runs/synth_1
+# set IMPLPATH $DIR_YOCTO_COMMON/images/${IMAGENAME}/${TARGETNAME}/syn/syn.runs/impl_1
+# set SYMBOLSPATH $DIR_YOCTO_COMMON/images/${IMAGENAME}/cmdbus_symbols
 # set CURRENTDIR [pwd]
 # set OUTDIR_TMP ./outdir_tmp
 
@@ -50,7 +50,7 @@ if { [catch {set DIR_PETALINUX_COMMON $::env(DIR_PETALINUX_COMMON)}] } {
 # if {$genpinfiles} {
 #   dbg $SCRIPTNAME "Generating pin files..." true
 #   set curr_dir [pwd]
-#   cd $DIR_PETALINUX_COMMON/images/${IMAGENAME}/${TARGETNAME}/doc/sch
+#   cd $DIR_YOCTO_COMMON/images/${IMAGENAME}/${TARGETNAME}/doc/sch
 #   exec python3 csv2hdl.py
 #   cd $curr_dir
 # }
@@ -59,7 +59,7 @@ if { [catch {set DIR_PETALINUX_COMMON $::env(DIR_PETALINUX_COMMON)}] } {
 # if {$gensymbols} {
 #   dbg $SCRIPTNAME "Generating symbol files..." true
 #   cd $SYMBOLSPATH
-#   exec vsim -c -do $DIR_PETALINUX_COMMON/images/pwrdosectrlr/scripts/gensymfiles.do
+#   exec vsim -c -do $DIR_YOCTO_COMMON/images/pwrdosectrlr/scripts/gensymfiles.do
 #   cd $CURRENTDIR
 #   if {[checkfile4str "sim_error" "** Error:" "$SYMBOLSPATH/transcript"] != 0} {
 #     exit
@@ -80,7 +80,7 @@ if { [catch {set DIR_PETALINUX_COMMON $::env(DIR_PETALINUX_COMMON)}] } {
 # # Run build
 # if {$runsynpar} {
   dbg $SCRIPTNAME "Running Synthesis and PAR..." true
-  exec vivado -mode batch -source $DIR_PETALINUX_COMMON/Kria_KR260_boardaware3/scripts/syn_par.tcl
+  exec vivado -mode batch -source $DIR_YOCTO_COMMON/Kria_KR260_boardaware3/scripts/syn_par.tcl
   # if {[checkfile4str "syn_error" "ERROR:" "$SYNPATH/runme.log"] != 0} {
   #   exit
   # }
