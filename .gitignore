@@ -1,0 +1,30 @@
+# Xilinx/Vivado generated files
+*.xsa
+*.bit
+*.bin
+*.jou
+*.log
+*.str
+*.backup*
+.Xil/
+vivado*.log
+vivado*.jou
+
+# Per-target PL build tree and generated project files
+mpsoc/pl/*/syn/
+mpsoc/pl/*/scripts/*.xsa
+mpsoc/pl/*/scripts/*.jou
+mpsoc/pl/*/scripts/*.log
+mpsoc/pl/*/scripts/*.str
+
+# Generated boot scripts (source templates are tracked)
+boot.scr
+*.scr.tmp
+
+# Kernel module build output
+*.ko
+*.mod
+*.mod.c
+*.o
+*.order
+*.symvers

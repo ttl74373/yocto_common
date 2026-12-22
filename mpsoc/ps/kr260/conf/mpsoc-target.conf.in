@@ -1,0 +1,4 @@
+# Target-specific Yocto settings for KR260.
+MACHINE = "@MPSOC_MACHINE@"
+HDF_BASE = "file://"
+HDF_PATH = "@MPSOC_XSA_FILE@"

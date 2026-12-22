@@ -1,0 +1,7 @@
+# U-Boot script: load kernel + DTB over TFTP and mount root filesystem over NFS.
+setenv ipaddr @MPSOC_UBOOT_IPADDR@
+setenv serverip @MPSOC_UBOOT_SERVERIP@
+setenv bootargs "root=/dev/nfs rw nfsroot=${serverip}:@MPSOC_NFS_EXPORT_DIR@ ip=dhcp console=ttyPS0,115200 earlycon"
+tftpboot ${kernel_addr_r} Image
+tftpboot ${fdt_addr_r} system.dtb
+booti ${kernel_addr_r} - ${fdt_addr_r}
