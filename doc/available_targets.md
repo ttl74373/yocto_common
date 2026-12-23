@@ -1,8 +1,5 @@
 # Available targets
 
-Each target has its own README with board-specific details (machine name,
-addresses, serial/Ethernet settings, boot quirks, and commands):
-
 | Target | Status | Instructions |
 | --- | --- | --- |
 | KR260 | Implemented | [PS target README](../mpsoc/ps/kr260/README.md), [PL README](../mpsoc/pl/kr260/README.md) |
