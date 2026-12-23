@@ -13,7 +13,6 @@ A push-button vivado + yocto build flow with example project targeting various d
 - [Repository layout](doc/repository_layout.md)
 - [Available targets](doc/available_targets.md)
 - [Prerequisites (all targets)](doc/prerequisites.md)
-- [Step-by-step instructions (general)](doc/step_by_step_instructions.md)
-- [One-shot build](doc/one_shot_build.md)
+- [Build](doc/build.md)
 - [Useful overrides](doc/useful_overrides.md)
 - [More documentation](doc/more_documentation.md)

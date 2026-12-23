@@ -17,8 +17,7 @@ doc/
   setup.md                    ELI5 build/boot/test walkthrough
   architecture.md             How common vs target folders work
   targets.md                  Per-board quick reference + adding a board checklist
-  step_by_step_instructions.md General step-by-step build/flash/boot/test flow
-  one_shot_build.md           One-shot build command and repeatability notes
+  build.md                    One-shot build + detailed step-by-step flow
   useful_overrides.md         Environment variable overrides
   prerequisites.md            Host/software/hardware prerequisites
   available_targets.md        Implemented and planned target list
