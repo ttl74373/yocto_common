@@ -1,11 +1,5 @@
 # yocto_common
-
-Push-button Linux bring-up for AMD/Xilinx MPSoC boards. One checkout contains a
-common build infrastructure plus per-board folders so multiple boards can share
-the same flow.
-
-What this gives you:
-
+Linux bring-up for AMD/Xilinx MPSoC boards
 - Vivado PL build for the selected target board (including the AXI-Lite +
   AXI-DMA demo IP).
 - Yocto Linux image build using the Xilinx `rel-v2024.2` manifest.
