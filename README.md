@@ -1,5 +1,5 @@
 # yocto_common
-A push-button vivado + yocto build flow with example project targeting various dev boards
+Push-button vivado + yocto build flow with example project targeting various dev boards
 - Vivado PL build for the selected target board (including the AXI-Lite +
   AXI-DMA demo IP)
 - Yocto Linux image build using the Xilinx `rel-v2024.2` manifest
