@@ -9,10 +9,9 @@ A push-button vivado + yocto build flow with example project targeting various d
   - AXI-MM DMA stream loopback write/read/verify
 
 ## Documentation
-
-- [Repository layout](doc/repository_layout.md)
-- [Available targets](doc/available_targets.md)
-- [Prerequisites (all targets)](doc/prerequisites.md)
 - [Build](doc/build.md)
+- [Targets](doc/available_targets.md)
+- [Repository layout](doc/repository_layout.md)
+- [Prerequisites (all targets)](doc/prerequisites.md)
 - [Useful overrides](doc/useful_overrides.md)
 - [More documentation](doc/more_documentation.md)
