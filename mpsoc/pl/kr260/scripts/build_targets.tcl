@@ -6,8 +6,14 @@ proc dbg {scriptname msg enable} {
   }
 }
 
+set SCRIPT_DIR [file dirname [file normalize [info script]]]
 if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
     puts stderr "*** ERROR please set environment var DIR_YOCTO_COMMON to path of checked out location on your machine"
+    exit 1
+}
+set SYN_PAR_TCL [file normalize [file join $SCRIPT_DIR syn_par.tcl]]
+if { ![file exists $SYN_PAR_TCL] } {
+    puts stderr "*** ERROR missing $SYN_PAR_TCL"
     exit 1
 }
 # if { [catch {set DIR_BITFILEPATH $::env(DIR_BITFILEPATH)}] } {
@@ -80,7 +86,7 @@ if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
 # # Run build
 # if {$runsynpar} {
   dbg $SCRIPTNAME "Running Synthesis and PAR..." true
-  exec vivado -mode batch -source $DIR_YOCTO_COMMON/Kria_KR260_boardaware3/scripts/syn_par.tcl
+  exec vivado -mode batch -source $SYN_PAR_TCL
   # if {[checkfile4str "syn_error" "ERROR:" "$SYNPATH/runme.log"] != 0} {
   #   exit
   # }

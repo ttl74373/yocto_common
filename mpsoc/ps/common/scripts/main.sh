@@ -1,0 +1,108 @@
+mpsoc_help() {
+  cat <<'EOF'
+MPSOC single-command build helpers (source setupProj.sh first)
+
+Targets:
+  mpsoc_list_targets              List available target profiles
+  mpsoc_select_target <target>    Load a target profile (kr260)
+  mpsoc_status                    Show the currently loaded target settings
+
+Build:
+  mpsoc_pl [target]               Build the PL in Vivado and export the XSA
+  mpsoc_deps                      Install Ubuntu host dependencies
+  mpsoc_repo [target]             repo init/sync the Xilinx Yocto manifest
+  mpsoc_configure [target]        Install local.conf config + meta-mpsoc layer
+  mpsoc_yocto_build [target]      Build the Yocto image
+  mpsoc_yocto [target]            Configure + build Yocto
+  mpsoc_build_all [target]        PL -> deps -> repo -> Yocto -> TFTP deploy
+
+Deploy:
+  mpsoc_deploy [target]           Deploy kernel/DTB/boot.scr to TFTP dir
+  mpsoc_boot_scr [target]         Generate boot.scr from the target cmd.scr
+  mpsoc_sd [target]               Prompt for an SD device and flash the .wic
+  mpsoc_nfs [target]              Optional prompt-driven NFS root setup
+
+Hardware / test:
+  mpsoc_serial [target]           Open minicom on the target serial port
+  mpsoc_board [target]            Print ELI5 board setup steps
+  mpsoc_hello [target]            Run mpsoc-hello selftest on the board over SSH
+
+Environment overrides:
+  MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
+  MPSOC_ASSUME_YES=1              Auto-confirm prompts (use carefully)
+  MPSOC_SD_DEV=/dev/sdX           SD device for non-interactive flashing
+  MPSOC_YOCTO_DIR=...             Yocto build area (default ~/kr260_yocto)
+  MPSOC_XSA_FILE=...              Reuse an existing XSA
+  MPSOC_CLEAN_HEADERS=1           Clean linux-libc-headers before bitbake
+
+Examples:
+  source setupProj.sh
+  mpsoc_build_all kr260
+  mpsoc_hello kr260
+EOF
+}
+
+mpsoc_status() {
+  mpsoc_select_target "${1:-}" || return 1
+  mpsoc_log "Target:        ${MPSOC_TARGET}"
+  mpsoc_log "Description:   ${MPSOC_TARGET_DESCRIPTION:-}"
+  mpsoc_log "Machine:       ${MPSOC_MACHINE}"
+  mpsoc_log "Yocto dir:     ${MPSOC_YOCTO_DIR}"
+  mpsoc_log "Yocto image:   ${MPSOC_IMAGE_NAME}"
+  mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
+  mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
+  mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
+  mpsoc_log "TFTP dir:      ${MPSOC_TFTP_DIR}"
+  mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR}"
+  mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
+  mpsoc_log "Serial device: ${MPSOC_SERIAL_DEV}"
+  mpsoc_log "AXI-Lite base: ${MPSOC_AXI_LITE_BASE}"
+  mpsoc_log "DMA base:      ${MPSOC_DMA_BASE}"
+  mpsoc_log "DMA device:    ${MPSOC_DMA_DEV}"
+}
+
+mpsoc_build_boot_scr() {
+  mpsoc_select_target "${1:-}" || return 1
+  local out="${2:-${MPSOC_YOCTO_DIR:-/tmp}/boot.scr}"
+  mpsoc_make_boot_scr "${MPSOC_BOOT_SCRIPT}" "${out}" || return 1
+  mpsoc_log "Wrote ${out}"
+}
+
+mpsoc_build_all() {
+  mpsoc_select_target "${1:-}" || return 1
+  mpsoc_pl_build "${MPSOC_TARGET}" || return 1
+  mpsoc_install_dependencies || return 1
+  mpsoc_repo_init_sync "${MPSOC_TARGET}" || return 1
+  mpsoc_build_yocto "${MPSOC_TARGET}" || return 1
+  mpsoc_deploy_tftp "${MPSOC_TARGET}" || return 1
+  mpsoc_log ">>> Build complete for ${MPSOC_TARGET}."
+  mpsoc_log "    Images: $(mpsoc_deploy_dir)"
+  mpsoc_log "    Next:   mpsoc_sd ${MPSOC_TARGET}"
+}
+
+# Top-level command aliases.
+mpsoc_pl() { mpsoc_pl_build "$@"; }
+mpsoc_deps() { mpsoc_install_dependencies "$@"; }
+mpsoc_repo() { mpsoc_repo_init_sync "$@"; }
+mpsoc_configure() { mpsoc_configure_yocto "$@"; }
+mpsoc_yocto_build() { mpsoc_build_image "$@"; }
+mpsoc_yocto() { mpsoc_build_yocto "$@"; }
+mpsoc_deploy() { mpsoc_deploy_tftp "$@"; }
+mpsoc_boot_scr() { mpsoc_build_boot_scr "$@"; }
+mpsoc_sd() { mpsoc_sd_flash "$@"; }
+mpsoc_nfs() { mpsoc_nfs_setup "$@"; }
+mpsoc_serial() { mpsoc_serial_console "$@"; }
+mpsoc_board() { mpsoc_board_prompts "$@"; }
+mpsoc_hello() { mpsoc_hello_run "$@"; }
+
+# Backward-compatible command aliases from the earlier setupProj.sh flow.
+build_kria_kr260_boardaware3() { mpsoc_pl_build "${1:-kr260}"; }
+install_dependencies() { mpsoc_install_dependencies "$@"; }
+init_and_sync_repo() { mpsoc_repo_init_sync "$@"; }
+configure_build() { mpsoc_configure_yocto "$@"; }
+build_image() { mpsoc_build_image "$@"; }
+build_all() { mpsoc_build_all "$@"; }
+deploy_to_tftp() { mpsoc_deploy_tftp "$@"; }
+create_sdcard() { mpsoc_sd_flash "$@"; }
+create_sd_card() { mpsoc_sd_flash "$@"; }
+setupProj_yocto_common() { mpsoc_help; }

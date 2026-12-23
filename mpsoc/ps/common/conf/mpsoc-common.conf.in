@@ -1,0 +1,27 @@
+# Managed by mpsoc setup scripts. Edit this template in the repo, not the copy
+# placed in the Yocto build directory.
+DISTRO ?= "petalinux"
+PACKAGE_CLASSES ?= "package_rpm"
+PATCHRESOLVE = "noop"
+BB_HASHSERVE = ""
+BB_SIGNATURE_HANDLER = "OEBasicHash"
+PRSERV_HOST = "localhost:0"
+CONNECTIVITY_CHECK_URIS ?= ""
+LICENSE_FLAGS_ACCEPTED += "xilinx"
+
+# Development-friendly image: SSH login plus the standard hello-world demo.
+EXTRA_IMAGE_FEATURES += "ssh-server-dropbear debug-tweaks tools-debug"
+IMAGE_INSTALL:append = " python3 python3-pip devmem2 nfs-utils mpsoc-hello mpsoc-dma"
+KERNEL_MODULE_AUTOLOAD += "mpsoc_dma"
+IMAGE_FSTYPES:append = " wic"
+
+# Xilinx layer sanity checks that are intentionally skipped in this setup.
+SKIP_META_XILINX_MALI400_SANITY_CHECK = "1"
+SKIP_META_XILINX_STANDALONE_SANITY_CHECK = "1"
+SKIP_META_XILINX_STANDALONE_SDT_SANITY_CHECK = "1"
+SKIP_META_XILINX_TOOLS_SANITY_CHECK = "1"
+SKIP_META_VIRT_SANITY_CHECK = "1"
+SKIP_META_SECURITY_SANITY_CHECK = "1"
+SKIP_META_TPM_SANITY_CHECK = "1"
+SKIP_META_GNOME_SANITY_CHECK = "1"
+SKIP_META_RAUC_FEATURE_CHECK = "1"
