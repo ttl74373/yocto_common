@@ -4,7 +4,7 @@ Build PL -> Install Yocto Tools -> Build PS -> TFTP deploy
 source setupProj.sh
 mpsoc_build_all <target>
 ```
-## Build breakdown
+## Breakdown of steps
 The commands below work for any implemented target. Replace `<target>` with the
 target name (for example `kr260`). Check the target READMEs in [Available targets](available_targets.md) before
 starting for board-specific network, serial, and hardware details.
