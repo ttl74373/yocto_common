@@ -1,8 +1,5 @@
 # Build
-
-## One-shot build
-
-After the environment is ready, the build steps can be run together:
+Build the specified target
 
 ```bash
 source setupProj.sh
