@@ -1,9 +1,5 @@
 # Build
-* Run PL build -> host dependencies -> repo sync -> Yocto configure/build ->
-TFTP deploy
-* It does not flash the SD card or modify the board; those remain
-explicit commands.
-
+Build PL -> Install Yocto Tools -> Build PS -> TFTP deploy
 ```bash
 source setupProj.sh
 mpsoc_build_all <target>
