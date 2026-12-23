@@ -1,6 +1,5 @@
 mpsoc_install_dependencies() {
-  mpsoc_log ">>> Installing Ubuntu host dependencies for Yocto/Vivado builds..."
-  mpsoc_require_cmd apt-get || return 1
+  mpsoc_log ">>> Checking Ubuntu host dependencies for Yocto/Vivado builds..."
   local packages=(
     gawk wget git diffstat unzip texinfo gcc build-essential
     chrpath socat cpio python3 python3-pip python3-pexpect xz-utils
@@ -8,8 +7,36 @@ mpsoc_install_dependencies() {
     libsdl1.2-dev pylint xterm zstd libssl-dev bc rsync curl
     device-tree-compiler u-boot-tools
   )
-  mpsoc_sudo apt-get update || return 1
-  mpsoc_sudo apt-get install -y "${packages[@]}" || return 1
+  local missing=()
+  local pkg
+  local pkg_ok
+  if command -v dpkg-query >/dev/null 2>&1; then
+    for pkg in "${packages[@]}"; do
+      pkg_ok=0
+      if dpkg-query -W -f='${Status}' "${pkg}" 2>/dev/null | grep -q 'install ok installed'; then
+        pkg_ok=1
+      else
+        case "${pkg}" in
+          device-tree-compiler) command -v dtc >/dev/null 2>&1 && pkg_ok=1 ;;
+          u-boot-tools) command -v mkimage >/dev/null 2>&1 && pkg_ok=1 ;;
+        esac
+      fi
+      if [ "${pkg_ok}" != "1" ]; then
+        missing+=("${pkg}")
+      fi
+    done
+  else
+    missing=("${packages[@]}")
+  fi
+
+  if [ "${#missing[@]}" -eq 0 ]; then
+    mpsoc_log ">>> Host dependencies already installed."
+  else
+    mpsoc_log ">>> Installing missing host dependencies: ${missing[*]}"
+    mpsoc_require_cmd apt-get || return 1
+    mpsoc_sudo apt-get update || return 1
+    mpsoc_sudo apt-get install -y "${missing[@]}" || return 1
+  fi
   mpsoc_ensure_repo_tool || return 1
 }
 
@@ -35,6 +62,64 @@ mpsoc_repo_init_sync() {
   mpsoc_log ">>> Yocto manifest synced in ${MPSOC_YOCTO_DIR}"
 }
 
+mpsoc_host_tar_needs_legacy() {
+  command -v dpkg-query >/dev/null 2>&1 || return 1
+  local version
+  version=$(dpkg-query -W -f='${Version}' tar 2>/dev/null || true)
+  case "${version}" in
+    1.34+dfsg-1ubuntu0.1.22.04.[4-9]*|1.34+dfsg-1ubuntu0.1.22.04.[1-9][0-9]*)
+      return 0 ;;
+    1.35+dfsg-3ubuntu0.[2-9]*|1.35+dfsg-3ubuntu0.[1-9][0-9]*)
+      return 0 ;;
+  esac
+  return 1
+}
+
+# Older pseudo (1.9.0 in the rel-v2024.2 Yocto tree) cannot handle the *at()
+# syscalls used by newer Ubuntu tar packages. When the host tar is known to be
+# incompatible, use a cached legacy tar 1.34 binary for BitBake hosttools.
+mpsoc_prepare_host_tar() {
+  local legacy_tar="${MPSOC_TAR_BIN:-}"
+  local cache_dir="${HOME}/.cache/yocto_common/tar-legacy"
+  local cache="${cache_dir}/tar"
+
+  if [ -n "${legacy_tar}" ]; then
+    if [ ! -x "${legacy_tar}" ]; then
+      mpsoc_err "MPSOC_TAR_BIN is not executable: ${legacy_tar}"
+      return 1
+    fi
+  elif mpsoc_host_tar_needs_legacy; then
+    if [ ! -x "${cache}" ]; then
+      local tmp
+      tmp=$(mktemp -d) || return 1
+      mpsoc_log "    Host tar is incompatible with pseudo 1.9.0; fetching legacy tar 1.34..."
+      if ! curl -fsSL "https://launchpad.net/ubuntu/+archive/primary/+files/tar_1.34+dfsg-1ubuntu0.1.22.04.3_amd64.deb" -o "${tmp}/tar.deb"; then
+        rm -rf "${tmp}"
+        mpsoc_warn "Could not download legacy tar; set MPSOC_TAR_BIN to a compatible tar binary."
+        return 0
+      fi
+      if ! dpkg-deb -x "${tmp}/tar.deb" "${tmp}/root"; then
+        rm -rf "${tmp}"
+        mpsoc_warn "Could not extract legacy tar; set MPSOC_TAR_BIN to a compatible tar binary."
+        return 0
+      fi
+      mkdir -p "${cache_dir}" || { rm -rf "${tmp}"; return 1; }
+      cp "${tmp}/root/bin/tar" "${cache}" || { rm -rf "${tmp}"; return 1; }
+      chmod 0755 "${cache}" || true
+      rm -rf "${tmp}"
+    fi
+    legacy_tar="${cache}"
+  else
+    return 0
+  fi
+
+  local hosttools="${TMPDIR:-${PWD}/tmp}/hosttools"
+  mkdir -p "${hosttools}" || return 1
+  ln -sfn "${legacy_tar}" "${hosttools}/tar" || return 1
+  export PATH="$(dirname "${legacy_tar}"):${PATH}"
+  mpsoc_log "    Using legacy tar for BitBake hosttools: ${legacy_tar}"
+}
+
 mpsoc_configure_yocto() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
@@ -56,6 +141,7 @@ mpsoc_configure_yocto() {
   (
     cd "${MPSOC_YOCTO_DIR}" || exit 1
     # shellcheck disable=SC1091
+    set --
     source ./setupsdk || exit 1
     [ -f conf/local.conf ] || {
       mpsoc_err "conf/local.conf not found after sourcing setupsdk."
@@ -101,11 +187,13 @@ mpsoc_build_image() {
   (
     cd "${MPSOC_YOCTO_DIR}" || exit 1
     # shellcheck disable=SC1091
+    set --
     source ./setupsdk || exit 1
     if [ "${MPSOC_CLEAN_HEADERS:-0}" = "1" ]; then
       mpsoc_log "    Cleaning linux-libc-headers before build (MPSOC_CLEAN_HEADERS=1)"
       bitbake -c cleanall linux-libc-headers || exit 1
     fi
+    mpsoc_prepare_host_tar || exit 1
     date
     time bitbake "${MPSOC_IMAGE_NAME}"
   ) || {

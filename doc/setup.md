@@ -46,7 +46,7 @@ mpsoc_pl kr260
 What this does:
 
 - Sources Vivado 2024.2.
-- Runs `mpsoc/pl/kr260/scripts/syn_par.tcl`.
+- Runs `mpsoc/pl/kr260/scripts/build_targets.tcl`, which runs `syn_par.tcl`.
 - Synthesizes/implementation the KR260 design and writes:
   `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa`.
 
@@ -88,6 +88,19 @@ the templates in `mpsoc/ps/common/conf/` and `mpsoc/ps/kr260/conf/`, and adds a
 single `include conf/mpsoc-local.conf` line to `conf/local.conf`. It also runs
 `bitbake-layers add-layer` for `mpsoc/ps/common/meta-mpsoc` if needed.
 
+The KR260 target fragment sets:
+
+- `MPSOC_XSA_PATH` to the XSA built in step 2. A `meta-mpsoc` bbappend for
+  `external-hdf` overrides the machine's default `HDF_URI` so the Yocto build
+  uses this local XSA.
+- `INITRAMFS_IMAGE = ""`. The KR260 machine's default initramfs image includes
+  kernel modules, which creates a cyclic dependency with the kernel initramfs
+  bundle in the Xilinx 2024.2 layers. This flow boots the root filesystem from
+  the SD `.wic` image and loads `Image`, `system.dtb`, and `boot.scr` from
+  TFTP (or the boot partition), so no initramfs image is needed.
+- `IMAGE_BOOT_FILES` without the initramfs entry, leaving `Image`, `boot.scr`,
+  and the device trees for the `.wic` boot partition.
+
 ## 4. Build the Linux image
 
 ```bash
@@ -102,8 +115,11 @@ take 1.5 to 4 hours. The image includes:
 - `mpsoc-hello` (AXI-Lite and AXI-DMA test app)
 - `mpsoc-dma` kernel module (autoloaded, creates `/dev/mpsoc_dma`)
 
-If a build hits the known `pseudo/tar` or `linux-libc-headers` issue on a newer
-host, run with:
+If a build hits the known `pseudo/tar` issue on a newer host (`unknown base
+path for fd 4` / `Cannot mkdir: Bad address`), the script automatically
+switches BitBake hosttools to a cached legacy `tar 1.34` binary. You can also
+provide one explicitly with `MPSOC_TAR_BIN=/path/to/tar`. For a stale
+`linux-libc-headers` or pseudo state, run with:
 
 ```bash
 MPSOC_CLEAN_HEADERS=1 mpsoc_yocto_build kr260
@@ -146,7 +162,9 @@ mpsoc_deploy kr260
 
 This builds `boot.scr` from `mpsoc/ps/kr260/boot/cmd.scr` with `mkimage` and
 copies it plus `Image` and `system.dtb` into `/var/lib/tftpboot/Kria_KR260_yocto`
-(override with `MPSOC_TFTP_DIR`).
+(override with `MPSOC_TFTP_DIR`). If that directory is not writable by your
+user, the script will use `sudo`; to keep the flow non-interactive, point
+`MPSOC_TFTP_DIR` at a user-writable directory that your TFTP server serves.
 
 Board bring-up:
 
@@ -251,7 +269,9 @@ mpsoc_build_all kr260
 
 This runs: PL build -> host dependencies -> repo sync -> Yocto configure/build
 -> TFTP deploy. It does not flash the SD card or touch the board; those remain
-explicit commands so a mistake does not erase a disk.
+explicit commands so a mistake does not erase a disk. Already-installed host
+dependencies and an existing Yocto checkout are reused, and the configuration
+fragment is regenerated on each run, so the command is safe to repeat.
 
 ## Troubleshooting
 
@@ -270,9 +290,29 @@ explicit commands so a mistake does not erase a disk.
 
 - Make sure `repo sync` finished successfully.
 - Re-run `mpsoc_configure kr260`.
+- If `do_package` fails with pseudo errors such as `unknown base path for fd 4`
+  or `tar: ... Cannot mkdir: Bad address`, your host `tar` is incompatible with
+  pseudo 1.9.0. The script auto-selects legacy `tar 1.34` for known Ubuntu
+  versions; otherwise install/pin an older `tar` or set `MPSOC_TAR_BIN` to a
+  compatible binary.
 - Try `MPSOC_CLEAN_HEADERS=1 mpsoc_yocto_build kr260`.
 - Inspect `~/kr260_yocto/build/tmp/log/cooker/*/console-latest.log` and the
   failing recipe's `log.do_*` file.
+- If you see a circular dependency around `kria-image-initramfs` and
+  `do_create_spdx`/`do_collect_spdx_deps`, confirm `mpsoc-target.conf` sets
+  `INITRAMFS_IMAGE = ""` and re-run `mpsoc_configure kr260`. The target
+  fragment deliberately disables the KR260 initramfs image for this SD/TFTP
+  flow.
+- If the build does not pick up your XSA, check that
+  `conf/mpsoc-local.conf` defines `MPSOC_XSA_PATH`, and verify
+  `bitbake -e external-hdf | grep '^HDF_URI='` points at your local XSA file.
+
+### TFTP deploy fails with permission denied
+
+- `mpsoc_deploy` needs write access to `MPSOC_TFTP_DIR`. Either run with `sudo`
+  access available or export a user-writable `MPSOC_TFTP_DIR`, for example:
+  `export MPSOC_TFTP_DIR="${HOME}/tftpboot/Kria_KR260_yocto"` and configure
+  your TFTP server for that directory.
 
 ### SD card device name changed
 

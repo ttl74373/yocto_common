@@ -229,3 +229,13 @@ mpsoc/
 to setup environment, build, load, and test on the target board
 * these should be general (non-specific to any given hw target) and have links to specifc READMEs in each
 respective dir, for any specific instructions for each target, e.g. kr260
+
+
+### Update 12/22/2027 14:59
+* follow
+## One-shot build
+in
+/home/randy/projects/yocto_common/README.md
+* do target kr260
+* fix any issues encountered along the way and update all docs
+so that process is repeatable

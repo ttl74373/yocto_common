@@ -38,7 +38,9 @@ PS common:
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template.
 - `apps/mpsoc-hello/mpsoc-hello.cpp`: standard C++ hardware self-test app.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `meta-mpsoc/`: Yocto layer packaging the common app and kernel module.
+- `meta-mpsoc/`: Yocto layer packaging the common app and kernel module, plus
+  `recipes-bsp/hdf/external-hdf_%.bbappend` which points `HDF_URI` at the
+  target's locally built XSA (`MPSOC_XSA_PATH`).
 
 ### What belongs in a board folder
 
@@ -60,7 +62,8 @@ PS board folder:
   - TFTP/NFS/serial/network defaults
   - AXI-Lite and DMA base addresses/device names for hello-world
 - `conf/mpsoc-target.conf.in`: board-specific Yocto fragment template (at
-  minimum `MACHINE`, `HDF_BASE`, `HDF_PATH`).
+  minimum `MACHINE` and `MPSOC_XSA_PATH`; may also set image/boot variables such
+  as `INITRAMFS_IMAGE` and `IMAGE_BOOT_FILES`).
 - `boot/cmd.scr` and optional `boot/cmd-nfs.scr`: U-Boot script templates with
   `@MPSOC_*@` placeholders rendered by the scripts.
 - `README.md`: quick board notes, addresses, quirks.
@@ -80,7 +83,9 @@ Instead:
 2. It adds one managed `include conf/mpsoc-local.conf` line to the generated
    `conf/local.conf`.
 3. It adds `mpsoc/ps/common/meta-mpsoc` to `bblayers.conf` via
-   `bitbake-layers add-layer` when needed.
+   `bitbake-layers add-layer` when needed. That layer's `external-hdf`
+   bbappend overrides the machine `HDF_URI` with `file://${MPSOC_XSA_PATH}` so
+   the Yocto build consumes the XSA from `mpsoc_pl`.
 
 ## PL <-> PS contract for hello-world
 
@@ -106,8 +111,8 @@ extra device-tree interrupt changes are required for the demo.
    that output an XSA. Reuse `mpsoc/pl/common/rtl/` where useful.
 2. Create `mpsoc/ps/<board>/profile.sh` based on `kr260/profile.sh`; set
    `MPSOC_IMPLEMENTED=1` only when the target actually builds.
-3. Add `mpsoc/ps/<board>/conf/mpsoc-target.conf.in` with `MACHINE`,
-   `HDF_BASE`, and `HDF_PATH` placeholders.
+3. Add `mpsoc/ps/<board>/conf/mpsoc-target.conf.in` with `MACHINE` and
+   `MPSOC_XSA_PATH` placeholders (plus any board-specific image/boot overrides).
 4. Add U-Boot script template(s) under `mpsoc/ps/<board>/boot/`.
 5. Put the board's AXI-Lite/DMA addresses into the profile; adjust the app only
    if the board needs a different driver/access mechanism.

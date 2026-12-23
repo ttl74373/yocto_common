@@ -88,6 +88,7 @@ mpsoc_configure() { mpsoc_configure_yocto "$@"; }
 mpsoc_yocto_build() { mpsoc_build_image "$@"; }
 mpsoc_yocto() { mpsoc_build_yocto "$@"; }
 mpsoc_deploy() { mpsoc_deploy_tftp "$@"; }
+mpsoc_boot_scr() { mpsoc_build_boot_scr "$@"; }
 mpsoc_sd() { mpsoc_sd_flash "$@"; }
 mpsoc_nfs() { mpsoc_nfs_setup "$@"; }
 mpsoc_serial() { mpsoc_serial_console "$@"; }
@@ -95,7 +96,7 @@ mpsoc_board() { mpsoc_board_prompts "$@"; }
 mpsoc_hello() { mpsoc_hello_run "$@"; }
 
 # Backward-compatible command aliases from the earlier setupProj.sh flow.
-build_kria_kr260_boardaware3() { mpsoc_pl_build kr260; }
+build_kria_kr260_boardaware3() { mpsoc_pl_build "${1:-kr260}"; }
 install_dependencies() { mpsoc_install_dependencies "$@"; }
 init_and_sync_repo() { mpsoc_repo_init_sync "$@"; }
 configure_build() { mpsoc_configure_yocto "$@"; }

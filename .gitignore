@@ -16,6 +16,7 @@ mpsoc/pl/*/scripts/*.xsa
 mpsoc/pl/*/scripts/*.jou
 mpsoc/pl/*/scripts/*.log
 mpsoc/pl/*/scripts/*.str
+mpsoc/pl/*/scripts/util_*.txt
 
 # Generated boot scripts (source templates are tracked)
 boot.scr

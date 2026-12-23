@@ -137,8 +137,14 @@ mpsoc_yocto_build <target>
 target XSA into the build. `mpsoc_yocto_build` runs the target's BitBake image
 (for example `core-image-minimal`). A clean build can take 1.5 to 4 hours.
 
-If a build hits the known pseudo/tar or `linux-libc-headers` issue on a newer
-host, use:
+On Ubuntu hosts with a patched `tar` package that uses newer `*at()` syscalls
+(`1.34+dfsg-1ubuntu0.1.22.04.4+` or `1.35+dfsg-3ubuntu0.2+`), pseudo 1.9.0 in
+the Xilinx `rel-v2024.2` tree can fail during `do_package` with errors like
+`unknown base path for fd 4`. The build script detects those host `tar`
+versions and automatically uses a cached legacy `tar 1.34` binary for BitBake
+hosttools (or set `MPSOC_TAR_BIN=/path/to/tar` to choose one yourself).
+
+If a build hits a stale `linux-libc-headers` or pseudo state issue, use:
 
 ```bash
 MPSOC_CLEAN_HEADERS=1 mpsoc_yocto_build <target>
@@ -237,18 +243,33 @@ This runs PL build -> host dependencies -> repo sync -> Yocto configure/build ->
 TFTP deploy. It does not flash the SD card or modify the board; those remain
 explicit commands.
 
+Notes on repeatability:
+
+- `mpsoc_deps` checks what is already installed and skips `apt-get` when the
+  required packages/tools are present; otherwise it uses `sudo` to install only
+  the missing packages and downloads the `repo` tool if needed.
+- `mpsoc_repo` is safe to re-run; if the Yocto tree already exists it just
+  runs `repo sync` again.
+- `mpsoc_configure` is safe to re-run and always rewrites the managed
+  `conf/mpsoc-local.conf` fragment from the templates.
+- `mpsoc_deploy` writes to `MPSOC_TFTP_DIR` (for KR260 the default is
+  `/var/lib/tftpboot/Kria_KR260_yocto`). If that directory is root-owned, the
+  script uses `sudo`; to avoid a password prompt, export a user-writable
+  `MPSOC_TFTP_DIR` and point your TFTP server at it.
+
 ## Useful overrides
 
 | Variable | Purpose |
 | --- | --- |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
 | `MPSOC_XSA_FILE` | Reuse an existing XSA instead of building PL |
-| `MPSOC_TFTP_DIR` | Host TFTP output directory |
+| `MPSOC_TFTP_DIR` | Host TFTP output directory (use a writable path to avoid `sudo`) |
 | `MPSOC_NFS_EXPORT_DIR` | Host NFS root directory |
 | `MPSOC_SD_DEV=/dev/sdX` | Non-interactive SD target (still requires `MPSOC_ASSUME_YES=1`) |
 | `MPSOC_NONINTERACTIVE=1` | Prefer defaults/no prompts |
 | `MPSOC_ASSUME_YES=1` | Auto-confirm prompt-driven actions (use carefully) |
 | `MPSOC_CLEAN_HEADERS=1` | Run `bitbake -c cleanall linux-libc-headers` before building |
+| `MPSOC_TAR_BIN=/path/to/tar` | Use a specific host `tar` binary for BitBake (legacy tar for pseudo 1.9.0 compatibility) |
 
 ## More documentation
 

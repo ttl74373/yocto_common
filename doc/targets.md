@@ -11,6 +11,9 @@
 | Yocto build dir | `~/kr260_yocto` |
 | Image | `core-image-minimal` |
 | XSA output | `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa` |
+| Yocto conf template | `mpsoc/ps/kr260/conf/mpsoc-target.conf.in` |
+| XSA wiring | `MPSOC_XSA_PATH` + `meta-mpsoc` `external-hdf` bbappend overrides `HDF_URI` |
+| Initramfs | Disabled (`INITRAMFS_IMAGE = ""`) for the SD-rootfs + TFTP boot flow |
 | TFTP dir | `/var/lib/tftpboot/Kria_KR260_yocto` |
 | NFS export | `/srv/nfs/kr260_rootfs` |
 | Board IP (U-Boot) | `192.168.0.50` |

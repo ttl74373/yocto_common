@@ -49,6 +49,30 @@ mpsoc_sudo() {
   fi
 }
 
+mpsoc_ensure_dir() {
+  local dir="$1"
+  if [ -d "${dir}" ]; then
+    return 0
+  fi
+  if mkdir -p "${dir}" 2>/dev/null; then
+    return 0
+  fi
+  mpsoc_sudo mkdir -p "${dir}"
+}
+
+mpsoc_copy_file() {
+  local src="$1"
+  local dest="$2"
+  local dir
+  dir=$(dirname "${dest}")
+  mpsoc_ensure_dir "${dir}" || return 1
+  if [ -d "${dir}" ] && [ -w "${dir}" ]; then
+    cp -v "${src}" "${dest}" || return 1
+  else
+    mpsoc_sudo cp -v "${src}" "${dest}" || return 1
+  fi
+}
+
 mpsoc_sed_escape() {
   local value="$1"
   value="${value//\\/\\\\}"
@@ -120,6 +144,18 @@ mpsoc_list_targets() {
   done
 }
 
+mpsoc_default_target() {
+  local profile target
+  for profile in "${DIR_MPSOC}"/ps/*/profile.sh; do
+    [ -f "${profile}" ] || continue
+    if grep -q '^MPSOC_IMPLEMENTED=1' "${profile}"; then
+      basename "$(dirname "${profile}")"
+      return 0
+    fi
+  done
+  mpsoc_list_targets | head -n 1
+}
+
 mpsoc_prompt_target() {
   local targets=() t
   mapfile -t targets < <(mpsoc_list_targets)
@@ -131,10 +167,8 @@ mpsoc_prompt_target() {
   for t in "${targets[@]}"; do
     printf '  %s\n' "${t}"
   done
-  local default_target="kr260"
-  if [[ ! " ${targets[*]} " =~ " ${default_target} " ]]; then
-    default_target="${targets[0]}"
-  fi
+  local default_target
+  default_target=$(mpsoc_default_target)
   local answer=""
   read -r -p "Select target [${default_target}]: " answer || return 1
   answer="${answer:-${default_target}}"
@@ -162,10 +196,13 @@ mpsoc_load_target() {
   for _v in $(compgen -v MPSOC_ 2>/dev/null || true); do
     case "${_v}" in
       MPSOC_ASSUME_YES|MPSOC_NONINTERACTIVE|MPSOC_VERBOSE|\
+      MPSOC_CLEAN_HEADERS|MPSOC_SD_DEV|MPSOC_TAR_BIN|\
       MPSOC_TFTP_DIR|MPSOC_NFS_EXPORT_DIR|MPSOC_BOARD_IP|\
       MPSOC_HOST_TFTP_IP|MPSOC_SERIAL_DEV|MPSOC_BOARD_USER|\
       MPSOC_YOCTO_DIR|MPSOC_XSA_FILE|MPSOC_DMA_BASE|MPSOC_DMA_DEV|\
-      MPSOC_AXI_LITE_BASE|MPSOC_UBOOT_BOOTARGS|      MPSOC_XILINX_TOOLS_PATH|MPSOC_PL_SCRIPT_DIR|MPSOC_IMAGE_NAME)
+      MPSOC_AXI_LITE_BASE|MPSOC_AXI_LITE_SIZE|MPSOC_UBOOT_BOOTARGS|\
+      MPSOC_XILINX_TOOLS_PATH|MPSOC_PL_SCRIPT_DIR|MPSOC_IMAGE_NAME|\
+      MPSOC_YOCTO_MANIFEST_URL|MPSOC_YOCTO_MANIFEST_BRANCH)
         ;;
       *)
         unset "${_v}"
@@ -214,7 +251,7 @@ mpsoc_select_target() {
   local target="${1:-${MPSOC_TARGET:-}}"
   if [ -z "${target}" ]; then
     if [ "${MPSOC_NONINTERACTIVE:-0}" = "1" ]; then
-      target="kr260"
+      target=$(mpsoc_default_target)
     else
       target=$(mpsoc_prompt_target) || return 1
     fi
@@ -252,6 +289,7 @@ mpsoc_yocto_env_run() {
       exit 1
     fi
     # shellcheck disable=SC1091
+    set --
     source ./setupsdk || exit 1
     eval "${command}"
   )

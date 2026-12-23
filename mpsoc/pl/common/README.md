@@ -8,3 +8,8 @@
 Target-specific Vivado scripts live in `mpsoc/pl/<target>/scripts/` and must
 include this RTL in their project/block design. The KR260 script demonstrates
 the pattern.
+
+The RTL interface attributes declare `FREQ_HZ 99999000` to match the KR260
+PL clock (`pl_clk0` nominal 100 MHz). If a target uses a different PL clock,
+update those `FREQ_HZ` values (or override them in the target block design)
+so Vivado block-design validation does not report a clock-frequency mismatch.

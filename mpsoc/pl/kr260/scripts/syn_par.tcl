@@ -777,6 +777,8 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
     CONFIG.PSU__USE__M_AXI_GP0 {0} \
     CONFIG.PSU__USE__M_AXI_GP1 {0} \
     CONFIG.PSU__USE__M_AXI_GP2 {1} \
+    CONFIG.PSU__USE__S_AXI_GP2 {1} \
+    CONFIG.PSU__SAXIGP2__DATA_WIDTH {64} \
   ] $zynq_ultra_ps_e_0
 
 
@@ -788,6 +790,7 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
     CONFIG.RESET_PORT {resetn} \
     CONFIG.RESET_TYPE {ACTIVE_LOW} \
     CONFIG.USE_BOARD_FLOW {true} \
+    CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {100} \
   ] $clk_wiz_0
 
 
@@ -885,8 +888,6 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins axi_dma_0/s_axi_lite_aclk] \
   [get_bd_pins axi_dma_0/m_axi_mm2s_aclk] \
   [get_bd_pins axi_dma_0/m_axi_s2mm_aclk] \
-  [get_bd_pins axi_dma_0/m_axis_mm2s_aclk] \
-  [get_bd_pins axi_dma_0/s_axis_s2mm_aclk] \
   [get_bd_pins mpsoc_axi_regs_0/s_axi_aclk] \
   [get_bd_pins zynq_ultra_ps_e_0/maxihpm0_lpd_aclk] \
   [get_bd_pins zynq_ultra_ps_e_0/saxihp0_fpd_aclk]
@@ -910,7 +911,7 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   # Create address segments
   assign_bd_address -offset 0x80000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs axi_gpio_0/S_AXI/Reg] -force
   assign_bd_address -offset 0x80010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs axi_intc_0/S_AXI/Reg] -force
-  assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs mpsoc_axi_regs_0/s_axi/Reg] -force
+  assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs mpsoc_axi_regs_0/s_axi/reg0] -force
   assign_bd_address -offset 0x80030000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs axi_dma_0/S_AXI_LITE/Reg] -force
   if {[catch {
     assign_bd_address -offset 0x00000000 -range 0x80000000 -target_address_space [get_bd_addr_spaces axi_dma_0/Data_MM2S] [get_bd_addr_segs zynq_ultra_ps_e_0/SAXIGP2/HP0_DDR_LOW] -force
@@ -956,7 +957,7 @@ pagesize -pg 1 -db -bbox -sgen 0 0 1860 540
 
   # Create PFM attributes
   set_property PFM_NAME {vendor:lib:myplatform:1.0} [get_files [current_bd_design].bd]
-  set_property PFM.AXI_PORT {S_AXI_HP0_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HP1_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HP2_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HP3_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HPC0_FPD { memport "S_AXI_HPC" sptag "" memory "" is_range "false" } S_AXI_HPC1_FPD { memport "S_AXI_HPC" sptag "" memory "" is_range "false" } } [get_bd_cells /zynq_ultra_ps_e_0]
+  set_property PFM.AXI_PORT {S_AXI_HP1_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HP2_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HP3_FPD { memport "S_AXI_HP" sptag "" memory "" is_range "false" } S_AXI_HPC0_FPD { memport "S_AXI_HPC" sptag "" memory "" is_range "false" } S_AXI_HPC1_FPD { memport "S_AXI_HPC" sptag "" memory "" is_range "false" } } [get_bd_cells /zynq_ultra_ps_e_0]
   set_property PFM.CLOCK {clk_out1 {id "6" is_default "true" proc_sys_reset "/proc_sys_reset_0" status "fixed" freq_hz "100000000"}} [get_bd_cells /clk_wiz_0]
 
 

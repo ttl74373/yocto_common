@@ -36,3 +36,18 @@ mpsoc_sd kr260
 mpsoc_board kr260
 mpsoc_hello kr260
 ```
+
+## Yocto configuration notes
+
+The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
+
+- `MACHINE = "k26-smk-kr"`
+- `MPSOC_XSA_PATH` = the local `design_1_wrapper.xsa` built by `mpsoc_pl`
+  (the common `meta-mpsoc` layer's `external-hdf` bbappend overrides the
+  machine's default `HDF_URI` to use this file)
+- `INITRAMFS_IMAGE = ""` and `IMAGE_BOOT_FILES` without an initramfs entry.
+  Disabling the KR260 initramfs avoids a cyclic dependency between the
+  Xilinx initramfs image (which includes kernel modules) and the kernel
+  initramfs bundle. The resulting `.wic` has a vfat boot partition plus an
+  ext4 root partition, and the documented flow boots rootfs from SD while
+  loading `Image`, `system.dtb`, and `boot.scr` over TFTP.
