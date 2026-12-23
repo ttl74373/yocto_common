@@ -1,4 +1,4 @@
-# Available targets
+# Targets
 
 | Target | Status | Instructions |
 | --- | --- | --- |
