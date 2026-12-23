@@ -1,5 +1,16 @@
 # yocto_common
-A push-button vivado + yocto build flow with example project targeting various dev boards
+* A push-button vivado + yocto build flow and example project targeting various dev boards
+
+| Target | Status | Instructions |
+| --- | --- | --- |
+| KR260 | Implemented | [PS target README](mpsoc/ps/kr260/README.md), [PL README](mpsoc/pl/kr260/README.md) |
+| ZCU102 | Planned | [PS target README](mpsoc/ps/zcu102/README.md), [PL README](mpsoc/pl/zcu102/README.md) |
+| Genesys ZU-5EV | Planned | [PS target README](mpsoc/ps/genesyszuev5/README.md), [PL README](mpsoc/pl/genesyszuev5/README.md) |
+
+Also see [`doc/targets.md`](doc/targets.md) for the target summary and
+[`doc/architecture.md`](doc/architecture.md) for how to add a new board.
+
+
 - Vivado PL build for the selected target board (including the AXI-Lite +
   AXI-DMA demo IP)
 - Yocto Linux image build using the Xilinx `rel-v2024.2` manifest
@@ -31,17 +42,6 @@ doc/
 
 ## Available targets
 
-Each target has its own README with board-specific details (machine name,
-addresses, serial/Ethernet settings, boot quirks, and commands):
-
-| Target | Status | Instructions |
-| --- | --- | --- |
-| KR260 | Implemented | [PS target README](mpsoc/ps/kr260/README.md), [PL README](mpsoc/pl/kr260/README.md) |
-| ZCU102 | Planned | [PS target README](mpsoc/ps/zcu102/README.md), [PL README](mpsoc/pl/zcu102/README.md) |
-| Genesys ZU-5EV | Planned | [PS target README](mpsoc/ps/genesyszuev5/README.md), [PL README](mpsoc/pl/genesyszuev5/README.md) |
-
-Also see [`doc/targets.md`](doc/targets.md) for the target summary and
-[`doc/architecture.md`](doc/architecture.md) for how to add a new board.
 
 ## Prerequisites (all targets)
 
