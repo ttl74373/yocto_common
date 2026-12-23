@@ -54,6 +54,20 @@ Also see [`doc/targets.md`](doc/targets.md) for the target summary and
   supply.
 - `sudo` access on the host for package installs and SD/TFTP/NFS setup.
 
+## Build
+
+* Build vivado and yocto:
+
+```bash
+source setupProj.sh
+mpsoc_build_all <target>
+```
+
+* This runs PL build -> host dependencies -> repo sync -> Yocto configure/build ->
+TFTP deploy
+* It does not flash the SD card or modify the board; those remain
+explicit commands
+
 ## Step-by-step instructions (general)
 
 The commands below work for any implemented target. Replace `<target>` with the
@@ -223,19 +237,6 @@ You can also run it directly on the board:
 mpsoc-hello --help
 mpsoc-hello selftest --reg-base <axi-lite-base> --dma-dev /dev/mpsoc_dma
 ```
-
-## One-shot build
-
-After the environment is ready, the build steps can be run together:
-
-```bash
-source setupProj.sh
-mpsoc_build_all <target>
-```
-
-This runs PL build -> host dependencies -> repo sync -> Yocto configure/build ->
-TFTP deploy. It does not flash the SD card or modify the board; those remain
-explicit commands.
 
 Notes on repeatability:
 
