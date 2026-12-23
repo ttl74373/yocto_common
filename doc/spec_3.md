@@ -239,3 +239,9 @@ in
 * do target kr260
 * fix any issues encountered along the way and update all docs
 so that process is repeatable
+
+
+* refactor
+https://github.com/ttl74373/yocto_common/blob/main/README.md
+into a list of links for each section
+* move each section into its own .md file in root doc dir
