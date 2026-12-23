@@ -24,7 +24,7 @@ Notes on repeatability:
   script uses `sudo`; to avoid a password prompt, export a user-writable
   `MPSOC_TFTP_DIR` and point your TFTP server at it.
 
-## Step-by-step commands
+## Build steps
 The commands below work for any implemented target. Replace `<target>` with the
 target name (for example `kr260`). Check the target READMEs in [Available targets](available_targets.md) before
 starting for board-specific network, serial, and hardware details.
