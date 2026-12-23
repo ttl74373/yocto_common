@@ -1,12 +1,12 @@
 # yocto_common
-Linux bring-up for AMD/Xilinx MPSoC boards
+A push-button build flow with example projects targeting commercial dev boards
 - Vivado PL build for the selected target board (including the AXI-Lite +
-  AXI-DMA demo IP).
-- Yocto Linux image build using the Xilinx `rel-v2024.2` manifest.
-- SD card image flashing and optional TFTP/NFS boot helpers.
+  AXI-DMA demo IP)
+- Yocto Linux image build using the Xilinx `rel-v2024.2` manifest
+- SD card image flashing and optional TFTP/NFS boot helpers
 - A standard C++ `mpsoc-hello` app that tests PS<->PL communication:
-  - AXI-Lite write/read/verify.
-  - AXI-MM DMA stream loopback write/read/verify.
+  - AXI-Lite write/read/verify
+  - AXI-MM DMA stream loopback write/read/verify
 
 ## Repository layout
 
