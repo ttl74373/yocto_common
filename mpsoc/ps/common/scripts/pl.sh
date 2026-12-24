@@ -12,7 +12,7 @@ mpsoc_pl_build() {
   mpsoc_log "    XSA output: ${MPSOC_XSA_FILE}"
   (
     cd "${MPSOC_PL_SCRIPT_DIR}" || exit 1
-    export DIR_YOCTO_COMMON DIR_MPSOC MPSOC_XSA_FILE
+    export DIR_YOCTO_COMMON DIR_MPSOC MPSOC_XSA_FILE MPSOC_MODULES MPSOC_MODULES_DIR
     date
     time tclsh build_targets.tcl
   ) || {

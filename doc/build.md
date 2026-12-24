@@ -296,7 +296,7 @@ mpsoc_webserver <target>
 MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
 ```
 
-The GUI reads and writes the `example_vhdl_module` AXI-Lite registers; use
+The GUI reads and writes the `my_module` AXI-Lite registers; use
 `mpsoc_webserver_test <target>` to run the command-line write/read/verify test
 over SSH.
 

@@ -16,7 +16,7 @@ mpsoc_webserver_run() {
         cat <<'EOF'
 Usage: mpsoc_webserver [target] [--restart] [--open]
 
-Print the example_vhdl_module register GUI URL for the board.
+Print the my_module register GUI URL for the board.
   --restart   Restart mpsoc-webserver.service on the board over SSH first
   --open      Open the URL with xdg-open on the host
 EOF
@@ -34,7 +34,7 @@ EOF
     mpsoc_webserver_restart_run "${MPSOC_TARGET}" || return 1
   fi
 
-  mpsoc_log ">>> example_vhdl_module webserver: ${url}"
+  mpsoc_log ">>> my_module webserver: ${url}"
   mpsoc_log "    On the board: /usr/bin/mpsoc-webserver --port ${MPSOC_WEBSERVER_PORT:-8080}"
   mpsoc_log "    Service:      systemctl status mpsoc-webserver"
   if [ "${open_browser}" = "1" ]; then
@@ -61,8 +61,8 @@ mpsoc_webserver_test_run() {
   mpsoc_require_cmd ssh || return 1
   local remote_cmd board_addr
   board_addr=$(mpsoc_board_addr)
-  remote_cmd="test-example-vhdl-module"
-  mpsoc_log ">>> Testing example_vhdl_module registers on ${MPSOC_BOARD_USER}@${board_addr}..."
+  remote_cmd="test-my-module"
+  mpsoc_log ">>> Testing my_module registers on ${MPSOC_BOARD_USER}@${board_addr}..."
   mpsoc_log "    Remote command: ${remote_cmd}"
   ssh "${MPSOC_BOARD_USER}@${board_addr}" "${remote_cmd}"
 }

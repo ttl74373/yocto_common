@@ -59,7 +59,7 @@ mpsoc_board_prompts() {
    Both the AXI-Lite block and the AXI-DMA base are discovered from the
    device tree. Expected output ends with PASS for both tests.
 
-7. Open the example_vhdl_module register control GUI:
+7. Open the my_module register control GUI:
      mpsoc_webserver ${MPSOC_TARGET} --open
    (or browse to $(mpsoc_webserver_url); the board also runs
    /usr/bin/mpsoc-webserver automatically via mpsoc-webserver.service)

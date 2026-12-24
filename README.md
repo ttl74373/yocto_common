@@ -4,7 +4,7 @@
 - [Boot options](doc/boot.md)
 - [Targets](doc/available_targets.md)
 - [Apps](doc/apps.md)
-- [Tutorials](doc/tutorials/README.md)
+- [Modules](doc/modules.md)
 - [Repository layout](doc/repository_layout.md)
 - [Useful overrides](doc/useful_overrides.md)
 - [More documentation](doc/more_documentation.md)

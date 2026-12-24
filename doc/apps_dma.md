@@ -20,8 +20,8 @@ DDR -> AXI DMA MM2S -> AXI-Stream loopback -> AXI DMA S2MM -> DDR
 The running device tree must contain the PL nodes from the same XSA as the
 bitstream:
 
-- AXI-Lite register block node (`example_vhdl_module@...`, compatible
-  `xlnx,example-vhdl-module*`); `mpsoc-hello` reads its `reg` property and
+- AXI-Lite register block node (`my_module@...`, compatible
+  `xlnx,my-module*`); `mpsoc-hello` reads its `reg` property and
   optional `xlnx,num-regs` from `/proc/device-tree`.
 - AXI DMA node (`dma@...`, compatible `xlnx,axi-dma-7.1` or
   `xlnx,axi-dma-1.00.a`); the `mpsoc_dma` module reads its `reg` property from
@@ -113,7 +113,7 @@ Common failures:
 
 - **`/dev/mpsoc_dma` missing**: the module failed to load or the image is old
   (rebuild/flash the image). Check `dmesg`.
-- **AXI-Lite node not found**: the DTB is missing the `example_vhdl_module`
+- **AXI-Lite node not found**: the DTB is missing the `my_module`
   node (or the overlay was not bundled). Rebuild the DTB/bitstream from the
   same XSA, or fall back with `mpsoc-hello --axi-only --reg-base 0x80020000
   --reg-count 8`.

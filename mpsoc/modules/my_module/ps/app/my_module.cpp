@@ -25,12 +25,10 @@ constexpr uint32_t kDefaultDelayMs = 100;
 
 constexpr const char* kNodeNamePrefixes[] = {
     "my_module",
-    "example_vhdl_module",
     "mpsoc_axi_regs",
 };
 constexpr const char* kCompatiblePrefixes[] = {
     "xlnx,my-module",
-    "xlnx,example-vhdl-module",
     "xlnx,mpsoc-axi-regs",
 };
 

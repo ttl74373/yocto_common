@@ -155,7 +155,7 @@ for header in (
     text = text[:brace + 1] + '\n\t\tstatus = "disabled";' + text[brace + 1:]
 
 for header in (
-    "example_vhdl_module@80020000 {",
+    "my_module@80020000 {",
     "mpsoc_axi_regs@80020000 {",
 ):
     idx = text.find(header)

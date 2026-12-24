@@ -40,8 +40,8 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 | --- | --- | --- |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `example_vhdl_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C); DT node from the XSA plus the shared `example_vhdl_module.dtso` overlay (`xlnx,num-regs = <8>`) |
-| Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service` controls the `example_vhdl_module` registers |
+| `my_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C) + loadable counter (offset 0x20); DT node from XSA + `my_module.dtso` overlay (`xlnx,num-regs = <9>`) |
+| Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service` controls the `my_module` registers |
 | AXI DMA | `0x80030000` | Simple mode, 64-bit MM/stream, MM2S -> S2MM loopback |
 
 ## Common commands

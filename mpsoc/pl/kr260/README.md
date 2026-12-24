@@ -5,8 +5,8 @@ Vivado PL scripts for the AMD/Xilinx Kria KR260.
 - Entry script: `scripts/build_targets.tcl` (run via `mpsoc_pl kr260` or
   `scripts/build.sh`).
 - Design script: `scripts/syn_par.tcl`.
-- Shared AXI-Lite register RTL:
-  `../modules/example_vhdl_module/src/example_vhdl_module.vhd`.
+- Module AXI-Lite register RTL:
+  `../../modules/my_module/pl/src/my_module.vhd`.
 - XSA output: `scripts/design_1_wrapper.xsa` (also configurable via
   `MPSOC_XSA_FILE`).
 
@@ -20,7 +20,7 @@ AXI DMA with stream loopback at `0x80030000`; see
   data width for the AXI DMA DDR path and maps the DMA address spaces to
   `HP0_DDR_LOW`.
 - The clustered clock wizard output is 99.999 MHz (from PS `pl_clk0`). The
-  shared `example_vhdl_module` RTL interface attributes use `FREQ_HZ 99999000` so
+  shared `my_module` RTL interface attributes use `FREQ_HZ 99999000` so
   block-design validation matches that clock; update the RTL `FREQ_HZ`/clock
   domain if the PL clock changes.
 - A full Vivado synthesis/implementation run takes roughly 10 minutes.

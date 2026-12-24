@@ -1,4 +1,4 @@
-"""Shared helpers for the example_vhdl_module AXI-Lite register block."""
+"""Helpers for the my_module AXI-Lite register block."""
 
 from __future__ import annotations
 
@@ -17,17 +17,14 @@ MAGIC = 0x4D50534F
 COUNTER_INDEX = 8
 UIO_NAMES = (
     "my_module",
-    "example_vhdl_module",
     "mpsoc_axi_regs",
 )
 COMPATIBLE_PREFIXES = (
     "xlnx,my-module",
-    "xlnx,example-vhdl-module",
     "xlnx,mpsoc-axi-regs",
 )
 NODE_NAME_PREFIXES = (
     "my_module",
-    "example_vhdl_module",
     "mpsoc_axi_regs",
 )
 
@@ -189,7 +186,7 @@ def discover_register_block(
 
     if base is None:
         raise RegisterError(
-            "my_module/example_vhdl_module not found in the device tree; pass --base "
+            "my_module not found in the device tree; pass --base "
             "or load a device tree/XSA containing the PL register block"
         )
     if size is None or size == 0:

@@ -54,7 +54,7 @@ What this does:
 The design includes:
 
 - Existing KR260 PS + GPIO + interrupt controller setup.
-- `example_vhdl_module` VHDL AXI-Lite register block at `0x80020000` (magic
+- `my_module` VHDL AXI-Lite register block at `0x80020000` (magic
   register plus seven scratch registers for the software write/read/verify
   test and webserver GUI). The XSA-generated device tree exposes this node to
   Linux automatically.
@@ -96,7 +96,7 @@ The KR260 target fragment sets:
 - `MPSOC_XSA_PATH` to the XSA built in step 2. A `meta-mpsoc` bbappend for
   `external-hdf` overrides the machine's default `HDF_URI` so the Yocto build
   uses this local XSA. Another `meta-mpsoc` bbappend for `device-tree` builds
-  the shared `example_vhdl_module.dtso` overlay and bundles it into the board
+  the `my_module.dtso` module overlay and bundles it into the board
   DTB so the register block carries `xlnx,num-regs`.
 - `INITRAMFS_IMAGE = ""`. The KR260 machine's default initramfs image includes
   kernel modules, which creates a cyclic dependency with the kernel initramfs
@@ -128,7 +128,7 @@ take 1.5 to 4 hours. The image includes:
 - Python 3, `devmem2`, NFS utilities, `mtd-utils` (for QSPI flash recovery)
 - `mpsoc-hello` (AXI-Lite and AXI-DMA test app)
 - `mpsoc-dma` kernel module (autoloaded, creates `/dev/mpsoc_dma`)
-- `mpsoc-webserver` (register GUI on port 8080 plus `test-example-vhdl-module`)
+- `mpsoc-webserver` (register GUI on port 8080 plus `test-my-module`)
 
 If a build hits the known `pseudo/tar` issue on a newer host (`unknown base
 path for fd 4` / `Cannot mkdir: Bad address`), the script automatically
@@ -422,18 +422,18 @@ or from the host:
 mpsoc_webserver kr260 --open
 ```
 
-The GUI lists every register of `example_vhdl_module` with its offset,
+The GUI lists every register of `my_module` with its offset,
 address, current value, and a write box. Register 0 is the read-only magic
 value (`0x4D50534F`); writable registers update the PL immediately and show the
 readback value. The server discovers the base address and register count from
-the `example_vhdl_module` node in `/proc/device-tree`.
+the `my_module` node in `/proc/device-tree`.
 
 Other helpers and on-board commands:
 
 ```bash
 mpsoc_webserver_restart kr260          # restart the systemd service over SSH
 mpsoc_webserver_test kr260             # run the register write/read/verify test
-ssh root@<board-ip> test-example-vhdl-module
+ssh root@<board-ip> test-my-module
 ssh root@<board-ip> "systemctl status mpsoc-webserver"
 ```
 
@@ -528,7 +528,7 @@ safe to repeat.
 
 - Run `mpsoc_pl kr260` and check the Vivado log.
 - Check the Tcl console output for missing IPs (`axi_dma`, `xlconcat`, module
-  `example_vhdl_module`) or address assignment warnings.
+  `my_module`) or address assignment warnings.
 
 ### Yocto fails fetching or building
 
@@ -646,7 +646,7 @@ Check that the boot flow programmed the bitstream:
 
 - The PL bitstream in the boot image does not match the new design. Make sure
   the `.xsa` used by Yocto was built from this repo's updated PL script.
-- Verify the running device tree has `example_vhdl_module@80020000` under
+- Verify the running device tree has `my_module@80020000` under
   `/proc/device-tree/pl-bus` and that `mpsoc-hello` reports its base from the
   device tree; use `--reg-base 0x80020000` only as a fallback override.
 

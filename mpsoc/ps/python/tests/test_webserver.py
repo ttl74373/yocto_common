@@ -10,9 +10,11 @@ import urllib.request
 from pathlib import Path
 
 PYTHON_DIR = Path(__file__).resolve().parents[1]
+MODULE_PYTHON_DIR = PYTHON_DIR.parents[1] / "modules" / "my_module" / "ps" / "python"
 sys.path.insert(0, str(PYTHON_DIR))
+sys.path.insert(0, str(MODULE_PYTHON_DIR))
 
-from example_vhdl_module import (  # noqa: E402
+from my_module import (  # noqa: E402
     DEFAULT_REG_COUNT,
     MAGIC,
     RegisterError,
@@ -32,7 +34,7 @@ def _write_prop(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
-class ExampleVhdlModuleTests(unittest.TestCase):
+class MyModuleTests(unittest.TestCase):
     def test_parse_register_value(self):
         self.assertEqual(parse_register_value("0x1234abcd"), 0x1234ABCD)
         self.assertEqual(parse_register_value("42"), 42)
@@ -48,10 +50,10 @@ class ExampleVhdlModuleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             bus = root / "pl-bus"
-            node = bus / "example_vhdl_module@80020000"
+            node = bus / "my_module@80020000"
             _write_prop(bus / "#address-cells", struct.pack(">I", 2))
             _write_prop(bus / "#size-cells", struct.pack(">I", 2))
-            _write_prop(node / "compatible", b"xlnx,example-vhdl-module-1.0\x00")
+            _write_prop(node / "compatible", b"xlnx,my-module-1.0\x00")
             _write_prop(
                 node / "reg",
                 struct.pack(">IIII", 0, 0x80020000, 0, 0x10000),
@@ -63,7 +65,7 @@ class ExampleVhdlModuleTests(unittest.TestCase):
             self.assertEqual(info.size, 0x10000)
             self.assertEqual(info.count, 6)
             self.assertEqual(info.node_path, node)
-            self.assertIn("xlnx,example-vhdl-module-1.0", info.compatible)
+            self.assertIn("xlnx,my-module-1.0", info.compatible)
 
     def test_discover_register_block_supports_legacy_node(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -160,7 +162,7 @@ class WebserverTests(unittest.TestCase):
         status, headers, body = self._request("/")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers["Content-Type"])
-        self.assertIn(b"example_vhdl_module", body)
+        self.assertIn(b"my_module", body)
         self.assertIn(b"Counter register", body)
 
         status, headers, _body = self._request("/static/app.js")

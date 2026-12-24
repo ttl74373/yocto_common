@@ -36,7 +36,7 @@ Hardware / test:
   mpsoc_board [target]            Print ELI5 board setup steps
   mpsoc_hello [target]            Run mpsoc-hello selftest on the board over SSH
   mpsoc_my_module [target] [opts] Run my_module example on the board over SSH
-  mpsoc_webserver [target]        Show/open the example_vhdl_module register GUI URL
+  mpsoc_webserver [target]        Show/open the my_module register GUI URL
   mpsoc_webserver_restart [tgt]   Restart mpsoc-webserver.service on the board
   mpsoc_webserver_test [target]   Run the register write/read/verify test over SSH
 
@@ -66,6 +66,8 @@ mpsoc_status() {
   mpsoc_log "Yocto image:   ${MPSOC_IMAGE_NAME}"
   mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
   mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
+  mpsoc_log "Modules:       ${MPSOC_MODULES:-}"
+  mpsoc_log "Modules dir:   $(mpsoc_modules_dir)"
   mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
   mpsoc_log "Boot firmware: $(mpsoc_deploy_dir)/boot.bin"
   mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"

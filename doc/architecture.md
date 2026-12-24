@@ -7,26 +7,35 @@ board, so adding a board does not copy/paste the whole flow.
 
 ```text
 mpsoc/
+  modules/         # Unified products: one directory per module, PL + PS together
+    <module>/
+      README.md    # Single module overview and copy/modify instructions
+      pl/          # RTL, device-tree overlay, GHDL simulation
+      ps/          # App sources, Python helpers/tests, host scripts
   pl/
-    modules/       # Reusable PL modules (RTL + matching DT overlay per module)
     common/        # Shared PL docs and Tcl/build conventions
     <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
   ps/
-    common/        # Shared scripts, config templates, Yocto layer, hello app
+    common/        # Shared scripts, config templates, Yocto layer, shared apps
+    python/        # Shared webserver/GUI and host tests
     <board>/       # Board-specific profile, Yocto conf fragment, U-Boot scripts
 ```
 
 `<board>` is currently `kr260`, with placeholders for `zcu102` and
 `genesyszuev5`.
 
-### What belongs in `common` and `modules`
+### What belongs in `modules`, `common`, and target folders
 
-PL modules (`mpsoc/pl/modules/<module>/`):
+Unified modules (`mpsoc/modules/<module>/`):
 
-- Reusable module sources paired by directory name, for example
-  `example_vhdl_module/src/example_vhdl_module.vhd`,
-  `example_vhdl_module/dts/example_vhdl_module.dtso`, and its GHDL simulation in
-  `example_vhdl_module/sim/`.
+- A module is one product owned end-to-end by the same person/team. Convention:
+  `pl/src/<module>.vhd`, `pl/dts/<module>.dtso`, `pl/sim/`, `ps/app/`,
+  `ps/python/`, `ps/scripts/`, and one root `README.md`.
+- Modules are explicitly enabled per target with `MPSOC_MODULES` in the target
+  profile; `ps/common/scripts/modules.sh` resolves module paths and loads
+  enabled host scripts. No module manifest is required for the standard layout.
+- Yocto recipes stay in the `meta-mpsoc` layer as thin packaging wrappers that
+  reference `${MPSOC_MODULES_DIR}/<module>/...` for module sources.
 - No board-specific part numbers, XDC files, or board IP config.
 
 PS common:
@@ -44,16 +53,18 @@ PS common:
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template.
 - `apps/mpsoc-hello/mpsoc-hello.cpp`: standard C++ hardware self-test app.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `python/`: `example_vhdl_module.py` (device-tree discovery + `/dev/mem` access),
-  `test_example_vhdl_module.py` (write/read/verify test), and
-  `mpsoc_webserver.py` + `static/` (register GUI webserver).
+- `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver)
+  and host tests. Module-specific register helpers live in the module's
+  `ps/python/` tree (for example `modules/my_module/ps/python/my_module.py`
+  with device-tree discovery, UIO mapping, and `test_my_module.py`).
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).
-  - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the shared
-    `example_vhdl_module.dtso` overlay and bundles it into the generated board
-    DTB (adding `xlnx,num-regs` and providing the register node if the XSA
-    generator does not emit it).
+  - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the enabled
+    module overlay (currently `my_module.dtso` from
+    `${MPSOC_MODULES_DIR}/my_module/pl/dts`) and bundles it into the generated
+    board DTB (adding `xlnx,num-regs` and providing the register node if the
+    XSA generator does not emit it).
   - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
     bitstream from the XSA as `system.bit`, packages it in `/boot`, and provides
     `virtual/bitstream` (installing `download-${MACHINE}.bit` in the recipe
@@ -141,27 +152,27 @@ For KR260 the contract between PL and software is:
 | PL bitstream | `system.bit` / `boot.bin` | Extracted from the XSA; embedded in QSPI `boot.bin` and also loadable by `boot.scr` as a fallback |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `example_vhdl_module` | `0x80020000` | AXI-Lite write/read/verify registers (DT node from the XSA + `example_vhdl_module.dtso` overlay) |
-| Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service`, controls the `example_vhdl_module` registers |
+| `my_module` | `0x80020000` | AXI-Lite registers + loadable counter (DT node from XSA + `my_module.dtso` overlay) |
+| Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service`, controls the `my_module` registers |
 | AXI DMA S_AXI_LITE | `0x80030000` | DMA control registers |
 | DMA device | `/dev/mpsoc_dma` | Kernel helper for safe DMA loopback |
 | DMA DDR path | PS `S_AXI_HP0_FPD` | DMA MM2S/S2MM memory access |
 
 `mpsoc-hello` discovers the AXI-Lite register block from the
-`example_vhdl_module` device-tree node and maps it with `/dev/mem`; the
+`my_module` device-tree node and maps it with UIO (falling back to `/dev/mem`); the
 `mpsoc-dma` kernel module discovers the AXI DMA base from the device-tree DMA
 node before mapping its registers. The module uses `dma_alloc_coherent` and
 polls the DMA status registers with a timeout, so no extra device-tree
 interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
-`test-example-vhdl-module` script also locate the register block from the
-`example_vhdl_module` device-tree node and share the same `/dev/mem` access
-code (`mpsoc/ps/python/example_vhdl_module.py`). Overrides (`--reg-base`,
-`--reg-count`, `dma_base=...`) remain available for debugging.
+`test-my-module` script also locate the register block from the `my_module`
+device-tree node and share the module's register access code
+(`mpsoc/modules/my_module/ps/python/my_module.py`). Overrides (`--base`,
+`--count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)
 
 1. Create `mpsoc/pl/<board>/scripts/` and add board-specific Vivado scripts
-   that output an XSA. Reuse `mpsoc/pl/modules/` where useful.
+   that output an XSA. Reuse `mpsoc/modules/` where useful.
 2. Create `mpsoc/ps/<board>/profile.sh` based on `kr260/profile.sh`; set
    `MPSOC_IMPLEMENTED=1` only when the target actually builds.
 3. Add `mpsoc/ps/<board>/conf/mpsoc-target.conf.in` with `MACHINE` and

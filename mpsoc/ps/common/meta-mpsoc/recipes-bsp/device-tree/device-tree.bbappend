@@ -1,4 +1,4 @@
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/my_module/dts:"
+FILESEXTRAPATHS:prepend := "${MPSOC_MODULES_DIR}/my_module/pl/dts:"
 
 # Compile the my_module overlay to my_module.dtbo
 # and deploy it alongside the other device-tree blobs.

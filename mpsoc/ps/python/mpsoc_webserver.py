@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small web server + GUI for the example_vhdl_module AXI-Lite registers."""
+"""Small web server + GUI for the my_module AXI-Lite registers."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from example_vhdl_module import (
+from my_module import (
     COUNTER_INDEX,
     DEFAULT_DT_ROOT,
     DEFAULT_REG_COUNT,
@@ -66,7 +66,7 @@ class WebServerState:
     def info_json(self) -> dict[str, Any]:
         magic = self.bank.read(0)
         return {
-            "module": "example_vhdl_module",
+            "module": "my_module",
             "base": self.base,
             "base_hex": format_hex(self.base),
             "count": self.bank.count,
@@ -400,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
 
     host, port = server.server_address[:2]
     print(
-        f"example_vhdl_module webserver on http://{host}:{port}/ "
+        f"my_module webserver on http://{host}:{port}/ "
         f"(base={format_hex(state.base)}, count={state.bank.count}, "
         f"source={state.source})",
         flush=True,

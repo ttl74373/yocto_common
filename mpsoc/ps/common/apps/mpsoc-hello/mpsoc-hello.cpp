@@ -24,12 +24,10 @@ constexpr uint32_t kCounterIndex = 8;
 constexpr uint32_t kDefaultDmaBytes = 4096;
 constexpr const char* kNodeNamePrefixes[] = {
     "my_module",
-    "example_vhdl_module",
     "mpsoc_axi_regs",
 };
 constexpr const char* kCompatiblePrefixes[] = {
     "xlnx,my-module",
-    "xlnx,example-vhdl-module",
     "xlnx,mpsoc-axi-regs",
 };
 
@@ -320,7 +318,7 @@ bool discover_register_block(const std::string& dt_root, RegisterBlock& block,
     std::string node_path;
     if (!find_device_tree_node(dt_root, node_path, error)) {
         if (error.empty()) {
-            error = "my_module/example_vhdl_module not found in device tree under " + dt_root;
+            error = "my_module not found in device tree under " + dt_root;
         }
         return false;
     }

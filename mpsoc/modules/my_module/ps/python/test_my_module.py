@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write/read/verify the example_vhdl_module AXI-Lite registers.
+"""Write/read/verify the my_module AXI-Lite registers.
 
 The register base is discovered from the Linux device tree (or overridden
 with --base). Run on the target board after booting the matching PL bitstream.
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from example_vhdl_module import (
+from my_module import (
     DEFAULT_DT_ROOT,
     DEFAULT_REG_COUNT,
     MAGIC,
