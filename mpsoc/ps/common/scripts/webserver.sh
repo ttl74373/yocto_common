@@ -1,5 +1,5 @@
 mpsoc_webserver_url() {
-  printf 'http://%s:%s/\n' "${MPSOC_BOARD_IP}" "${MPSOC_WEBSERVER_PORT:-8080}"
+  printf 'http://%s:%s/\n' "$(mpsoc_board_addr)" "${MPSOC_WEBSERVER_PORT:-8080}"
 }
 
 mpsoc_webserver_run() {
@@ -49,17 +49,20 @@ EOF
 mpsoc_webserver_restart_run() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
-  mpsoc_log ">>> Restarting mpsoc-webserver on ${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}..."
-  ssh "${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}" \
+  local board_addr
+  board_addr=$(mpsoc_board_addr)
+  mpsoc_log ">>> Restarting mpsoc-webserver on ${MPSOC_BOARD_USER}@${board_addr}..."
+  ssh "${MPSOC_BOARD_USER}@${board_addr}" \
     "systemctl restart mpsoc-webserver && systemctl --no-pager --lines=1 status mpsoc-webserver"
 }
 
 mpsoc_webserver_test_run() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
-  local remote_cmd
-  remote_cmd="test-example-vhdl-module --base ${MPSOC_AXI_LITE_BASE} --count ${MPSOC_AXI_LITE_REG_COUNT:-8}"
-  mpsoc_log ">>> Testing example_vhdl_module registers on ${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}..."
+  local remote_cmd board_addr
+  board_addr=$(mpsoc_board_addr)
+  remote_cmd="test-example-vhdl-module"
+  mpsoc_log ">>> Testing example_vhdl_module registers on ${MPSOC_BOARD_USER}@${board_addr}..."
   mpsoc_log "    Remote command: ${remote_cmd}"
-  ssh "${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}" "${remote_cmd}"
+  ssh "${MPSOC_BOARD_USER}@${board_addr}" "${remote_cmd}"
 }

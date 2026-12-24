@@ -22,7 +22,8 @@ mpsoc/
 
 PL common:
 
-- Reusable VHDL RTL (`example_vhdl_module.vhd`) and shared Tcl helper functions/conventions.
+- Reusable VHDL RTL (`example_vhdl_module.vhd`), its device-tree overlay
+  (`dts/example_vhdl_module.dtso`), and shared Tcl helper functions/conventions.
 - No board-specific part numbers, XDC files, or board IP config.
 
 PS common:
@@ -46,6 +47,10 @@ PS common:
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).
+  - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the shared
+    `example_vhdl_module.dtso` overlay and bundles it into the generated board
+    DTB (adding `xlnx,num-regs` and providing the register node if the XSA
+    generator does not emit it).
   - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
     bitstream from the XSA as `system.bit`, packages it in `/boot`, and provides
     `virtual/bitstream` (installing `download-${MACHINE}.bit` in the recipe
@@ -133,7 +138,7 @@ For KR260 the contract between PL and software is:
 | PL bitstream | `system.bit` / `boot.bin` | Extracted from the XSA; embedded in QSPI `boot.bin` and also loadable by `boot.scr` as a fallback |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `example_vhdl_module` | `0x80020000` | AXI-Lite write/read/verify registers (DT node from the XSA) |
+| `example_vhdl_module` | `0x80020000` | AXI-Lite write/read/verify registers (DT node from the XSA + `example_vhdl_module.dtso` overlay) |
 | Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service`, controls the `example_vhdl_module` registers |
 | AXI DMA S_AXI_LITE | `0x80030000` | DMA control registers |
 | DMA device | `/dev/mpsoc_dma` | Kernel helper for safe DMA loopback |

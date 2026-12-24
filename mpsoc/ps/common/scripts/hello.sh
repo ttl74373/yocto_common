@@ -10,6 +10,8 @@ mpsoc_serial_console() {
 
 mpsoc_board_prompts() {
   mpsoc_select_target "${1:-}" || return 1
+  local board_addr
+  board_addr=$(mpsoc_board_addr)
   cat <<EOF
 >>> Board setup steps for ${MPSOC_TARGET_DESCRIPTION:-${MPSOC_TARGET}}:
 
@@ -48,7 +50,7 @@ mpsoc_board_prompts() {
 
 5. After Linux boots, test the network and SSH:
      ping ${MPSOC_HOST_TFTP_IP}
-     ssh ${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}
+     ssh ${MPSOC_BOARD_USER}@${board_addr}
 
 6. Run the standard PL hello-world self-test:
      mpsoc_hello ${MPSOC_TARGET}
@@ -66,9 +68,10 @@ EOF
 mpsoc_hello_run() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
-  local remote_cmd
+  local remote_cmd board_addr
+  board_addr=$(mpsoc_board_addr)
   remote_cmd="mpsoc-hello selftest --reg-base ${MPSOC_AXI_LITE_BASE} --dma-dev ${MPSOC_DMA_DEV}"
-  mpsoc_log ">>> Running hello-world on ${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}..."
+  mpsoc_log ">>> Running hello-world on ${MPSOC_BOARD_USER}@${board_addr}..."
   mpsoc_log "    Remote command: ${remote_cmd}"
-  ssh "${MPSOC_BOARD_USER}@${MPSOC_BOARD_IP}" "${remote_cmd}"
+  ssh "${MPSOC_BOARD_USER}@${board_addr}" "${remote_cmd}"
 }

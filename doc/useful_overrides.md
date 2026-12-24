@@ -3,7 +3,8 @@
 | Variable | Purpose |
 | --- | --- |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
-| `MPSOC_BOARD_IP` | Board IP used by host helpers (profile default `192.168.0.50`; use DHCP address if applicable) |
+| `MPSOC_BOARD_HOST` | Hostname/address used by SSH/webserver helpers (default mDNS name `k26-smk-kr.local`; override with the bare router-DNS hostname or an IP) |
+| `MPSOC_BOARD_IP` | Board IP used for static U-Boot fallback and NFS subnet defaults (profile default `192.168.0.50`) |
 | `MPSOC_BOARD_USER` | SSH user for board helpers (default `root`, blank password) |
 | `MPSOC_XSA_FILE` | Reuse an existing XSA instead of building PL |
 | `MPSOC_BITSTREAM_NAME` | Bitstream filename deployed to boot partition/TFTP (default `system.bit`) |
