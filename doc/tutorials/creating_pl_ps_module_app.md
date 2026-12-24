@@ -183,7 +183,10 @@ my_module@80020000 {     /* node name: type@unit-address */
 
 ### 3.3 Enable the generic UIO driver
 
-* `uio_pdrv_genirq` takes the compatible string to match as a module parameter; create a tiny recipe in `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` that installs:
+* `uio_pdrv_genirq` is the in-tree generic UIO driver, but its device-tree match table is populated at module load from the `of_id` module parameter; without `options uio_pdrv_genirq of_id=generic-uio`, it has no compatible string to match and will not bind the `generic-uio` node, so no `/dev/uioN` appears.
+* The tiny recipe exists only to ship `/etc/modprobe.d/uio_pdrv_genirq.conf` with that option and make it part of the image (it contains no kernel C code); `mpsoc-common.conf.in` then pulls in the `kernel-module-uio-pdrv-genirq` package and autoloads `uio_pdrv_genirq`.
+* Its scope is **global, not per-module**: once `uio_pdrv_genirq` is configured with `of_id=generic-uio`, that one recipe/option works for `my_module` and any future PL module that uses `compatible = ..., "generic-uio"` in its DT node. Each module gets its own `/dev/uioN` and is distinguished by its `linux,uio-name` property; only if a future module uses a different UIO driver (or a compatible string other than `generic-uio`) would you need a different recipe/module option.
+* Create the recipe in `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` that installs:
 
 ```text
 mpsoc-uio_1.0.bb
