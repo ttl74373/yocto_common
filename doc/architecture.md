@@ -8,7 +8,8 @@ board, so adding a board does not copy/paste the whole flow.
 ```text
 mpsoc/
   pl/
-    common/        # RTL and Tcl/build conventions shared by every board
+    modules/       # Reusable PL modules (RTL + matching DT overlay per module)
+    common/        # Shared PL docs and Tcl/build conventions
     <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
   ps/
     common/        # Shared scripts, config templates, Yocto layer, hello app
@@ -18,12 +19,14 @@ mpsoc/
 `<board>` is currently `kr260`, with placeholders for `zcu102` and
 `genesyszuev5`.
 
-### What belongs in `common`
+### What belongs in `common` and `modules`
 
-PL common:
+PL modules (`mpsoc/pl/modules/<module>/`):
 
-- Reusable VHDL RTL (`example_vhdl_module.vhd`), its device-tree overlay
-  (`dts/example_vhdl_module.dtso`), and shared Tcl helper functions/conventions.
+- Reusable module sources paired by directory name, for example
+  `example_vhdl_module/src/example_vhdl_module.vhd`,
+  `example_vhdl_module/dts/example_vhdl_module.dtso`, and its GHDL simulation in
+  `example_vhdl_module/sim/`.
 - No board-specific part numbers, XDC files, or board IP config.
 
 PS common:
@@ -158,7 +161,7 @@ code (`mpsoc/ps/python/example_vhdl_module.py`). Overrides (`--reg-base`,
 ## Adding a new board (checklist)
 
 1. Create `mpsoc/pl/<board>/scripts/` and add board-specific Vivado scripts
-   that output an XSA. Reuse `mpsoc/pl/common/rtl/` where useful.
+   that output an XSA. Reuse `mpsoc/pl/modules/` where useful.
 2. Create `mpsoc/ps/<board>/profile.sh` based on `kr260/profile.sh`; set
    `MPSOC_IMPLEMENTED=1` only when the target actually builds.
 3. Add `mpsoc/ps/<board>/conf/mpsoc-target.conf.in` with `MACHINE` and

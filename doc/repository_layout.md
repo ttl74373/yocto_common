@@ -4,7 +4,9 @@
 setupProj.sh                  Thin entrypoint to source (loads helpers)
 mpsoc/
   pl/
-    common/                   Shared PL RTL (example_vhdl_module.vhd) + DT overlay (dts/)
+    modules/                  Reusable PL modules (RTL + DT overlay paired by name)
+      example_vhdl_module/    src/example_vhdl_module.vhd, dts/example_vhdl_module.dtso, sim/
+    common/                   Shared PL docs/conventions
     <target>/                 Target Vivado scripts (builds XSA)
   ps/
     common/                   Shared scripts, config templates, Yocto layer + apps

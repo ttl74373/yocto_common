@@ -11,7 +11,7 @@ The webserver provides a browser GUI and JSON API to read and write the
 | Webserver + API | `mpsoc/ps/python/mpsoc_webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
 | CLI register test | `mpsoc/ps/python/test_example_vhdl_module.py` | `/usr/bin/test-example-vhdl-module` |
-| DT overlay | `mpsoc/pl/common/dts/example_vhdl_module.dtso` | built to `example_vhdl_module.dtbo`; bundled into `system.dtb` + `/boot/devicetree/` |
+| DT overlay | `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso` | built to `example_vhdl_module.dtbo`; bundled into `system.dtb` + `/boot/devicetree/` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 
 The image enables and starts `mpsoc-webserver.service` automatically on TCP
@@ -27,7 +27,7 @@ The Python helpers locate the block by scanning
 - Compatible strings `xlnx,example-vhdl-module*` or `xlnx,mpsoc-axi-regs*`.
 
 The XSA device-tree generator creates the node; the shared overlay
-`mpsoc/pl/common/dts/example_vhdl_module.dtso` adds the register metadata
+`mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso` adds the register metadata
 (`xlnx,num-regs = <8>`) and is bundled into the final board DTB by the
 `meta-mpsoc` `device-tree` bbappend. The base address and size come from the
 node's `reg` property. Register count defaults to 8 (the VHDL `NUM_REGS`
