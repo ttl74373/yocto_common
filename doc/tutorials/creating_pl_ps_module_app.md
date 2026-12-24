@@ -1,15 +1,8 @@
 # Creating a PL/PS module app
 
-* This tutorial is for FPGA engineers who want to connect their own PL logic to Linux userspace with C++ and the device tree.
-* You do not need much C++ experience: we will copy the existing `example_vhdl_module` as a starting template, rename the tutorial module to **`my_module`**, add one register, and use the repo's `mpsoc_` commands to build, boot, and test it.
-
-* What you will end up with:
-
-* A VHDL register that is a free-running counter at the PL clock rate, readable and loadable over AXI-Lite.
-* A device-tree description so Linux binds the block to the standard UIO driver (`uio_pdrv_genirq`) instead of hard-coding its address.
-* A small C++ program, `mpsoc-counter`, that mmaps the UIO device, loads a new counter value, and prints counter reads in a loop.
-* A counter debug section in the existing browser GUI (`mpsoc-webserver`).
-* A repeatable build-and-test flow using the `mpsoc_` commands.
+* This tutorial is for FPGA engineers who want to connect their own PL logic to Linux userspace with C++ and the device tree; you do not need much C++ experience.
+* We will copy `example_vhdl_module` as a starting template, rename the tutorial module to **`my_module`**, add one register, and use the repo's `mpsoc_` commands to build, boot, and test it.
+* By the end you will have a free-running, loadable counter register, a UIO device-tree binding, the `mpsoc-counter` C++ app, a webserver counter debug section, and a repeatable `mpsoc_` build/test flow.
 
 ## 0. Files used in this tutorial
 
@@ -27,22 +20,28 @@
 | Webserver + GUI | `mpsoc/ps/python/mpsoc_webserver.py`, `mpsoc/ps/python/static/` |
 | Yocto image package list | `mpsoc/ps/common/conf/mpsoc-common.conf.in` |
 
-* Follow the steps below to add the counter implementation to your checkout; use the same places when you add your own register.
-* [Appendix A](#appendix-a-detailed-source-change-checklist) contains the exact file-by-file change checklist, including complete source for every new file and the full modification details for existing files.
+* Follow the steps below to add the counter implementation to your checkout, and use the same places when you add your own register.
+* [Appendix A](#appendix-a-detailed-source-change-checklist) contains the exact file-by-file change checklist, including complete source for new files and modification details for existing files.
 
 ## 1. Start from the existing AXI-Lite module
 
-* The copied `my_module.vhd` (originally `example_vhdl_module.vhd`) is a simple AXI4-Lite slave.
-* It has one read/write address channel and one read address channel.
-* Linux talks to it through memory-mapped register reads and writes: the kernel UIO driver (`uio_pdrv_genirq`) binds the device from the device tree and exposes the register region as a device node (`/dev/uioN`).
-* Userspace then `mmap()`s that node and reads/writes 32-bit registers.
-* This is safer than mapping arbitrary physical memory with `/dev/mem`: the kernel owns the device region, the mapping is scoped to the device, and permissions/udev can be managed normally.
-* `/dev/mem` remains only as a debug fallback during bring-up.
+### 1.1 Understand the template
 
-### 1.1 Copy and rename `example_vhdl_module` to `my_module`
+* The copied `my_module.vhd` (originally `example_vhdl_module.vhd`) is a simple AXI4-Lite slave with one read/write address channel and one read address channel.
+* Linux talks to it through memory-mapped register reads and writes: `uio_pdrv_genirq` binds the device from the device tree and exposes the region as `/dev/uioN`, which userspace `mmap()`s.
+* UIO is safer than mapping arbitrary physical memory with `/dev/mem` because the kernel owns the device region, the mapping is scoped to the device, and permissions/udev are managed normally; `/dev/mem` remains only as a debug fallback.
+* Register map before this tutorial:
 
-* The tutorial module will be called **`my_module`**.
-* Keep the original `example_vhdl_module` intact as the canonical reference and copy it to a new module directory:
+| Index | Byte offset | Access | Meaning |
+| --- | --- | --- | --- |
+| 0 | `0x00` | read-only | Magic block ID `0x4D50534F` |
+| 1..7 | `0x04`..`0x1C` | read/write | Scratch registers with readback |
+
+* The PL clock `s_axi_aclk` on KR260 is about 100 MHz (99.999 MHz); the `X_INTERFACE_PARAMETER` `FREQ_HZ 99999000` declaration tells Vivado that this module runs on that clock.
+
+### 1.2 Copy and rename `example_vhdl_module` to `my_module`
+
+* The tutorial module will be called **`my_module`**; keep the original `example_vhdl_module` intact as the canonical reference and copy it to a new module directory:
 
 ```bash
 cd mpsoc/pl/modules
@@ -52,40 +51,22 @@ mv my_module/dts/example_vhdl_module.dtso my_module/dts/my_module.dtso
 mv my_module/sim/tb_example_vhdl_module.vhd my_module/sim/tb_my_module.vhd
 ```
 
-* Then rename the identifiers and paths in the copied files:
-
-* `mpsoc/pl/modules/my_module/src/my_module.vhd`: rename the VHDL entity and architecture references from `example_vhdl_module` to `my_module` (`entity my_module is`, `end entity my_module;`, `architecture rtl of my_module is`).
-* `mpsoc/pl/modules/my_module/dts/my_module.dtso`: rename the node to `my_module@80020000`, the compatible string to `"xlnx,my-module-1.0"`, and set `linux,uio-name = "my_module"` (you will add the UIO properties in section 3).
-* Update the file header comments to refer to `my_module`.
-* `mpsoc/pl/modules/my_module/sim/tb_my_module.vhd`: rename the testbench entity to `tb_my_module` and instantiate `entity work.my_module`.
-* `mpsoc/pl/modules/my_module/sim/run_ghdl.sh`: set `RTL="${MODULE_DIR}/src/my_module.vhd"`, `TB="${SCRIPT_DIR}/tb_my_module.vhd"`, use `tb_my_module` in the `ghdl -e` and `ghdl -r` commands, and change the VCD/file names to `tb_my_module.vcd`.
-* Update `sim/README.md` similarly if desired.
-* `mpsoc/pl/kr260/scripts/syn_par.tcl`: change the RTL path to `$pl_modules_dir/my_module/src/my_module.vhd` and change the block-design module reference from `create_bd_cell -type module -reference example_vhdl_module ...` to `create_bd_cell -type module -reference my_module ...`.
-* The cell/instance name `example_vhdl_module_0` can stay unchanged so existing connection lines keep working.
-* `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend`: point it at the new overlay directory and names, and replace the compiled overlay path `example_vhdl_module.dtbo` with `my_module.dtbo` in the bbappend (and in its warning message):
+* Rename the identifiers in the copied files: `my_module.vhd` entity/architecture -> `my_module`; `my_module.dtso` node -> `my_module@80020000`, compatible -> `"xlnx,my-module-1.0"`, `linux,uio-name` -> `"my_module"`, and update header comments; testbench/`run_ghdl.sh` -> `tb_my_module` and `src/my_module.vhd` (including `sim/README.md`).
+* Update the build wiring: in `syn_par.tcl` set the RTL path to `$pl_modules_dir/my_module/src/my_module.vhd` and change `-reference example_vhdl_module` to `-reference my_module` (the instance name `example_vhdl_module_0` can stay); in the device-tree bbappend point at the new overlay directory/names and replace `example_vhdl_module.dtbo` with `my_module.dtbo`:
 
 ```bitbake
 FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/my_module/dts:"
 EXTRA_DT_FILES += "my_module.dtso"
 ```
-* Software discovery: the existing Python helper file is still named `example_vhdl_module.py`; update its discovery lists plus the C++ apps to find `my_module` / `xlnx,my-module` as described in section 4 and Appendix A (A.5, A.9-A.11).
 
+* Update software discovery for `my_module` / `xlnx,my-module` in the existing Python helper (filename stays `example_vhdl_module.py`) and the C++ apps as described in section 4 and Appendix A (A.5, A.9-A.11).
 * After this step, `mpsoc/pl/modules/example_vhdl_module/` remains untouched and all subsequent edits in this tutorial apply to `mpsoc/pl/modules/my_module/`.
-
-* Register map before this tutorial:
-
-| Index | Byte offset | Access | Meaning |
-| --- | --- | --- | --- |
-| 0 | `0x00` | read-only | Magic block ID `0x4D50534F` |
-| 1..7 | `0x04`..`0x1C` | read/write | Scratch registers with readback |
-
-* The PL clock `s_axi_aclk` on KR260 is about 100 MHz (99.999 MHz).
-* The AXI-Lite interface declaration (`X_INTERFACE_PARAMETER` with `FREQ_HZ 99999000`) tells Vivado that this module runs on that clock.
 
 ## 2. Add the new counter register in VHDL
 
-* Open `mpsoc/pl/modules/my_module/src/my_module.vhd`.
-* We add register index 8 at byte offset `0x20` as a counter:
+### 2.1 Edit the RTL
+
+* Open `mpsoc/pl/modules/my_module/src/my_module.vhd` and add register index 8 at byte offset `0x20` as a counter:
 
 1. Increase `NUM_REGS` from 8 to 9 and name the new index.
 2. Declare a 32-bit `counter` signal.
@@ -93,7 +74,7 @@ EXTRA_DT_FILES += "my_module.dtso"
 4. On an AXI read of register 8, return the current counter value.
 5. On reset, clear the counter to 0.
 
-* The key part of the architecture looks like this:
+* Key declarations:
 
 ```vhdl
 constant NUM_REGS : integer := 9;
@@ -141,9 +122,9 @@ else
 end if;
 ```
 
-* Why the order matters: the counter increment is assigned first, then a write load overrides it in the same clock cycle.
-* That keeps the counter running continuously while still allowing a write to load a new value.
-* A 32-bit counter at ~100 MHz wraps every ~42.9 seconds, which is fine for a visibility register.
+* The order matters: the increment is assigned first, then a write load overrides it in the same clock cycle, keeping the counter running continuously while still allowing a write to load a new value; a 32-bit counter at ~100 MHz wraps every ~42.9 seconds.
+
+### 2.2 Simulate with GHDL
 
 * Run the GHDL simulation to check the AXI-Lite interface before building Vivado or booting the board:
 
@@ -152,22 +133,14 @@ cd mpsoc/pl/modules/my_module/sim
 ./run_ghdl.sh          # add --wave to write tb_my_module.vcd
 ```
 
-* The bundled testbench checks the magic register, scratch write/readback, byte write strobes, read-only register 0, and out-of-range reads.
-* Extend it with a counter load/increment check after adding register 8.
+* The bundled testbench checks the magic register, scratch write/readback, byte write strobes, read-only register 0, and out-of-range reads; extend it with a counter load/increment check after adding register 8.
 
 ## 3. Describe the register block in the device tree and bind it to UIO
 
-* The device tree is the hardware/software contract, made up of "nodes".
-* A device-tree node is one hardware object in that tree, written as a named block with braces.
-* A node's `reg` property gives the AXI-Lite base address and size, and `compatible` lets Linux pick a driver.
-* This approach is an improvement over a simple `/dev/mem` approach where each app hard-codes a physical address.
-* With a device tree, the kernel:
-  - discovers and claims the region
-  - exposes it through a standard device node (here UIO)
-  - the same userspace code keeps working if the address moves or a board contains multiple register blocks
-* We use the in-tree **`uio_pdrv_genirq`** driver via the `"generic-uio"` compatible string, so we do not have to write a custom kernel module for a simple register block.
+### 3.1 Device-tree concepts
 
-* A device tree node is defined as a named block with braces:
+* A device tree is the hardware/software contract; it is made of nodes, and each node is one hardware object written as a named block with braces, for example:
+
 ```dts
 my_module@80020000 {     /* node name: type@unit-address */
     compatible = "xlnx,my-module-1.0", "generic-uio"; /* string list */
@@ -176,23 +149,16 @@ my_module@80020000 {     /* node name: type@unit-address */
     status = "okay";                                           /* string property */
 };
 ```
-* The name before `@` identifies the device type and the part after `@` is its unit address (`0x80020000`).
-* Inside the braces, properties are key/value pairs: `compatible` (which driver matches it), `reg` (address and size of its registers), `status` (`"okay"`/`"disabled"`), and our custom `xlnx,num-regs`.
-* Nodes can contain child nodes for buses and sub-devices, and at runtime Linux exposes the tree under `/proc/device-tree` as directories (nodes) and files (properties).
 
-* **Device tree vs. device-tree overlay:** the device tree (compiled to a `.dtb`) is the complete hardware description Linux receives at boot, including the PS, clocks, memory, and the PL nodes generated from the XSA.
-* A device-tree overlay (a `.dtso` compiled to a `.dtbo`) is a small fragment applied on top of that base DTB to add or modify nodes and properties without editing the generated base tree.
-* Here the XSA generator emits the base `my_module` node and the overlay enriches it with `xlnx,num-regs`, the `generic-uio` compatible string, and `linux,uio-name` (and can also provide the node itself if a future flow does not generate it).
+* The name before `@` is the device type and the part after `@` is its unit address (`0x80020000`); properties inside are key/value pairs such as `compatible` (driver match), `reg` (address/size), `status`, and custom `xlnx,num-regs`, and nodes can contain child nodes.
+* At runtime Linux exposes the tree under `/proc/device-tree` as directories (nodes) and files (properties); `reg` and `compatible` lets the kernel discover and claim the region instead of every app hard-coding a `/dev/mem` address, and the same userspace code keeps working if the address moves or a board has multiple blocks.
+* We use the in-tree **`uio_pdrv_genirq`** driver via the `"generic-uio"` compatible string, so we do not need a custom kernel module for a simple register block.
+* **Device tree vs. device-tree overlay:** the device tree (`.dtb`) is the complete hardware description Linux receives at boot, including PS, clocks, memory, and XSA-generated PL nodes; an overlay (`.dtso` -> `.dtbo`) is a small fragment applied on top of that base DTB to add or modify nodes and properties without editing the generated base tree.
+* **Advantage of using an overlay:** the base DTB is regenerated from the XSA on every PL build, so hand edits would be overwritten; the overlay is a separate source-controlled file applied after generation, keeps our software-specific properties (`xlnx,num-regs`, `generic-uio`, `linux,uio-name`) in this repo, survives XSA regeneration, is easy to review, and can be reused across boards.
 
-* **Advantage of using an overlay:** the base DTB is regenerated automatically from the XSA on every PL build, so hand edits to it would be overwritten.
-* The overlay is a separate source-controlled file that is applied after the base DTB is generated; it keeps our software-specific properties (`xlnx,num-regs`, `generic-uio`, `linux,uio-name`) in this repo, survives XSA regeneration, makes the hardware/software contract easy to review, and can be reused or compiled for multiple boards without modifying the Xilinx-generated device tree.
+### 3.2 Update the overlay
 
-* The overlay adds:
-
-* `compatible = "xlnx,my-module-1.0", "generic-uio"` — the first string keeps the design-specific identity used by existing tooling; the second matches `uio_pdrv_genirq`.
-* `linux,uio-name = "my_module"` — the human-readable name exposed at `/sys/class/uio/uioN/name`.
-* `xlnx,num-regs = <9>` — register count metadata used by userspace.
-
+* The overlay adds `compatible = "xlnx,my-module-1.0", "generic-uio"` (design identity plus UIO match), `linux,uio-name = "my_module"` (name at `/sys/class/uio/uioN/name`), and `xlnx,num-regs = <9>` (userspace register count).
 * Update `mpsoc/pl/modules/my_module/dts/my_module.dtso`:
 
 ```dts
@@ -215,10 +181,9 @@ my_module@80020000 {     /* node name: type@unit-address */
 };                                                       /* End overlay root */
 ```
 
-### How the generic UIO driver is enabled
+### 3.3 Enable the generic UIO driver
 
-* `uio_pdrv_genirq` takes the compatible string to match as a module parameter.
-* Create a tiny recipe in `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` that installs:
+* `uio_pdrv_genirq` takes the compatible string to match as a module parameter; create a tiny recipe in `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` that installs:
 
 ```text
 mpsoc-uio_1.0.bb
@@ -244,8 +209,7 @@ do_install() {
 }
 ```
 
-* Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add the `mpsoc-uio` config package and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and add `uio_pdrv_genirq` to `KERNEL_MODULE_AUTOLOAD`.
-* After boot, Linux creates:
+* Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add the `mpsoc-uio` config package and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and add `uio_pdrv_genirq` to `KERNEL_MODULE_AUTOLOAD`; after boot Linux creates:
 
 ```text
 /sys/class/uio/uio0/name                -> "my_module"
@@ -253,38 +217,30 @@ do_install() {
 /dev/uio0                               -> mmap()-able device node
 ```
 
-* If there are multiple UIO devices, the number may differ; apps should scan `/sys/class/uio/uio*/name` for `my_module` instead of hard-coding `/dev/uio0`.
-
-* Keep these three things in sync:
-
-* `NUM_REGS` in `my_module.vhd` (9).
-* `xlnx,num-regs` in `my_module.dtso` (9).
-* `DEFAULT_REG_COUNT` in `mpsoc/ps/python/example_vhdl_module.py` (9) and `kDefaultRegCount` in the C++ apps (9) are fallbacks when the property is missing.
-
+* If there are multiple UIO devices the number may differ; scan `/sys/class/uio/uio*/name` for `my_module` instead of hard-coding `/dev/uio0`.
+* Keep `NUM_REGS` in `my_module.vhd` (9), `xlnx,num-regs` in `my_module.dtso` (9), and the fallbacks `DEFAULT_REG_COUNT` in `mpsoc/ps/python/example_vhdl_module.py` (9) and `kDefaultRegCount` in the C++ apps (9) in sync.
 * Userspace still reads `xlnx,num-regs` from the device tree (or uses the fallback) to know how many registers to display/test; the base address and the mmap itself come from the UIO device selected by the kernel driver.
 
 ## 4. Keep the existing tests/webserver aware of the counter
 
-* The scratch-register tests write a pattern and immediately expect the same value back.
-* A running counter never returns the same value twice, so update these existing files to special-case index 8 (details and code are in A.5-A.10):
+### 4.1 Special-case the counter in existing tools
 
-* `mpsoc/ps/python/example_vhdl_module.py`: `COUNTER_INDEX = 8`, register names (`ID`, `REGn`, `COUNTER`), `my_module` / `xlnx,my-module` discovery names, the simulated backend increments on reads, and `selftest_counter()` loads a value and checks it increments.
-* `mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp`: `my_module` / `xlnx,my-module` discovery names, skips index 8 in the scratch-register pattern loop, and adds a counter load/increment check.
-* `mpsoc/ps/python/mpsoc_webserver.py`: labels index 8 as `COUNTER` and skips the exact readback check when loading the counter, because the counter keeps incrementing between the write and the readback.
-
-* If you add another free-running or special register, update these same places so the tests do not treat it as a plain scratch register.
+* Scratch-register tests write a pattern and immediately expect the same value back, but a running counter never returns the same value twice; update existing tools to special-case index 8 (details and code in A.5-A.10).
+* In `mpsoc/ps/python/example_vhdl_module.py` add `COUNTER_INDEX = 8`, `COUNTER` register naming, `my_module` / `xlnx,my-module` discovery names, simulated counter increment, and `selftest_counter()`; in `mpsoc-hello.cpp` add the discovery names, skip index 8 in the pattern loop, and add a counter load/increment check; in `mpsoc_webserver.py` label index 8 as `COUNTER` and skip exact readback matching for counter loads.
+* If you add another free-running or special register, update these same places so tests do not treat it as a plain scratch register.
 
 ## 5. Add a small C++ app that uses the counter
 
-* Create the new app at `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp` (complete source is in A.11).
-* It does four things:
+### 5.1 App behavior
+
+* Create the new app at `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp` (complete source in A.11); it does four things:
 
 1. Scans `/sys/class/uio/uio*/name` for the entry named `my_module` (created from the `linux,uio-name` device-tree property). It also reads the device-tree node for `xlnx,num-regs` and display/debug base information.
 2. Opens the matching `/dev/uioN` and `mmap()`s map 0 (the AXI-Lite register region claimed by the kernel driver).
 3. Writes a value to register index 8 to load the counter.
 4. Reads index 8 in a `for` loop and prints hex and decimal values.
 
-* The core access pattern is still a volatile pointer to the mapped registers, but now the mapping comes from the UIO device node:
+* The core access pattern is a volatile pointer to the mapped registers, but the mapping comes from the UIO device node:
 
 ```cpp
 int fd = open("/dev/uio0", O_RDWR | O_SYNC);
@@ -297,13 +253,10 @@ regs[8] = load_value;              // load counter
 uint32_t value = regs[8];          // read current counter
 ```
 
-* `mmap()` offset 0 on a UIO device maps `map0`, which starts at the region base (here `0x80020000`).
-* You do not add the physical base address in your pointer arithmetic.
-* `volatile` tells the C++ compiler that the hardware can change the value without the program writing it, so it must perform the read on every access.
-* The `std::atomic_thread_fence` calls make the read/write order explicit for the compiler and CPU memory model.
+* `mmap()` offset 0 on a UIO device maps `map0`, which starts at the region base (here `0x80020000`), so you do not add the physical base address in pointer arithmetic; `volatile` makes the compiler perform every hardware read, and `std::atomic_thread_fence` makes read/write ordering explicit.
+* For bring-up or an old image without UIO enabled, the app falls back to `/dev/mem` and prints a warning; pass `--devmem` to force that fallback explicitly, though the production path taught here is the UIO device.
 
-* For bring-up or an old image without UIO enabled, the app falls back to `/dev/mem` and prints a warning; pass `--devmem` to force that fallback explicitly.
-* The production path taught here is the UIO device.
+### 5.2 Run the app
 
 * Run it on the board with:
 
@@ -322,17 +275,15 @@ mpsoc-counter --load 0x1000 --iterations 5 --delay-ms 100
 | `--delay-ms <n>` | `100` | Sleep between reads |
 | `--devmem` | off | Force `/dev/mem` instead of UIO (debug fallback) |
 
-### Easy edits for trying changes
+### 5.3 Easy edits for trying changes
 
-* Change the default starting value by editing `kDefaultLoad`.
-* Change the default loop length or delay by editing `kDefaultIterations` and `kDefaultDelayMs`.
-* Read a different register by changing `kCounterIndex` (and keeping the VHDL and device tree in sync).
-* Add more output or calculations in the loop in `main()`; the hardware access is just `map.read(index)` and `map.write(index, value)`.
+* Change the default starting value with `kDefaultLoad`; change loop length/delay with `kDefaultIterations` and `kDefaultDelayMs`; read another register by changing `kCounterIndex` (keeping VHDL and device tree in sync); add output/calculations in the `main()` loop using `map.read(index)` and `map.write(index, value)`.
 
 ## 6. Package the app in Yocto
 
-* Create the recipe at `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` (also listed in A.12), and create the host helper `counter.sh` plus the shell wiring in A.13/A.14.
-* It compiles `mpsoc-counter.cpp` with the Yocto C++ compiler and installs `/usr/bin/mpsoc-counter`, following the same pattern as `mpsoc-hello`:
+### 6.1 Create the recipe
+
+* Create the recipe at `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` (also listed in A.12) and the host helper `counter.sh` plus shell wiring in A.13/A.14; it compiles `mpsoc-counter.cpp` with the Yocto C++ compiler and installs `/usr/bin/mpsoc-counter`, following the same pattern as `mpsoc-hello`:
 
 ```bitbake
 SUMMARY = "MPSOC PL/PS counter register example application"
@@ -358,13 +309,16 @@ do_install() {
 }
 ```
 
-* Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add `mpsoc-counter`, `mpsoc-uio`, and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and autoload `uio_pdrv_genirq` in `KERNEL_MODULE_AUTOLOAD`.
-* The `mpsoc-uio` recipe only installs the modprobe option file that tells the generic UIO driver to bind nodes with `compatible = "generic-uio"`.
+### 6.2 Add the app to the image
+
+* Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add `mpsoc-counter`, `mpsoc-uio`, and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and autoload `uio_pdrv_genirq` in `KERNEL_MODULE_AUTOLOAD`; the `mpsoc-uio` recipe only installs the modprobe option file that tells the generic UIO driver to bind nodes with `compatible = "generic-uio"`.
 * When you add a new app of your own, copy the recipe directory, change the name and source file, and add the package to `IMAGE_INSTALL`.
 
 ## 7. Build and verify on the board
 
-* The normal development loop uses network boot so you do not need to reflash the SD card for every PL/software change (see [Boot options](../boot.md) for the full boot-mode guide).
+### 7.1 Configure and build
+
+* The normal development loop uses network boot so you do not need to reflash the SD card for every PL/software change (see [Boot options](../boot.md) for the full boot-mode guide):
 
 ```bash
 source setupProj.sh
@@ -394,16 +348,15 @@ mpsoc_bootbin kr260
 mpsoc_boot kr260 qspi /media/$USER/boot
 ```
 
-* Power-cycle the board.
-* With network boot, it fetches new `system.bit`, `Image`, and `system.dtb` from TFTP and mounts the new rootfs from NFS.
-* Then from the host:
+### 7.2 Boot and verify
+
+* Power-cycle the board; with network boot it fetches new `system.bit`, `Image`, and `system.dtb` from TFTP and mounts the new rootfs from NFS, then from the host run:
 
 ```bash
 mpsoc_counter kr260 --load 0x1000 --iterations 5
 ```
 
-* `mpsoc_counter` SSHes to the board and runs `mpsoc-counter` there.
-* Expected output looks like:
+* `mpsoc_counter` SSHes to the board and runs `mpsoc-counter` there; expected output looks like:
 
 ```text
 >>> mpsoc-counter
@@ -418,8 +371,7 @@ mpsoc_counter kr260 --load 0x1000 --iterations 5
 RESULT: PASS
 ```
 
-* The exact values depend on how many PL clocks passed between the load and each read. With `--delay-ms 100` and a 100 MHz clock you should see the value increase by roughly 10,000,000 between reads.
-
+* Exact values depend on how many PL clocks passed between the load and each read; with `--delay-ms 100` and a 100 MHz clock the value should increase by roughly 10,000,000 between reads.
 * Also verify the rest of the PL software still works:
 
 ```bash
@@ -431,25 +383,19 @@ mpsoc_webserver_test kr260
 
 ## 8. Debug the counter from the webserver
 
-* The GUI now has a **Counter register** section at the top (in addition to the full register table).
-* Open it from the host:
+### 8.1 Browser GUI
+
+* The GUI now has a **Counter register** section at the top (in addition to the full register table); open it from the host:
 
 ```bash
 mpsoc_webserver kr260 --open
 # or browse to http://<board-ip>:8080/
 ```
 
-* The GUI uses the same UIO device for reads and writes.
-* The Source card shows the backend, e.g. `uio:/dev/uio0 (device-tree:...)`.
-* `/dev/mem` is only the `--devmem` debug fallback.
+* The GUI uses the same UIO device for reads and writes; the Source card shows the backend, e.g. `uio:/dev/uio0 (device-tree:...)`, and `/dev/mem` is only the `--devmem` debug fallback.
+* In the Counter register section, **Current value** shows the latest counter read in hex and decimal, **Load value** lets you type a new 32-bit value and click **Load counter** (or press Enter) to write index 8 over AXI-Lite, **Read once** refreshes immediately (enable **Auto refresh** in the Registers panel to poll every second), and the message line confirms the loaded value and first readback.
 
-* In the Counter register section:
-
-* **Current value** shows the latest counter read in hex and decimal.
-* **Load value** lets you type a new 32-bit value and click **Load counter** (or press Enter).
-* The board writes index 8 over AXI-Lite.
-* **Read once** refreshes immediately; enable **Auto refresh** in the Registers panel to poll every second.
-* The message line confirms the loaded value and the first readback.
+### 8.2 JSON API and CLI
 
 * You can also use the JSON API directly:
 
@@ -471,27 +417,22 @@ test-example-vhdl-module
 
 ## 9. Common problems
 
-* **`FAIL: device tree reports 8 registers; ... expected xlnx,num-regs >= 9`**: the DTB still has the old overlay.
-* Check `xlnx,num-regs = <9>` in `my_module.dtso`, run `mpsoc_yocto_build kr260`, and make sure the board booted the new `system.dtb` (power-cycle with netboot, or reflash/update the SD card).
-* **Magic mismatch / `SError` / hang when probing PL**: the running bitstream and device tree do not match.
-* Rebuild PL and Yocto from the same XSA: `mpsoc_pl kr260` then `mpsoc_yocto_build kr260`; rebuild/stage QSPI if you changed boot firmware inputs.
-* **Counter does not increment**: check the RTL actually has the `counter <= counter + 1` assignment and `NUM_REGS = 9`, then confirm the new bitstream is loaded (`system.bit` in the boot partition or TFTP directory) and matches the DTB.
-* **Counter only changes when you write it**: you are reading scratch register index 7 or the DTB reports fewer than 9 registers; verify the counter is at offset `0x20` (index 8).
-* **`backend: /dev/mem (UIO device not found)`**: the image or DTB does not have UIO configured yet.
-* Re-run `mpsoc_configure kr260` and `mpsoc_yocto_build kr260` so the rebuild includes `mpsoc-uio`, `kernel-module-uio-pdrv-genirq`, and the overlay's `generic-uio` compatible; then power-cycle with the new DTB/kernel/rootfs.
-* Check on the board: `ls /sys/class/uio`, `cat /sys/class/uio/uio*/name`, `ls -l /dev/uio*`, and `modprobe uio_pdrv_genirq of_id=generic-uio`.
-* If UIO fails on an old image, the app still falls back to `/dev/mem` as a temporary debug path.
-* **UIO device permission denied**: `/dev/uioN` is normally root-owned.
-* Run the apps/webserver as root or add a udev rule granting the development user access.
-* The image's webserver service already runs as root.
-* **`/dev/mem` permission denied**: only relevant when using the `--devmem` fallback; run as root.
-* **`register base must be page aligned`**: only relevant to the `/dev/mem` fallback; the UIO mapping starts at the kernel's page-aligned map 0 base, and the KR260 block at `0x80020000` is aligned.
+### 9.1 Device-tree and bitstream issues
+
+* **`FAIL: device tree reports 8 registers; ... expected xlnx,num-regs >= 9`**: the DTB still has the old overlay; check `xlnx,num-regs = <9>` in `my_module.dtso`, run `mpsoc_yocto_build kr260`, and make sure the board booted the new `system.dtb` (power-cycle with netboot, or reflash/update the SD card).
+* **Magic mismatch / `SError` / hang when probing PL**: the running bitstream and device tree do not match; rebuild PL and Yocto from the same XSA with `mpsoc_pl kr260` then `mpsoc_yocto_build kr260`, and rebuild/stage QSPI if boot firmware inputs changed.
+* **Counter does not increment, or only changes when written**: check RTL `counter <= counter + 1`, `NUM_REGS = 9`, and that the new bitstream (`system.bit` in the boot partition or TFTP directory) matches the DTB; verify the counter is at offset `0x20` (index 8).
+
+### 9.2 UIO and permission issues
+
+* **`backend: /dev/mem (UIO device not found)`**: the image or DTB lacks UIO; re-run `mpsoc_configure kr260` and `mpsoc_yocto_build kr260` to include `mpsoc-uio`, `kernel-module-uio-pdrv-genirq`, and the overlay's `generic-uio` compatible, then power-cycle, check `ls /sys/class/uio`, `cat /sys/class/uio/uio*/name`, `ls -l /dev/uio*`, and `modprobe uio_pdrv_genirq of_id=generic-uio`; on an old image the app still falls back to `/dev/mem` as a temporary debug path.
+* **UIO device permission denied**: `/dev/uioN` is normally root-owned; run apps/webserver as root (the image's service already does) or add a udev rule granting the development user access.
+* **`/dev/mem` permission denied / `register base must be page aligned`**: only relevant to the `--devmem` fallback; run as root, and note the KR260 block at `0x80020000` is page aligned while UIO starts at the kernel's page-aligned map 0 base.
 
 ## 10. Next steps
 
 * Add another register following the same four-step recipe: VHDL write/read logic, `NUM_REGS` and overlay update, software register metadata, and a small loop in `mpsoc-counter.cpp`.
-* Change the counter to count events from your own PL logic instead of every clock (for example an enable input or a pulse from another module).
-* Explore [DMA tests](../apps_dma.md) for high-bandwidth PL/PS transfers and [Apps](../apps.md) for the webserver and test helpers.
+* Change the counter to count events from your own PL logic instead of every clock (for example an enable input or pulse from another module), and explore [DMA tests](../apps_dma.md) for high-bandwidth PL/PS transfers and [Apps](../apps.md) for webserver/test helpers.
 
 ## Appendix A. Detailed source change checklist
 
@@ -511,28 +452,15 @@ mv my_module/dts/example_vhdl_module.dtso my_module/dts/my_module.dtso
 mv my_module/sim/tb_example_vhdl_module.vhd my_module/sim/tb_my_module.vhd
 ```
 
-* Then rename the copied module identifiers and build references:
-
-* In `my_module/src/my_module.vhd`: `example_vhdl_module` -> `my_module` for the entity and architecture names.
-* In `my_module/dts/my_module.dtso`: node `example_vhdl_module@80020000` -> `my_module@80020000`, compatible `xlnx,example-vhdl-module-1.0` -> `xlnx,my-module-1.0`, `linux,uio-name` -> `"my_module"`, and update header comments.
-* In `my_module/sim/tb_my_module.vhd`: entity `tb_example_vhdl_module` -> `tb_my_module`, dut instance `entity work.my_module`.
-* In `my_module/sim/run_ghdl.sh`: RTL `src/my_module.vhd`, TB `tb_my_module.vhd`, entities `tb_my_module`, VCD `tb_my_module.vcd`.
-* In `mpsoc/pl/kr260/scripts/syn_par.tcl`: RTL path `$pl_modules_dir/my_module/src/my_module.vhd`; change the block-design cell reference to `-reference my_module` (keeping the existing instance name `example_vhdl_module_0` is fine).
-* In `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend`: `FILESEXTRAPATHS:prepend` -> `${THISDIR}/../../../../../pl/modules/my_module/dts:`, `EXTRA_DT_FILES += "my_module.dtso"`, and overlay path `my_module.dtbo` (also in the warning message).
-* In `mpsoc/ps/python/example_vhdl_module.py`: add `"my_module"` to `NODE_NAME_PREFIXES` and `"xlnx,my-module"` to `COMPATIBLE_PREFIXES` (plus `UIO_NAMES` in A.5).
-* In `mpsoc-hello.cpp` and `mpsoc-counter.cpp`: add `"my_module"` / `"xlnx,my-module"` to their discovery prefix arrays.
+* Rename copied module identifiers: in `my_module.vhd` change entity/architecture `example_vhdl_module` -> `my_module`; in `my_module.dtso` change node `example_vhdl_module@80020000` -> `my_module@80020000`, compatible `xlnx,example-vhdl-module-1.0` -> `xlnx,my-module-1.0`, `linux,uio-name` -> `"my_module"`, and header comments.
+* Rename simulation identifiers: in `tb_my_module.vhd` change entity `tb_example_vhdl_module` -> `tb_my_module` and dut instance `entity work.my_module`; in `run_ghdl.sh` set RTL `src/my_module.vhd`, TB `tb_my_module.vhd`, entities `tb_my_module`, and VCD `tb_my_module.vcd`.
+* Update build wiring: in `syn_par.tcl` set RTL path `$pl_modules_dir/my_module/src/my_module.vhd` and change block-design cell reference to `-reference my_module` (instance `example_vhdl_module_0` can stay); in the device-tree bbappend set `FILESEXTRAPATHS:prepend` to `${THISDIR}/../../../../../pl/modules/my_module/dts:`, `EXTRA_DT_FILES += "my_module.dtso"`, and overlay path `my_module.dtbo` (including the warning message).
+* Update software discovery: add `"my_module"` to `NODE_NAME_PREFIXES` and `"xlnx,my-module"` to `COMPATIBLE_PREFIXES` in `mpsoc/ps/python/example_vhdl_module.py` (plus `UIO_NAMES` in A.5), and add the same prefixes to `mpsoc-hello.cpp` and `mpsoc-counter.cpp`.
 
 ### A.1 Modify `mpsoc/pl/modules/my_module/src/my_module.vhd`
 
-* In the architecture declarations:
-
-* Change `NUM_REGS` from `8` to `9` and add `constant REG_COUNTER_INDEX : integer := 8;`.
-* Add `signal counter : unsigned(31 downto 0) := (others => '0');`.
-
-* In `p_axi_lite`:
-
-* In the reset branch (`s_axi_aresetn = '0'`), add `counter <= (others => '0');`.
-* At the beginning of the `else` branch, before the AXI-Lite handshake code, add `counter <= counter + 1;` so the counter runs every `s_axi_aclk` edge.
+* In the architecture declarations change `NUM_REGS` from `8` to `9`, add `constant REG_COUNTER_INDEX : integer := 8;`, and add `signal counter : unsigned(31 downto 0) := (others => '0');`.
+* In `p_axi_lite` reset (`s_axi_aresetn = '0'`), add `counter <= (others => '0');`; at the start of `else`, add `counter <= counter + 1;` so it runs every `s_axi_aclk` edge.
 * In the write commit branch (`aw_done = '1' and w_done = '1' and bvalid_q = '0'`), split the existing `if wstrb_q(...)` scratch-register writes:
 
 ```vhdl
@@ -568,12 +496,7 @@ end if;
 
 ### A.2 Modify `mpsoc/pl/modules/my_module/dts/my_module.dtso`
 
-* Change the node to the final version shown in section 3 above.
-* The important property changes are:
-
-* Add the second compatible string `"generic-uio"`: `compatible = "xlnx,my-module-1.0", "generic-uio";` Change `xlnx,num-regs` from `<8>` to `<9>`.
-* Add `linux,uio-name = "my_module";`.
-* Update the comment's register map to include `0x20 COUNTER`.
+* Change the node to the final version in section 3: add `"generic-uio"` so `compatible = "xlnx,my-module-1.0", "generic-uio";`, change `xlnx,num-regs` from `<8>` to `<9>`, add `linux,uio-name = "my_module";`, and update the comment's register map to include `0x20 COUNTER`.
 
 ### A.3 Create the UIO config recipe
 
@@ -605,14 +528,12 @@ do_install() {
 
 ### A.4 Modify `mpsoc/ps/common/conf/mpsoc-common.conf.in`
 
-* Update these two lines:
+* Update these two lines (additions: `mpsoc-counter`, `mpsoc-uio`, `kernel-module-uio-pdrv-genirq`, `uio_pdrv_genirq`):
 
 ```bitbake
 IMAGE_INSTALL:append = " python3 python3-pip devmem2 nfs-utils mtd-utils mpsoc-hello mpsoc-counter mpsoc-dma mpsoc-uio kernel-module-uio-pdrv-genirq mpsoc-webserver avahi-daemon avahi-utils"
 KERNEL_MODULE_AUTOLOAD += "mpsoc_dma uio_pdrv_genirq"
 ```
-
-* The additions are `mpsoc-counter`, `mpsoc-uio`, `kernel-module-uio-pdrv-genirq`, and `uio_pdrv_genirq`.
 
 ### A.5 Modify `mpsoc/ps/python/example_vhdl_module.py`
 
@@ -980,14 +901,9 @@ else:
 }
 ```
 
-* `mpsoc/ps/python/static/app.js`:
-
-* Add the counter element references to `els`: `counterAddress`, `counterValue`, `counterDecimal`, `counterLoad`, `counterLoadButton`, `counterReadButton`, `counterMessage`, and add `let counterRegister = null;`.
-* Add `setCounterMessage(text, kind)` and `updateCounter(payload)`.
-* The latter finds the register with `item.kind === "counter"` (or index matching `payload.counter_index`) and updates the address, hex value, and decimal text; if missing it resets them to `-`.
-* Call `updateCounter(payload)` inside `refresh()` after `renderRegisters`.
-* Add `loadCounter()` which parses the input with `parseValue`, POSTs to `/api/registers/<counterRegister.index>`, updates `counterRegister`, calls `updateRow(reg)`, updates the counter display cells, and reports `"COUNTER loaded ...; read back ..."` in the counter message area.
-* At the bottom, register listeners:
+* `mpsoc/ps/python/static/app.js`: add the counter element references to `els` (`counterAddress`, `counterValue`, `counterDecimal`, `counterLoad`, `counterLoadButton`, `counterReadButton`, `counterMessage`) and `let counterRegister = null;`.
+* Add `setCounterMessage(text, kind)` and `updateCounter(payload)`: the latter finds the register with `item.kind === "counter"` (or `payload.counter_index`), updates address/hex/decimal text, and resets to `-` if missing; call it in `refresh()` after `renderRegisters`.
+* Add `loadCounter()` which parses the input with `parseValue`, POSTs to `/api/registers/<counterRegister.index>`, updates `counterRegister`, calls `updateRow(reg)`, updates the display cells, and reports `"COUNTER loaded ...; read back ..."`; at the bottom register listeners:
 
 ```javascript
 els.counterLoadButton.addEventListener("click", loadCounter);
@@ -1001,29 +917,17 @@ els.counterLoad.addEventListener("keydown", (event) => {
 
 ### A.9 Modify `mpsoc/ps/python/tests/test_webserver.py`
 
-* Import `UioBackend` and `find_uio_device`.
-* Add `test_find_uio_device`: create a temporary `sys/uio/uio0` with `name` = `my_module\n` and `maps/map0/size` = `0x10000\n`, create an empty temp `dev/uio0`, and assert `find_uio_device` returns the device, path, and map size.
-* Add `test_uio_backend_mmap`: create a temporary 8192-byte file, open it with `UioBackend(path, 0x1000)`, write/read register index 1, and close it.
-* In `test_serves_gui_assets`, assert `b"Counter register"` is in the page.
-* In `test_info_and_register_listing`, assert register 8 has `name == "COUNTER"`, `kind == "counter"`, `writable == True`, and `info["counter_index"] == 8`.
-* Add `test_counter_load_and_increment`: POST `{"value": "0x1000"}` to `/api/registers/8`, assert `loaded_hex == "0x00001000"`, save the returned readback value, then GET `/api/registers` and assert register 8 increased.
-* Update the out-of-range write test from index `8` to index `9` (since 8 is now a valid counter register).
+* Import `UioBackend` and `find_uio_device`; add `test_find_uio_device` (temp `sys/uio/uio0` with `name` = `my_module\n` and `maps/map0/size` = `0x10000\n`, empty temp `dev/uio0`, assert device/path/map size) and `test_uio_backend_mmap` (temp 8192-byte file, `UioBackend(path, 0x1000)`, write/read index 1, close).
+* In `test_serves_gui_assets` assert `b"Counter register"` is in the page; in `test_info_and_register_listing` assert register 8 has `name == "COUNTER"`, `kind == "counter"`, `writable == True`, and `info["counter_index"] == 8`.
+* Add `test_counter_load_and_increment` (POST `{"value": "0x1000"}` to `/api/registers/8`, assert `loaded_hex == "0x00001000"`, save readback, GET `/api/registers`, assert register 8 increased); update the out-of-range write test from index `8` to `9`.
 
 ### A.10 Modify `mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp`
 
-* Add `"my_module"` to `kNodeNamePrefixes` and `"xlnx,my-module"` to `kCompatiblePrefixes`.
-* Change `kDefaultRegCount` from `8` to `9` and add `constexpr uint32_t kCounterIndex = 8;`.
-* Add the same `trim_text`, `read_text_file`, and `find_uio_device` helpers from A.5/A.11.
-* The C++ helpers scan `/sys/class/uio/uio*/name` for a matching name.
-* They check `/dev/uioN` exists and read `/sys/class/uio/uioN/maps/map0/size`.
-* Replace `AxiLiteMap::open` with `open_uio(dev_path, size, error)` (opens the UIO node and mmaps offset 0) and `open_devmem(base, size, error)` (original `/dev/mem` mapping).
-* Change `test_axi_lite` to take `bool use_devmem`.
-* If not forced and `find_uio_device` succeeds, print `backend: UIO <path>` and use `open_uio`; otherwise print `backend: /dev/mem (forced|UIO device not found)` and use `open_devmem`.
-* Skip `index == kCounterIndex` in the scratch-register pattern loop.
-* After that loop, if `reg_count > kCounterIndex`, load `0x10000000`, read the counter twice with `std::atomic_thread_fence` barriers, and verify: `first - load <= 0x80000000` and `second - first` is neither 0 nor greater than `0x80000000`.
-* Print the loaded/first/second values.
-* Add `--devmem` to usage and argument parsing (`bool force_devmem = false;`), and pass it to `test_axi_lite`.
-* Update the `--reg-count` help default to 9.
+* Add `"my_module"` to `kNodeNamePrefixes` and `"xlnx,my-module"` to `kCompatiblePrefixes`; change `kDefaultRegCount` from `8` to `9` and add `constexpr uint32_t kCounterIndex = 8;`.
+* Add `trim_text`, `read_text_file`, and `find_uio_device` helpers from A.5/A.11 (scan `/sys/class/uio/uio*/name`, check `/dev/uioN`, read `/sys/class/uio/uioN/maps/map0/size`).
+* Replace `AxiLiteMap::open` with `open_uio(dev_path, size, error)` (UIO node, mmap offset 0) and `open_devmem(base, size, error)` (original `/dev/mem`); change `test_axi_lite` to take `bool use_devmem` and print/use `backend: UIO <path>` or `backend: /dev/mem (forced|UIO device not found)`.
+* Skip `index == kCounterIndex` in the scratch-register loop; after it, if `reg_count > kCounterIndex`, load `0x10000000`, read twice with `std::atomic_thread_fence` barriers, verify `first - load <= 0x80000000` and `second - first` is not 0 or > `0x80000000`, and print the values.
+* Add `--devmem` to usage/argument parsing (`bool force_devmem = false;`) and pass it to `test_axi_lite`; update the `--reg-count` help default to 9.
 
 ### A.11 Create `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp`
 
@@ -1593,16 +1497,13 @@ mpsoc_counter_run() {
 for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh counter.sh webserver.sh main.sh; do
 ```
 
-* `mpsoc/ps/common/scripts/main.sh`:
-
-* Add the help line:
+* `mpsoc/ps/common/scripts/main.sh`: add the help line, the example, and the alias:
 
 ```text
 mpsoc_counter [target] [opts]   Run mpsoc-counter example on the board over SSH
 ```
 
-* Add the example: `mpsoc_counter kr260 --load 0x1000 --iterations 5`.
-* Add the alias:
+* Example: `mpsoc_counter kr260 --load 0x1000 --iterations 5`; alias:
 
 ```bash
 mpsoc_counter() { mpsoc_counter_run "$@"; }
