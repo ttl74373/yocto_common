@@ -1,7 +1,6 @@
 # Modules
 
-A module is one product directory under `mpsoc/modules/<name>/` containing both
-the PL and PS pieces needed to realize and test it:
+A module is a function containing both ps and pl portions
 
 ```text
 mpsoc/modules/my_module/
