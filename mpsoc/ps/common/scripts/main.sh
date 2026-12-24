@@ -69,6 +69,7 @@ mpsoc_status() {
   mpsoc_log "Netboot dir:   $(mpsoc_netboot_dir)"
   mpsoc_log "Host TFTP IP:  ${MPSOC_HOST_TFTP_IP}"
   mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR} (auto refresh: ${MPSOC_NFS_AUTO_REFRESH:-1})"
+  mpsoc_log "Board host:    ${MPSOC_BOARD_HOST}"
   mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
   mpsoc_log "Serial device: ${MPSOC_SERIAL_DEV}"
   mpsoc_log "AXI-Lite base: ${MPSOC_AXI_LITE_BASE}"

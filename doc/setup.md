@@ -95,7 +95,9 @@ The KR260 target fragment sets:
 
 - `MPSOC_XSA_PATH` to the XSA built in step 2. A `meta-mpsoc` bbappend for
   `external-hdf` overrides the machine's default `HDF_URI` so the Yocto build
-  uses this local XSA.
+  uses this local XSA. Another `meta-mpsoc` bbappend for `device-tree` builds
+  the shared `example_vhdl_module.dtso` overlay and bundles it into the board
+  DTB so the register block carries `xlnx,num-regs`.
 - `INITRAMFS_IMAGE = ""`. The KR260 machine's default initramfs image includes
   kernel modules, which creates a cyclic dependency with the kernel initramfs
   bundle in the Xilinx 2024.2 layers. This flow boots the root filesystem from
@@ -357,26 +359,33 @@ Board bring-up (after provisioning; see step 5):
 
 ## 8. Run the hello-world test
 
-From the host after Linux is up (use the board's actual IP; the profile default
-is `192.168.0.50`, but DHCP may assign something else such as `192.168.1.179`):
+From the host after Linux is up, the helpers use the board mDNS hostname by
+default (`k26-smk-kr.local`, provided by `avahi-daemon` in the image):
 
 ```bash
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260
-# or: mpsoc_hello kr260   (when the board is reachable at 192.168.0.50)
+mpsoc_hello kr260
+# override if you want the router-DNS name or the DHCP IP:
+MPSOC_BOARD_HOST=k26-smk-kr mpsoc_hello kr260
+MPSOC_BOARD_HOST=192.168.1.174 mpsoc_hello kr260
 ```
+
+If `.local` does not resolve on your host, install/enable Avahi/mDNS
+(`libnss-mdns`) or add `192.168.1.174 k26-smk-kr` to the host `/etc/hosts`.
 
 This SSHes to `root@<MPSOC_BOARD_IP>` (blank password; press Enter) and runs:
 
 ```text
-mpsoc-hello selftest --reg-base 0x80020000 --dma-dev /dev/mpsoc_dma
+mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
 ```
 
 On the board directly, the same command is installed at `/usr/bin/mpsoc-hello`.
+Both the AXI-Lite block and DMA base are discovered from the device tree.
 Useful options:
 
 ```text
 mpsoc-hello --help
-mpsoc-hello --axi-only --reg-base 0x80020000
+mpsoc-hello --axi-only                              # device tree defaults
+mpsoc-hello --axi-only --reg-base 0x80020000        # explicit fallback override
 mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
 ```
 
@@ -403,7 +412,7 @@ http://<board-ip>:8080/
 or from the host:
 
 ```bash
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
+mpsoc_webserver kr260 --open
 ```
 
 The GUI lists every register of `example_vhdl_module` with its offset,
@@ -560,7 +569,7 @@ safe to repeat.
 - Check U-Boot `ipaddr`/`serverip`; check host interface IP/subnet.
 - If Linux obtained a DHCP address, use that address (for example
   `192.168.1.179`) rather than the static profile default `192.168.0.50`, e.g.
-  `MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260`.
+  `MPSOC_BOARD_HOST=192.168.1.174 mpsoc_hello kr260`.
 - Confirm the image includes `ssh-server-dropbear` and root login is enabled
   for development (`debug-tweaks`); the root password is blank (press Enter,
   Dropbear runs with `-B`).
@@ -630,12 +639,15 @@ Check that the boot flow programmed the bitstream:
 
 - The PL bitstream in the boot image does not match the new design. Make sure
   the `.xsa` used by Yocto was built from this repo's updated PL script.
-- Verify the register block address matches `--reg-base` (`0x80020000` default).
+- Verify the running device tree has `example_vhdl_module@80020000` under
+  `/proc/device-tree/pl-bus` and that `mpsoc-hello` reports its base from the
+  device tree; use `--reg-base 0x80020000` only as a fallback override.
 
 ### `mpsoc-hello` DMA test fails or times out
 
 - Confirm `/dev/mpsoc_dma` exists on the board (`ls -l /dev/mpsoc_dma`) and
-  `dmesg | grep mpsoc_dma` shows the module loaded and its base address.
+  `dmesg | grep mpsoc_dma` shows the module loaded and the DT DMA node/base it
+  discovered.
 - Check the PL includes AXI DMA at `0x80030000` and the PS `S_AXI_HP0_FPD` DDR
   address mapping is assigned (check the Vivado address editor / warnings).
 - Confirm the DMA buffer size is a multiple of 8 bytes (default 4096; the

@@ -1,23 +1,34 @@
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <iostream>
 #include <string>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
 namespace {
 
-constexpr const char* kDefaultRegBase = "0x80020000";
+constexpr const char* kDefaultDtRoot = "/proc/device-tree";
 constexpr const char* kDefaultDmaDev = "/dev/mpsoc_dma";
-constexpr uint32_t kRegCount = 8;
+constexpr uint32_t kDefaultRegCount = 8;
 constexpr uint32_t kRegMagic = 0x4D50534Fu; // "MPSO"
 constexpr uint32_t kDefaultDmaBytes = 4096;
+constexpr const char* kNodeNamePrefixes[] = {
+    "example_vhdl_module",
+    "mpsoc_axi_regs",
+};
+constexpr const char* kCompatiblePrefixes[] = {
+    "xlnx,example-vhdl-module",
+    "xlnx,mpsoc-axi-regs",
+};
 
 struct mpsoc_dma_loopback_req {
     uint64_t buf;
@@ -38,6 +49,210 @@ bool parse_u64(const std::string& text, uint64_t& value)
         return false;
     }
     value = static_cast<uint64_t>(parsed);
+    return true;
+}
+
+struct RegisterBlock {
+    uint64_t base = 0;
+    uint64_t size = 0;
+    uint32_t count = kDefaultRegCount;
+    std::string node_path;
+};
+
+bool starts_with(const std::string& value, const char* prefix)
+{
+    return value.compare(0, std::strlen(prefix), prefix) == 0;
+}
+
+bool read_binary_file(const std::string& path, std::vector<uint8_t>& data,
+                      std::string& error)
+{
+    int fd = ::open(path.c_str(), O_RDONLY);
+    if (fd < 0) {
+        error = "open " + path + " failed: " + std::strerror(errno);
+        return false;
+    }
+    data.clear();
+    uint8_t buffer[4096];
+    for (;;) {
+        ssize_t n = ::read(fd, buffer, sizeof(buffer));
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            error = "read " + path + " failed: " + std::strerror(errno);
+            ::close(fd);
+            return false;
+        }
+        if (n == 0) {
+            break;
+        }
+        data.insert(data.end(), buffer, buffer + n);
+    }
+    ::close(fd);
+    return true;
+}
+
+uint32_t read_be32(const std::vector<uint8_t>& data, size_t offset)
+{
+    return (static_cast<uint32_t>(data[offset]) << 24) |
+           (static_cast<uint32_t>(data[offset + 1]) << 16) |
+           (static_cast<uint32_t>(data[offset + 2]) << 8) |
+           static_cast<uint32_t>(data[offset + 3]);
+}
+
+bool read_cell_property(const std::string& path, uint32_t& value)
+{
+    std::vector<uint8_t> data;
+    std::string error;
+    if (!read_binary_file(path, data, error) || data.size() < 4) {
+        return false;
+    }
+    value = read_be32(data, 0);
+    return true;
+}
+
+bool node_matches(const std::string& node_path, const std::string& name)
+{
+    std::string base = name.substr(0, name.find('@'));
+    for (const char* prefix : kNodeNamePrefixes) {
+        if (base == prefix) {
+            return true;
+        }
+    }
+
+    std::vector<uint8_t> compatible;
+    std::string error;
+    if (!read_binary_file(node_path + "/compatible", compatible, error)) {
+        return false;
+    }
+    size_t start = 0;
+    while (start < compatible.size()) {
+        size_t end = start;
+        while (end < compatible.size() && compatible[end] != 0) {
+            ++end;
+        }
+        std::string value(reinterpret_cast<const char*>(compatible.data() + start),
+                          end - start);
+        for (const char* prefix : kCompatiblePrefixes) {
+            if (starts_with(value, prefix)) {
+                return true;
+            }
+        }
+        start = end + 1;
+    }
+    return false;
+}
+
+bool find_device_tree_node(const std::string& dir_path, std::string& found,
+                           std::string& error)
+{
+    DIR* dir = ::opendir(dir_path.c_str());
+    if (dir == nullptr) {
+        if (errno != ENOENT) {
+            error = "open " + dir_path + " failed: " + std::strerror(errno);
+        }
+        return false;
+    }
+
+    std::vector<std::string> entries;
+    while (struct dirent* entry = ::readdir(dir)) {
+        std::string name = entry->d_name;
+        if (name == "." || name == "..") {
+            continue;
+        }
+        entries.push_back(name);
+    }
+    ::closedir(dir);
+    std::sort(entries.begin(), entries.end());
+
+    for (const std::string& name : entries) {
+        std::string child = dir_path + "/" + name;
+        struct stat st {};
+        if (::lstat(child.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
+            continue;
+        }
+        if (node_matches(child, name)) {
+            found = child;
+            return true;
+        }
+        if (find_device_tree_node(child, found, error)) {
+            return true;
+        }
+        if (!error.empty()) {
+            return false;
+        }
+    }
+    return false;
+}
+
+bool parse_reg_property(const std::string& node_path, uint64_t& base,
+                        uint64_t& size, std::string& error)
+{
+    std::vector<uint8_t> raw;
+    if (!read_binary_file(node_path + "/reg", raw, error)) {
+        return false;
+    }
+    if (raw.empty() || raw.size() % 4 != 0) {
+        error = "malformed reg property on " + node_path;
+        return false;
+    }
+
+    std::string parent_path = node_path;
+    size_t slash = parent_path.find_last_of('/');
+    parent_path = (slash == std::string::npos) ? "." : parent_path.substr(0, slash);
+
+    uint32_t address_cells = 2;
+    uint32_t size_cells = 2;
+    read_cell_property(parent_path + "/#address-cells", address_cells);
+    read_cell_property(parent_path + "/#size-cells", size_cells);
+    if (address_cells == 0 || size_cells == 0 ||
+        address_cells > 4 || size_cells > 4) {
+        error = "unsupported #address-cells/#size-cells on " + parent_path;
+        return false;
+    }
+
+    size_t cells = raw.size() / 4;
+    if (cells < static_cast<size_t>(address_cells + size_cells)) {
+        error = "malformed reg property on " + node_path;
+        return false;
+    }
+
+    base = 0;
+    for (uint32_t i = 0; i < address_cells; ++i) {
+        base = (base << 32) | read_be32(raw, static_cast<size_t>(i) * 4);
+    }
+    size = 0;
+    for (uint32_t i = 0; i < size_cells; ++i) {
+        size = (size << 32) |
+               read_be32(raw, static_cast<size_t>(address_cells + i) * 4);
+    }
+    if (size == 0) {
+        size = 0x1000;
+    }
+    return true;
+}
+
+bool discover_register_block(const std::string& dt_root, RegisterBlock& block,
+                             std::string& error)
+{
+    std::string node_path;
+    if (!find_device_tree_node(dt_root, node_path, error)) {
+        if (error.empty()) {
+            error = "example_vhdl_module not found in device tree under " + dt_root;
+        }
+        return false;
+    }
+    if (!parse_reg_property(node_path, block.base, block.size, error)) {
+        return false;
+    }
+
+    uint32_t count = 0;
+    if (read_cell_property(node_path + "/xlnx,num-regs", count) &&
+        count >= 1 && count <= 1024) {
+        block.count = count;
+    }
+    block.node_path = node_path;
     return true;
 }
 
@@ -95,14 +310,17 @@ private:
     size_t size_ = 0;
 };
 
-bool test_axi_lite(uint64_t reg_base, bool& magic_ok)
+bool test_axi_lite(uint64_t reg_base, uint64_t reg_size, uint32_t reg_count,
+                   bool& magic_ok)
 {
     std::cout << ">>> AXI-Lite write/read/verify test\n";
-    std::cout << "    base=0x" << std::hex << reg_base << std::dec << "\n";
+    std::cout << "    base=0x" << std::hex << reg_base << std::dec
+              << " count=" << reg_count << "\n";
 
     AxiLiteMap map;
     std::string error;
-    if (!map.open(reg_base, 0x1000, error)) {
+    if (!map.open(reg_base, static_cast<size_t>(std::max<uint64_t>(reg_size, 0x1000)),
+                  error)) {
         std::cerr << "FAIL: AXI-Lite map: " << error << "\n";
         return false;
     }
@@ -118,7 +336,7 @@ bool test_axi_lite(uint64_t reg_base, bool& magic_ok)
     }
 
     const uint32_t first_patterns[] = {0xA5A50000u, 0x5A5A0000u, 0x00FF00FFu};
-    for (uint32_t index = 1; index < kRegCount; ++index) {
+    for (uint32_t index = 1; index < reg_count; ++index) {
         for (uint32_t base_pattern : first_patterns) {
             uint32_t expected = base_pattern | index;
             map.write(index, expected);
@@ -199,7 +417,9 @@ void print_usage(const char* program)
     std::cout
         << "Usage: " << program << " [options]\n"
         << "Options:\n"
-        << "  --reg-base <addr>   AXI-Lite register block base (default " << kDefaultRegBase << ")\n"
+        << "  --device-tree <dir> Device tree root (default " << kDefaultDtRoot << ")\n"
+        << "  --reg-base <addr>   AXI-Lite base override (default: from device tree)\n"
+        << "  --reg-count <n>     AXI-Lite register count override (default: DT or 8)\n"
         << "  --dma-dev <path>    DMA helper device (default " << kDefaultDmaDev << ")\n"
         << "  --size <bytes>      DMA loopback size in bytes (default " << kDefaultDmaBytes << ")\n"
         << "  --axi-only          Run only the AXI-Lite test\n"
@@ -211,7 +431,9 @@ void print_usage(const char* program)
 
 int main(int argc, char** argv)
 {
-    std::string reg_base_text = kDefaultRegBase;
+    std::string dt_root = kDefaultDtRoot;
+    std::string reg_base_text;
+    uint64_t reg_count_override = 0;
     std::string dma_dev = kDefaultDmaDev;
     uint64_t dma_bytes = kDefaultDmaBytes;
     bool run_axi = true;
@@ -222,8 +444,17 @@ int main(int argc, char** argv)
         if (arg == "--help" || arg == "-h") {
             print_usage(argv[0]);
             return 0;
+        } else if (arg == "--device-tree" && i + 1 < argc) {
+            dt_root = argv[++i];
         } else if (arg == "--reg-base" && i + 1 < argc) {
             reg_base_text = argv[++i];
+        } else if (arg == "--reg-count" && i + 1 < argc) {
+            uint64_t parsed = 0;
+            if (!parse_u64(argv[++i], parsed) || parsed < 1 || parsed > 1024) {
+                std::cerr << "FAIL: invalid AXI-Lite register count\n";
+                return 2;
+            }
+            reg_count_override = parsed;
         } else if (arg == "--dma-dev" && i + 1 < argc) {
             dma_dev = argv[++i];
         } else if (arg == "--size" && i + 1 < argc) {
@@ -246,16 +477,44 @@ int main(int argc, char** argv)
         }
     }
 
-    uint64_t reg_base = 0;
-    if (!parse_u64(reg_base_text, reg_base)) {
-        std::cerr << "FAIL: invalid --reg-base value: " << reg_base_text << "\n";
-        return 2;
-    }
-
     bool ok = true;
     if (run_axi) {
-        bool magic_ok = false;
-        ok = test_axi_lite(reg_base, magic_ok) && ok;
+        RegisterBlock dt_block;
+        std::string dt_error;
+        bool dt_found = discover_register_block(dt_root, dt_block, dt_error);
+
+        uint64_t reg_base = 0;
+        uint64_t reg_size = 0x1000;
+        uint32_t reg_count = static_cast<uint32_t>(
+            reg_count_override ? reg_count_override : kDefaultRegCount);
+        bool have_base = false;
+
+        if (!reg_base_text.empty()) {
+            if (!parse_u64(reg_base_text, reg_base)) {
+                std::cerr << "FAIL: invalid --reg-base value: " << reg_base_text << "\n";
+                return 2;
+            }
+            have_base = true;
+        } else if (dt_found) {
+            reg_base = dt_block.base;
+            have_base = true;
+        }
+
+        if (dt_found) {
+            reg_size = dt_block.size;
+            if (reg_count_override == 0) {
+                reg_count = dt_block.count;
+            }
+            std::cout << "    device tree node: " << dt_block.node_path << "\n";
+        } else if (!have_base) {
+            std::cerr << "FAIL: " << dt_error << "\n";
+            ok = false;
+        }
+
+        if (have_base) {
+            bool magic_ok = false;
+            ok = test_axi_lite(reg_base, reg_size, reg_count, magic_ok) && ok;
+        }
     }
     if (run_dma) {
         ok = test_dma_loopback(dma_dev, static_cast<uint32_t>(dma_bytes)) && ok;

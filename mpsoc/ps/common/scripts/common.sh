@@ -198,7 +198,7 @@ mpsoc_load_target() {
       MPSOC_CLEAN_HEADERS|MPSOC_SD_DEV|MPSOC_TAR_BIN|\
       MPSOC_TFTP_DIR|MPSOC_TFTP_PATH_PREFIX|MPSOC_NETBOOT_DIR|MPSOC_NFS_EXPORT_DIR|MPSOC_NFS_EXPORT_SUBNET|\
       MPSOC_NFS_AUTO_REFRESH|MPSOC_BOOT_SCR_SD_NAME|MPSOC_ROOTFS_ARCHIVE_NAME|\
-      MPSOC_BOOTBIN_NAME|MPSOC_BOARD_IP|\
+      MPSOC_BOOTBIN_NAME|MPSOC_BOARD_IP|MPSOC_BOARD_HOST|\
       MPSOC_HOST_TFTP_IP|MPSOC_SERIAL_DEV|MPSOC_BOARD_USER|\
       MPSOC_YOCTO_DIR|MPSOC_XSA_FILE|MPSOC_DMA_BASE|MPSOC_DMA_DEV|\
       MPSOC_AXI_LITE_BASE|MPSOC_AXI_LITE_SIZE|MPSOC_AXI_LITE_REG_COUNT|\
@@ -260,6 +260,7 @@ mpsoc_load_target() {
   : "${MPSOC_NFS_EXPORT_DIR:=/srv/nfs/${MPSOC_TARGET_NAME:-${target}}_rootfs}"
   : "${MPSOC_NFS_AUTO_REFRESH:=1}"
   : "${MPSOC_BOARD_IP:=192.168.0.50}"
+  : "${MPSOC_BOARD_HOST:=${MPSOC_MACHINE}.local}"
   : "${MPSOC_HOST_TFTP_IP:=192.168.0.100}"
   : "${MPSOC_SERIAL_DEV:=/dev/ttyUSB3}"
   : "${MPSOC_BOARD_USER:=root}"
@@ -307,6 +308,14 @@ mpsoc_deploy_dir() {
 
 mpsoc_netboot_dir() {
   printf '%s\n' "${MPSOC_NETBOOT_DIR:-${MPSOC_TFTP_DIR:-/var/lib/tftpboot/${MPSOC_TARGET_NAME:-${MPSOC_TARGET}}_yocto}}"
+}
+
+mpsoc_board_addr() {
+  if [ -n "${MPSOC_BOARD_HOST:-}" ]; then
+    printf '%s\n' "${MPSOC_BOARD_HOST}"
+  else
+    printf '%s\n' "${MPSOC_BOARD_IP}"
+  fi
 }
 
 mpsoc_nfs_export_subnet() {

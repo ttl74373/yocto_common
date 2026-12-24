@@ -7,6 +7,14 @@
   is set by the `NUM_REGS` VHDL constant (default `8`, so seven scratch
   registers). The XSA-generated device tree node is compatible with
   `xlnx,example-vhdl-module-1.0`.
+- `dts/example_vhdl_module.dtso`: device-tree overlay that describes the same
+  AXI-Lite register block under `/pl-bus` and adds `xlnx,num-regs = <8>` for
+  the Python test/webserver. The `meta-mpsoc` `device-tree` bbappend compiles
+  it to `example_vhdl_module.dtbo`, deploys it, and bundles it into the final
+  board DTB (in addition to the node generated from the XSA). Keep
+  `xlnx,num-regs` in sync with `NUM_REGS`; the overlay's `0x80020000` base
+  matches the reference KR260 address map, so update/add a target overlay if a
+  future board maps the block elsewhere.
 
 Target-specific Vivado scripts live in `mpsoc/pl/<target>/scripts/` and must
 include this RTL in their project/block design. The KR260 script demonstrates

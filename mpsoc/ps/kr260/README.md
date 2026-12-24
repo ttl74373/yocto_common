@@ -25,9 +25,11 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - NFS directory: `/srv/nfs/kr260_rootfs`
 - Netboot host setup: `MPSOC_HOST_TFTP_IP=<host-ip> mpsoc_pxe_server kr260`
   (router DHCP for the board; TFTP + NFS services)
-- Board IP: profile default `192.168.0.50`; the Linux image may get a DHCP
-  address instead (observed in testing: `192.168.1.179`). Override with
-  `MPSOC_BOARD_IP=<ip>` when running host helpers.
+- Board hostname: `k26-smk-kr.local` by default (mDNS via `avahi-daemon` in
+  the image). Override with `MPSOC_BOARD_HOST=<hostname-or-ip>` (for example
+  `k26-smk-kr` for router DHCP DNS).
+- Board IP: static fallback `192.168.0.50`; Linux normally gets a router DHCP
+  address (`MPSOC_BOARD_IP` is still used for U-Boot fallback/NFS defaults).
 - SSH: `root` with a blank password (Dropbear starts with `-B`; press Enter)
 - Serial: `/dev/ttyUSB1`
 - Ethernet: connect to the lower-right port (upper port did not work in testing)
@@ -38,7 +40,7 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 | --- | --- | --- |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `example_vhdl_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C); DT node auto-generated from the XSA |
+| `example_vhdl_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C); DT node from the XSA plus the shared `example_vhdl_module.dtso` overlay (`xlnx,num-regs = <8>`) |
 | Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service` controls the `example_vhdl_module` registers |
 | AXI DMA | `0x80030000` | Simple mode, 64-bit MM/stream, MM2S -> S2MM loopback |
 
@@ -54,9 +56,9 @@ mpsoc_sd kr260
 mpsoc_kr260_provision kr260                 # one-time first bring-up (old/locked QSPI)
 mpsoc_qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
 mpsoc_board kr260
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver_test kr260
+mpsoc_hello kr260
+mpsoc_webserver kr260 --open
+mpsoc_webserver_test kr260
 mpsoc_pxe_server kr260                      # one-time host TFTP+NFS setup
 mpsoc_netboot kr260                         # publish + print U-Boot boot steps
 ```
@@ -131,7 +133,7 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
 5. Run the PL hello-world test from the host:
 
    ```bash
-   MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260
+   mpsoc_hello kr260
    ```
 
    Expected: AXI-Lite and AXI-DMA loopback both PASS and `RESULT: PASS`.

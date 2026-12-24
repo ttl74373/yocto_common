@@ -11,6 +11,7 @@ The webserver provides a browser GUI and JSON API to read and write the
 | Webserver + API | `mpsoc/ps/python/mpsoc_webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
 | CLI register test | `mpsoc/ps/python/test_example_vhdl_module.py` | `/usr/bin/test-example-vhdl-module` |
+| DT overlay | `mpsoc/pl/common/dts/example_vhdl_module.dtso` | built to `example_vhdl_module.dtbo`; bundled into `system.dtb` + `/boot/devicetree/` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 
 The image enables and starts `mpsoc-webserver.service` automatically on TCP
@@ -25,9 +26,13 @@ The Python helpers locate the block by scanning
 - Node name prefix `example_vhdl_module` or legacy `mpsoc_axi_regs`, or
 - Compatible strings `xlnx,example-vhdl-module*` or `xlnx,mpsoc-axi-regs*`.
 
-The base address and size come from the node's `reg` property. Register count
-defaults to 8 (the VHDL `NUM_REGS` constant); override it with `--count` or the
-optional `xlnx,num-regs` device-tree property.
+The XSA device-tree generator creates the node; the shared overlay
+`mpsoc/pl/common/dts/example_vhdl_module.dtso` adds the register metadata
+(`xlnx,num-regs = <8>`) and is bundled into the final board DTB by the
+`meta-mpsoc` `device-tree` bbappend. The base address and size come from the
+node's `reg` property. Register count defaults to 8 (the VHDL `NUM_REGS`
+constant); override it with `--count` or the optional `xlnx,num-regs`
+device-tree property.
 
 Register map:
 
@@ -75,12 +80,15 @@ On the board:
 
 ```bash
 test-example-vhdl-module
+# optional fallback if the DTB lacks the node:
 test-example-vhdl-module --base 0x80020000 --count 8
 ```
 
-This reads the device tree (or uses `--base`), checks the magic register, writes
-several patterns to each writable register, verifies readback, restores the
-original values, and prints `RESULT: PASS` or `RESULT: FAIL`.
+This reads the device tree (or uses `--base` fallback), checks the magic
+register, writes several patterns to each writable register, verifies readback,
+restores the original values, and prints `RESULT: PASS` or `RESULT: FAIL`.
+`mpsoc_webserver_test <target>` runs `test-example-vhdl-module` on the board
+without overriding the device-tree base/count.
 
 ## HTTP API
 
@@ -130,9 +138,9 @@ Common failures:
 - **`mpsoc-webserver` not found or service missing**: the board is still running
   an older root filesystem. Reflash the `.wic` with `mpsoc_sd <target>` or
   install the new `mpsoc-webserver` package.
-- **Device tree node not found**: the running DTB is old or the bitstream/XSA
-  mismatch; rebuild the XSA, DTB, and bitstream from the same design, or run
-  with `--base 0x80020000 --count 8`.
+- **Device tree node not found**: the running DTB is old or the overlay was not
+  bundled; rebuild the XSA, DTB, and bitstream from the same design, or run
+  with `--base 0x80020000 --count 8` as a fallback.
 - **Magic mismatch**: the PL is not programmed with the matching bitstream.
 - **No permission/`/dev/mem` error**: the service should run as root; verify
   the systemd unit and that `/dev/mem` exists.
