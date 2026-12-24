@@ -5,11 +5,11 @@
 
 - What you will end up with:
 
-- A VHDL register that is a free-running counter at the PL clock rate, readable and loadable over AXI-Lite.
-- A device-tree description so Linux binds the block to the standard UIO driver (`uio_pdrv_genirq`) instead of hard-coding its address.
-- A small C++ program, `mpsoc-counter`, that mmaps the UIO device, loads a new counter value, and prints counter reads in a loop.
-- A counter debug section in the existing browser GUI (`mpsoc-webserver`).
-- A repeatable build-and-test flow using the `mpsoc_` commands.
+* A VHDL register that is a free-running counter at the PL clock rate, readable and loadable over AXI-Lite.
+* A device-tree description so Linux binds the block to the standard UIO driver (`uio_pdrv_genirq`) instead of hard-coding its address.
+* A small C++ program, `mpsoc-counter`, that mmaps the UIO device, loads a new counter value, and prints counter reads in a loop.
+* A counter debug section in the existing browser GUI (`mpsoc-webserver`).
+* A repeatable build-and-test flow using the `mpsoc_` commands.
 
 ## 0. Files used in this tutorial
 
