@@ -2,6 +2,8 @@
 
 - [doc/setup.md](setup.md) — ELI5 walkthrough, including the current KR260
   example and troubleshooting.
+- [doc/boot.md](boot.md) — QSPI/SD/network boot options, switching methods,
+  and the `mpsoc_boot` / `mpsoc_boot_status` commands.
 - [doc/architecture.md](architecture.md) — common vs target layout, PL<->PS
   contract, and how to add a board.
 - [doc/targets.md](targets.md) — target quick reference and board checklist.

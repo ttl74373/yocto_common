@@ -52,7 +52,10 @@ mpsoc_status kr260
 mpsoc_pl kr260
 mpsoc_build_all kr260
 mpsoc_bootbin kr260
-mpsoc_sd kr260
+mpsoc_sd kr260                              # local SD boot from .wic
+mpsoc_boot_status kr260                     # show ready boot artifacts
+mpsoc_boot kr260 local                      # switch card to local SD boot
+mpsoc_boot kr260 netboot                    # switch card to TFTP + NFS root
 mpsoc_kr260_provision kr260                 # one-time first bring-up (old/locked QSPI)
 mpsoc_qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
 mpsoc_board kr260
