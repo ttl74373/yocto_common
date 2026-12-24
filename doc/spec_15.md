@@ -55,8 +55,11 @@ mpsoc/
       sim/tb_my_module.vhd
       sim/run_ghdl.sh
       sim/README.md
-      sw/my_module.cpp
-      sw/legacy_module.py
+      sw/cpp/include/my_module.hpp
+      sw/cpp/my_module.cpp
+      sw/python/my_module.py
+      sw/tests/test_my_module.py
+      sw/apps/my_module.cpp
       scripts/my_module.sh        # host helper / mpsoc command
   systems/
     mpsoc_demo/
@@ -193,7 +196,7 @@ move. Moving board folders can be a later phase if still desired.
 * Verification checklist (host, no board required first):
   * `bash -n setupProj.sh mpsoc/ps/common/scripts/*.sh`
   * `python3 -m unittest discover -s mpsoc/ps/python/tests -v`
-  * `python3 mpsoc/modules/my_module/sw/test_...py --simulate` (path per final
+  * `python3 mpsoc/modules/my_module/sw/tests/test_...py --simulate` (path per final
     layout)
   * GHDL: `(cd mpsoc/modules/my_module/sim && ./run_ghdl.sh)`
   * Compile C++ app from its new module path with
@@ -665,3 +668,89 @@ Implemented the recommendations above:
 9. **Test layers**: module unit tests via `mpsoc_module_test`; system tests
    via `mpsoc_system_test`; board checks remain `mpsoc_hello`/module/webserver
    commands; documented in `doc/modules.md`.
+
+### Validation of the implementation
+
+* `mpsoc_ci kr260` passes: bash syntax checks, 14 Python unit tests, module
+  metadata validation + GHDL simulation + module SW test + C++ compile,
+  system app compile, system composition validation, and board-leakage check.
+* Rendered `mpsoc-common.conf.in` confirms `@MPSOC_SYSTEM_PACKAGES@` expands to
+  `mpsoc-hello my-module mpsoc-webserver` from `system.conf`.
+
+### Feedback: reusable Python/C++ per module for system-level use
+
+**Question:** Would it make sense to add reusable Python/C++ to each module that
+can be used at the system level in `mpsoc_demo`?
+
+**Answer:** Yes—the right distinction is that each module should expose a
+reusable library/API, while unit tests and demo CLIs stay separate. Systems like
+`mpsoc_demo` should import/link module libraries rather than re-implement
+discovery, mapping, and register access.
+
+Suggested module SW layout:
+
+```text
+mpsoc/modules/my_module/
+  module.json                 # metadata source of truth
+  sw/
+    python/
+      my_module.py            # reusable Python library/API
+    cpp/
+      include/my_module.hpp   # reusable C++ API + constants
+      my_module.cpp           # library implementation (DT/UIO/mmap helpers)
+    tests/
+      test_my_module.py       # unit tests
+    apps/
+      my_module.cpp           # thin module demo/CLI
+```
+
+Systems compose those libraries:
+
+```text
+mpsoc/systems/mpsoc_demo/
+  sw/app/mpsoc-hello.cpp      # includes my_module.hpp, uses module API
+```
+
+Rules:
+
+* **Modules export APIs, not full system apps.** A module may provide Python
+  and/or C++ libraries depending on its needs.
+* **Unit tests live with the module** and test the library + RTL contract.
+* **Demo apps are thin examples** using the module API; they should not contain
+  the only copy of reusable logic.
+* **System apps depend on module libraries**: C++ via header/static lib installed
+  in sysroot (or compiled from module sources through recipe dependency), Python
+  via import from `/usr/lib/mpsoc-python`.
+* **Metadata drives both**: generate or validate C++ constants/register maps
+  from `module.json` (as Python already does), so apps and tests share one
+  descriptor.
+* **Avoid forcing C++**: a pure register/control module may only need a Python
+  library; another may export C++ for performance or kernel-side helpers. The
+  module descriptor declares/provides what exists.
+
+For `my_module` specifically, `sw/my_module.cpp` currently mixes reusable logic
+with CLI handling. Splitting it into a reusable client library plus a thin demo
+app, then updating `systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` to use that
+library, is the recommended next step.
+
+
+### Implementation status: reusable module C++/Python libraries
+
+Implemented the recommended library split:
+
+* Module SW layout:
+  * `sw/python/my_module.py` — reusable Python library (metadata-driven).
+  * `sw/cpp/include/my_module.hpp` + `sw/cpp/my_module.cpp` — reusable C++
+    library (DT discovery, UIO/devmem mapping, register access, selftest).
+  * `sw/tests/test_my_module.py` — module unit/CLI test.
+  * `sw/apps/my_module.cpp` — thin module demo app using the library.
+* `systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` now includes `my_module.hpp` and
+  reuses the module library instead of duplicating register/UIO code.
+* Yocto recipes (`my-module`, `mpsoc-hello`, `mpsoc-webserver`) updated for the
+  new paths; `module_meta.py` validates required module files, C++ library
+  constants, and system app use of the module header.
+* `mpsoc_module_test` compiles the module library and thin app; `mpsoc_ci`
+  compiles system apps against module libraries.
+* Docs updated (`modules/my_module/README.md`, `doc/modules.md`,
+  `doc/architecture.md`, `doc/apps_webserver.md`, `doc/repository_layout.md`).
+* Validated with `mpsoc_ci kr260` (all checks pass).

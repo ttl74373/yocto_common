@@ -74,12 +74,14 @@ PS common:
   `mpsoc_system_build`, and `mpsoc_system_test`.
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template
   (renders `@MPSOC_SYSTEM_PACKAGES@` from the selected system).
-- `systems/<system>/sw/app/`: system integration apps/services (for example `mpsoc-hello`).
+- `systems/<system>/sw/app/`: system integration apps/services (for example
+  `mpsoc-hello`), which consume module libraries from `modules/<module>/sw/cpp`
+  and/or `sw/python`.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
 - `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver),
   `module_registry.py` (descriptor discovery), and host tests.
   Module-specific helpers/adapters live in the module's `sw/` tree (for example
-  `modules/my_module/sw/my_module.py`, which reads `module.json` for register
+  `modules/my_module/sw/python/my_module.py`, which reads `module.json` for register
   metadata, device-tree discovery, UIO mapping, and `test_my_module.py`).
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
@@ -190,7 +192,7 @@ polls the DMA status registers with a timeout, so no extra device-tree
 interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
 `test-my-module` script also locate the register block from the `my_module`
 device-tree node and share the module's register access code
-(`mpsoc/modules/my_module/sw/my_module.py`). Overrides (`--base`,
+(`mpsoc/modules/my_module/sw/python/my_module.py`). Overrides (`--base`,
 `--count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)

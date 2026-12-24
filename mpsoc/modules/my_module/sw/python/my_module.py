@@ -20,7 +20,7 @@ def load_module_descriptor() -> dict:
     module_name = Path(__file__).stem
     candidates = [
         Path(os.environ["MPSOC_MODULE_DESCRIPTOR"]) if os.environ.get("MPSOC_MODULE_DESCRIPTOR") else None,
-        Path(__file__).resolve().parent.parent / "module.json",
+        Path(__file__).resolve().parent.parent.parent / "module.json",
         Path(__file__).resolve().with_name("module.json"),
         Path("/usr/share/mpsoc/modules") / module_name / "module.json",
     ]

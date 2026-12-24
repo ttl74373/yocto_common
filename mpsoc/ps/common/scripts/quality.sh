@@ -30,18 +30,28 @@ mpsoc_module_test_run() {
   fi
 
   local py_test
-  for py_test in "${module_dir}"/sw/test_*.py; do
+  for py_test in "${module_dir}"/sw/tests/test_*.py; do
     [ -f "${py_test}" ] || continue
     mpsoc_log ">>> Running module SW test: ${py_test}"
     python3 "${py_test}" --simulate || return 1
   done
 
-  local cpp_src out_dir
+  local out_dir cpp_lib
   out_dir=$(mktemp -d) || return 1
-  for cpp_src in "${module_dir}"/sw/*.cpp; do
+  for cpp_lib in "${module_dir}"/sw/cpp/*.cpp; do
+    [ -f "${cpp_lib}" ] || continue
+    mpsoc_log ">>> Compiling module library: ${cpp_lib}"
+    g++ -std=c++17 -O2 -Wall -Wextra -I "${module_dir}/sw/cpp/include" -c "${cpp_lib}" -o "${out_dir}/$(basename "${cpp_lib}" .cpp).o" || {
+      rm -rf "${out_dir}"
+      return 1
+    }
+  done
+  local cpp_src
+  for cpp_src in "${module_dir}"/sw/apps/*.cpp; do
     [ -f "${cpp_src}" ] || continue
-    mpsoc_log ">>> Compiling module SW: ${cpp_src}"
-    g++ -std=c++17 -O2 -Wall -Wextra "${cpp_src}" -o "${out_dir}/$(basename "${cpp_src}" .cpp)" || {
+    mpsoc_log ">>> Compiling module app: ${cpp_src}"
+    g++ -std=c++17 -O2 -Wall -Wextra -I "${module_dir}/sw/cpp/include" \
+      "${cpp_src}" "${module_dir}"/sw/cpp/*.cpp -o "${out_dir}/$(basename "${cpp_src}" .cpp)" || {
       rm -rf "${out_dir}"
       return 1
     }
@@ -144,13 +154,21 @@ mpsoc_ci_run() {
 
   local module sys_cpp out_dir
   out_dir=$(mktemp -d) || return 1
+  local cpp_includes=() cpp_libs=() inc lib module_dir
+  for module in $(mpsoc_list_modules); do
+    module_dir=$(mpsoc_module_dir "${module}")
+    [ -d "${module_dir}/sw/cpp/include" ] && cpp_includes+=("-I${module_dir}/sw/cpp/include")
+    for lib in "${module_dir}"/sw/cpp/*.cpp; do
+      [ -f "${lib}" ] && cpp_libs+=("${lib}")
+    done
+  done
   for module in $(mpsoc_list_modules); do
     mpsoc_module_test_run "${module}" || { rm -rf "${out_dir}"; return 1; }
   done
   for sys_cpp in "${DIR_MPSOC}"/systems/*/sw/app/*.cpp; do
     [ -f "${sys_cpp}" ] || continue
     mpsoc_log ">>> Compiling system app: ${sys_cpp}"
-    g++ -std=c++17 -O2 -Wall -Wextra "${sys_cpp}" -o "${out_dir}/$(basename "${sys_cpp}" .cpp)" || {
+    g++ -std=c++17 -O2 -Wall -Wextra "${cpp_includes[@]}" "${sys_cpp}" "${cpp_libs[@]}" -o "${out_dir}/$(basename "${sys_cpp}" .cpp)" || {
       rm -rf "${out_dir}"
       return 1
     }

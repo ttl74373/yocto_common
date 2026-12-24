@@ -10,9 +10,11 @@ mpsoc/modules/my_module/
   my_module.dtso           # generated from module.json + board base/size
   rtl/my_module.vhd
   sim/
-  sw/my_module.cpp
-  sw/my_module.py          # reads module.json at runtime
-  sw/test_my_module.py
+  sw/python/my_module.py   # reusable Python library (reads module.json)
+  sw/cpp/include/my_module.hpp  # reusable C++ API/constants
+  sw/cpp/my_module.cpp     # reusable C++ library (DT/UIO/mmap/register API)
+  sw/tests/test_my_module.py    # unit test
+  sw/apps/my_module.cpp          # thin demo app using library
   scripts/my_module.sh
 ```
 
@@ -69,6 +71,9 @@ wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
   `MPSOC_PL_CLOCK_HZ`; the module descriptor stays address/board-agnostic.
 * The shared webserver discovers module descriptors (`module_registry.py`) and
   loads the matching module adapter instead of hardcoding module metadata.
+* Modules export reusable C++/Python libraries under `sw/cpp/` and `sw/python/`;
+  system apps link/compile against those libraries (for example `mpsoc-hello`
+  includes `my_module.hpp`) instead of duplicating discovery/register logic.
 
 ## Test layers and commands
 
@@ -87,7 +92,9 @@ wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
 
 1. Copy `mpsoc/modules/my_module/` to `mpsoc/modules/<new_name>/` and rename
    identifiers/files (`module.json`, `rtl/<new_name>.vhd`, `<new_name>.dtso`,
-   `sw/<new_name>.cpp`, `sw/<new_name>.py`, `scripts/<new_name>.sh`).
+   `sw/cpp/include/<new_name>.hpp`, `sw/cpp/<new_name>.cpp`,
+   `sw/python/<new_name>.py`, `sw/apps/<new_name>.cpp`, `sw/tests/test_<new_name>.py`,
+   `scripts/<new_name>.sh`).
    Regenerate the overlay with `module_meta.py render-dt`.
 2. Add the module name to `MPSOC_SYSTEM_MODULES` (and any version requirement
    to `MPSOC_SYSTEM_MODULE_REQUIREMENTS`) in the selected

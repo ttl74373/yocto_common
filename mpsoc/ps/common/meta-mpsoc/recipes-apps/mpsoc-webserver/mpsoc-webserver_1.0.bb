@@ -7,10 +7,10 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:${MPSOC_MODULES_DIR}/my_module:${MPSOC_MODULES_DIR}/my_module/sw:${THISDIR}/../../../../python:"
 SRC_URI = " \
     file://module.json \
-    file://my_module.py \
+    file://python/my_module.py \
+    file://tests/test_my_module.py \
     file://module_registry.py \
     file://mpsoc_webserver.py \
-    file://test_my_module.py \
     file://static/index.html \
     file://static/app.js \
     file://static/style.css \
@@ -39,10 +39,10 @@ do_compile[noexec] = "1"
 do_install() {
     install -d ${D}${MPSOC_PYTHON_DIR}/static ${D}${bindir} ${D}${datadir}/mpsoc/modules/my_module
     install -m 0644 ${WORKDIR}/module.json ${D}${datadir}/mpsoc/modules/my_module/module.json
-    install -m 0644 ${WORKDIR}/my_module.py ${D}${MPSOC_PYTHON_DIR}/
+    install -m 0644 ${WORKDIR}/python/my_module.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0644 ${WORKDIR}/module_registry.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0755 ${WORKDIR}/mpsoc_webserver.py ${D}${MPSOC_PYTHON_DIR}/
-    install -m 0755 ${WORKDIR}/test_my_module.py ${D}${MPSOC_PYTHON_DIR}/
+    install -m 0755 ${WORKDIR}/tests/test_my_module.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0644 ${WORKDIR}/static/index.html ${D}${MPSOC_PYTHON_DIR}/static/
     install -m 0644 ${WORKDIR}/static/app.js ${D}${MPSOC_PYTHON_DIR}/static/
     install -m 0644 ${WORKDIR}/static/style.css ${D}${MPSOC_PYTHON_DIR}/static/

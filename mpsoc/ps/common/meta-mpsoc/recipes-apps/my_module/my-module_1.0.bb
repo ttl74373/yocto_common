@@ -6,15 +6,20 @@ LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
 FILESEXTRAPATHS:prepend := "${MPSOC_MODULES_DIR}/my_module/sw:"
-SRC_URI = "file://my_module.cpp"
+SRC_URI = " \
+    file://cpp/include/my_module.hpp \
+    file://cpp/my_module.cpp \
+    file://apps/my_module.cpp \
+"
 
 S = "${WORKDIR}"
 B = "${WORKDIR}/build"
 
 do_compile() {
     install -d ${B}
-    ${CXX} ${CXXFLAGS} -std=c++17 -O2 -Wall -Wextra \
-        ${S}/my_module.cpp -o ${B}/my_module ${LDFLAGS}
+    ${CXX} ${CXXFLAGS} -std=c++17 -O2 -Wall -Wextra -I ${S}/cpp/include \
+        ${S}/cpp/my_module.cpp ${S}/apps/my_module.cpp \
+        -o ${B}/my_module ${LDFLAGS}
 }
 
 do_install() {

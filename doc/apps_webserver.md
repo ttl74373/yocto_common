@@ -8,11 +8,11 @@ The webserver provides a browser GUI and JSON API to read and write the
 | Component | Location | Installed as |
 | --- | --- | --- |
 | Module descriptor | `mpsoc/modules/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
-| Register library | `mpsoc/modules/my_module/sw/my_module.py` | `/usr/lib/mpsoc-python/` |
+| Register library | `mpsoc/modules/my_module/sw/python/my_module.py` | `/usr/lib/mpsoc-python/` |
 | Shared module registry | `mpsoc/ps/python/module_registry.py` | `/usr/lib/mpsoc-python/` |
 | Webserver + API | `mpsoc/ps/python/mpsoc_webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
-| CLI register test | `mpsoc/modules/my_module/sw/test_my_module.py` | `/usr/bin/test-my-module` |
+| CLI register test | `mpsoc/modules/my_module/sw/tests/test_my_module.py` | `/usr/bin/test-my-module` |
 | DT overlay | `mpsoc/modules/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 
@@ -120,8 +120,8 @@ register back and report a mismatch as an error.
 The server supports an in-memory simulated register block:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/sw python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
-python3 mpsoc/modules/my_module/sw/test_my_module.py --simulate
+PYTHONPATH=mpsoc/modules/my_module/sw/python python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
+python3 mpsoc/modules/my_module/sw/tests/test_my_module.py --simulate
 ```
 
 ## Debugging

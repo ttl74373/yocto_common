@@ -110,7 +110,7 @@ def expected_dtso(meta: dict, base: int, size: int) -> str:
  *
  * The XSA device-tree generator normally emits this node under /pl-bus.
  * This overlay adds the register count and UIO metadata consumed by
- * mpsoc/modules/{name}/sw/{name}.py and provides the node itself if a future
+ * mpsoc/modules/{name}/sw/python/{name}.py and provides the node itself if a future
  * device-tree flow does not auto-generate it.
  */
 / {{
@@ -162,7 +162,10 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
         mod_dir / "README.md",
         mod_dir / f"{name}.dtso",
         mod_dir / "rtl" / f"{name}.vhd",
-        mod_dir / "sw" / f"{name}.py",
+        mod_dir / "sw" / "python" / f"{name}.py",
+        mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp",
+        mod_dir / "sw" / "cpp" / f"{name}.cpp",
+        mod_dir / "sw" / "apps" / f"{name}.cpp",
     ]
     for path in required:
         if not path.is_file():
@@ -186,34 +189,34 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
             if int(freq) != clock_hz:
                 errors.append(f"{name}: VHDL FREQ_HZ {freq} != expected board clock {clock_hz}")
 
-    sw_py = mod_dir / "sw" / f"{name}.py"
+    sw_py = mod_dir / "sw" / "python" / f"{name}.py"
     if sw_py.is_file():
         py = sw_py.read_text()
         if "load_module_descriptor" not in py:
             errors.append(f"{name}: Python helper does not consume module.json metadata")
 
-    cpp_checks = [
-        mod_dir / "sw" / f"{name}.cpp",
-    ]
-    # Systems may have integration apps for this module; validate any known C++ app.
-    systems_dir = Path(os.environ.get("MPSOC_SYSTEMS_DIR", mpsoc_dir() / "systems"))
-    if systems_dir.is_dir():
-        cpp_checks.extend(sorted(systems_dir.glob("*/sw/app/*.cpp")))
-    for cpp in cpp_checks:
-        if not cpp.is_file():
-            continue
-        text = cpp.read_text()
+    header = mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp"
+    if header.is_file():
+        text = header.read_text()
         m = re.search(r"kDefaultRegCount\s*=\s*(\d+)", text)
-        if m and int(m.group(1)) != count:
-            errors.append(f"{cpp}: kDefaultRegCount={m.group(1)} != module.json register_count={count}")
+        if not m or int(m.group(1)) != count:
+            errors.append(f"{header}: kDefaultRegCount does not match module.json register_count={count}")
         if counter_index is not None:
             m = re.search(r"kCounterIndex\s*=\s*(\d+)", text)
-            if m and int(m.group(1)) != counter_index:
-                errors.append(f"{cpp}: kCounterIndex={m.group(1)} != module.json counter index={counter_index}")
+            if not m or int(m.group(1)) != counter_index:
+                errors.append(f"{header}: kCounterIndex does not match module.json index={counter_index}")
         if magic is not None:
             m = re.search(r"kRegMagic\s*=\s*0x([0-9A-Fa-f]+)", text)
-            if m and int(m.group(1), 16) != magic:
-                errors.append(f"{cpp}: kRegMagic does not match module.json reset")
+            if not m or int(m.group(1), 16) != magic:
+                errors.append(f"{header}: kRegMagic does not match module.json reset")
+
+    systems_dir = Path(os.environ.get("MPSOC_SYSTEMS_DIR", mpsoc_dir() / "systems"))
+    if systems_dir.is_dir():
+        for cpp in sorted(systems_dir.glob("*/sw/app/*.cpp")):
+            text = cpp.read_text()
+            if name in meta.get("used_by_systems", []) or f'#include "{name}.hpp"' in text:
+                if f'#include "{name}.hpp"' not in text:
+                    errors.append(f"{cpp}: system app does not use module library {name}.hpp")
 
     dtso_path = mod_dir / f"{name}.dtso"
     if dtso_path.is_file():

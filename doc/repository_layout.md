@@ -10,7 +10,7 @@ mpsoc/
       my_module.dtso          Generated PL<->PS DT overlay (board mapping applied)
       rtl/                    VHDL AXI4-Lite module
       sim/                    GHDL testbench + runner
-      sw/                     Register helper + CLI test + demo app
+      sw/                     Reusable C++/Python libs, tests, demo app
       scripts/                Host helpers loaded for enabled modules
   systems/                    Integration products composing modules
     mpsoc_demo/

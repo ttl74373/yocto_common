@@ -27,9 +27,11 @@ mpsoc/modules/my_module/
   sim/tb_my_module.vhd         GHDL testbench
   sim/run_ghdl.sh              simulation runner (add --wave for VCD)
   sim/README.md                simulation notes
-  sw/my_module.cpp             C++ example app
-  sw/my_module.py              register helpers / UIO discovery
-  sw/test_my_module.py         CLI register test (--simulate on host)
+  sw/python/my_module.py       reusable Python register/UIO library
+  sw/cpp/include/my_module.hpp reusable C++ API/constants
+  sw/cpp/my_module.cpp         reusable C++ DT/UIO/register library
+  sw/tests/test_my_module.py   CLI register test (--simulate on host)
+  sw/apps/my_module.cpp        thin C++ demo app using the library
   scripts/my_module.sh         host SSH helper and mpsoc command
 ```
 
@@ -183,7 +185,7 @@ After boot, Linux exposes:
 
 ## PS software
 
-### Python helpers (`mpsoc/modules/my_module/sw/my_module.py`)
+### Python helpers (`mpsoc/modules/my_module/sw/python/my_module.py`)
 
 `my_module.py` lives in the module PS tree and is installed alongside the
 shared webserver in `/usr/lib/mpsoc-python/`.
@@ -205,8 +207,10 @@ test-my-module --devmem --base 0x80020000 --count 9
 
 ### C++ app (`my_module`)
 
-`mpsoc/modules/my_module/sw/my_module.cpp` is the small standalone example
-app. It:
+`mpsoc/modules/my_module/sw/cpp/` is the reusable C++ library
+(`my_module.hpp` + `my_module.cpp`); `sw/apps/my_module.cpp` is the thin demo
+app. The system app `mpsoc-hello` includes `my_module.hpp` and reuses the same
+library instead of duplicating register/UIO logic.
 
 1. Reads the DT metadata (`xlnx,num-regs`, base/node information).
 2. Finds `/dev/uioN` by scanning `/sys/class/uio/uio*/name` for `my_module`.
