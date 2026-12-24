@@ -9,6 +9,8 @@
 #include <linux/kernel.h>
 #include <linux/miscdevice.h>
 #include <linux/module.h>
+#include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/types.h>
 #include <linux/uaccess.h>
 
@@ -51,12 +53,55 @@ enum {
     MPSOC_DMA_ERR_STATE = 3,
 };
 
-static unsigned long dma_base = 0x80030000;
+static unsigned long dma_base;
 module_param(dma_base, ulong, 0444);
-MODULE_PARM_DESC(dma_base, "Physical base address of AXI DMA registers");
+MODULE_PARM_DESC(dma_base, "Physical base override for AXI DMA registers (default: from device tree)");
 
+static size_t dma_reg_size = MPSOC_DMA_REG_SIZE;
 static void __iomem *dma_regs;
 static struct device *dma_device;
+
+static int mpsoc_dma_resolve_base(void)
+{
+    static const char *const compatibles[] = {
+        "xlnx,axi-dma-7.1",
+        "xlnx,axi-dma-1.00.a",
+        "xlnx,axi-dma",
+    };
+    struct device_node *np;
+    struct resource res;
+    resource_size_t res_size;
+    int rc;
+    size_t i;
+
+    if (dma_base)
+        return 0;
+
+    for (i = 0; i < ARRAY_SIZE(compatibles); ++i) {
+        np = of_find_compatible_node(NULL, NULL, compatibles[i]);
+        if (!np)
+            continue;
+
+        rc = of_address_to_resource(np, 0, &res);
+        if (rc) {
+            pr_err("mpsoc_dma: failed to read reg on %pOF: %d\n", np, rc);
+            of_node_put(np);
+            return rc;
+        }
+
+        dma_base = (unsigned long)res.start;
+        res_size = resource_size(&res);
+        if (res_size > 0)
+            dma_reg_size = (size_t)res_size;
+        pr_info("mpsoc_dma: using DT node %pOF regs=0x%lx size=0x%zx\n",
+                np, dma_base, dma_reg_size);
+        of_node_put(np);
+        return 0;
+    }
+
+    pr_err("mpsoc_dma: no AXI DMA node found in device tree; pass dma_base=0x... to override\n");
+    return -ENODEV;
+}
 
 static int dma_reset_channel(void __iomem *base, u32 cr_off, u32 sr_off)
 {
@@ -236,7 +281,11 @@ static int __init mpsoc_dma_init(void)
 {
     int rc;
 
-    dma_regs = ioremap(dma_base, MPSOC_DMA_REG_SIZE);
+    rc = mpsoc_dma_resolve_base();
+    if (rc)
+        return rc;
+
+    dma_regs = ioremap(dma_base, dma_reg_size);
     if (!dma_regs) {
         pr_err("mpsoc_dma: ioremap failed for 0x%lx\n", dma_base);
         return -ENOMEM;
@@ -265,8 +314,8 @@ static int __init mpsoc_dma_init(void)
         return rc;
     }
 
-    pr_info("mpsoc_dma: loaded regs=0x%lx device=/dev/%s\n",
-            dma_base, MPSOC_DMA_DEVICE_NAME);
+    pr_info("mpsoc_dma: loaded regs=0x%lx size=0x%zx device=/dev/%s\n",
+            dma_base, dma_reg_size, MPSOC_DMA_DEVICE_NAME);
     return 0;
 }
 

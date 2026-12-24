@@ -144,13 +144,16 @@ For KR260 the contract between PL and software is:
 | DMA device | `/dev/mpsoc_dma` | Kernel helper for safe DMA loopback |
 | DMA DDR path | PS `S_AXI_HP0_FPD` | DMA MM2S/S2MM memory access |
 
-`mpsoc-hello` uses `/dev/mem` for the AXI-Lite register block and the
-`mpsoc-dma` kernel module's ioctl for the DMA loopback. The kernel module uses
-`dma_alloc_coherent` and polls the DMA status registers with a timeout, so no
-extra device-tree interrupt changes are required for the demo. The
-`mpsoc-webserver` GUI and `test-example-vhdl-module` script also locate the
-register block from the `example_vhdl_module` device-tree node and share the
-same `/dev/mem` access code (`mpsoc/ps/python/example_vhdl_module.py`).
+`mpsoc-hello` discovers the AXI-Lite register block from the
+`example_vhdl_module` device-tree node and maps it with `/dev/mem`; the
+`mpsoc-dma` kernel module discovers the AXI DMA base from the device-tree DMA
+node before mapping its registers. The module uses `dma_alloc_coherent` and
+polls the DMA status registers with a timeout, so no extra device-tree
+interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
+`test-example-vhdl-module` script also locate the register block from the
+`example_vhdl_module` device-tree node and share the same `/dev/mem` access
+code (`mpsoc/ps/python/example_vhdl_module.py`). Overrides (`--reg-base`,
+`--reg-count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)
 

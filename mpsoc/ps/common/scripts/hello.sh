@@ -54,9 +54,10 @@ mpsoc_board_prompts() {
 
 6. Run the standard PL hello-world self-test:
      mpsoc_hello ${MPSOC_TARGET}
-   (on the board: mpsoc-hello selftest --reg-base ${MPSOC_AXI_LITE_BASE} --dma-dev ${MPSOC_DMA_DEV})
+   (on the board: mpsoc-hello selftest --dma-dev ${MPSOC_DMA_DEV})
 
-   Expected output ends with PASS for both AXI-Lite and AXI-DMA loopback.
+   Both the AXI-Lite block and the AXI-DMA base are discovered from the
+   device tree. Expected output ends with PASS for both tests.
 
 7. Open the example_vhdl_module register control GUI:
      mpsoc_webserver ${MPSOC_TARGET} --open
@@ -70,7 +71,7 @@ mpsoc_hello_run() {
   mpsoc_require_cmd ssh || return 1
   local remote_cmd board_addr
   board_addr=$(mpsoc_board_addr)
-  remote_cmd="mpsoc-hello selftest --reg-base ${MPSOC_AXI_LITE_BASE} --dma-dev ${MPSOC_DMA_DEV}"
+  remote_cmd="mpsoc-hello selftest --dma-dev ${MPSOC_DMA_DEV}"
   mpsoc_log ">>> Running hello-world on ${MPSOC_BOARD_USER}@${board_addr}..."
   mpsoc_log "    Remote command: ${remote_cmd}"
   ssh "${MPSOC_BOARD_USER}@${board_addr}" "${remote_cmd}"

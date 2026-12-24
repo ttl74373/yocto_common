@@ -375,15 +375,17 @@ If `.local` does not resolve on your host, install/enable Avahi/mDNS
 This SSHes to `root@<MPSOC_BOARD_IP>` (blank password; press Enter) and runs:
 
 ```text
-mpsoc-hello selftest --reg-base 0x80020000 --dma-dev /dev/mpsoc_dma
+mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
 ```
 
 On the board directly, the same command is installed at `/usr/bin/mpsoc-hello`.
+Both the AXI-Lite block and DMA base are discovered from the device tree.
 Useful options:
 
 ```text
 mpsoc-hello --help
-mpsoc-hello --axi-only --reg-base 0x80020000
+mpsoc-hello --axi-only                              # device tree defaults
+mpsoc-hello --axi-only --reg-base 0x80020000        # explicit fallback override
 mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
 ```
 
@@ -637,12 +639,15 @@ Check that the boot flow programmed the bitstream:
 
 - The PL bitstream in the boot image does not match the new design. Make sure
   the `.xsa` used by Yocto was built from this repo's updated PL script.
-- Verify the register block address matches `--reg-base` (`0x80020000` default).
+- Verify the running device tree has `example_vhdl_module@80020000` under
+  `/proc/device-tree/pl-bus` and that `mpsoc-hello` reports its base from the
+  device tree; use `--reg-base 0x80020000` only as a fallback override.
 
 ### `mpsoc-hello` DMA test fails or times out
 
 - Confirm `/dev/mpsoc_dma` exists on the board (`ls -l /dev/mpsoc_dma`) and
-  `dmesg | grep mpsoc_dma` shows the module loaded and its base address.
+  `dmesg | grep mpsoc_dma` shows the module loaded and the DT DMA node/base it
+  discovered.
 - Check the PL includes AXI DMA at `0x80030000` and the PS `S_AXI_HP0_FPD` DDR
   address mapping is assigned (check the Vivado address editor / warnings).
 - Confirm the DMA buffer size is a multiple of 8 bytes (default 4096; the

@@ -273,8 +273,8 @@ MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello <target>
 ```
 
 This SSHes to `root@<MPSOC_BOARD_IP>` (profile default `192.168.0.50`) and
-runs the installed `/usr/bin/mpsoc-hello` self-test on the board with the
-target's AXI-Lite and DMA settings. The app checks:
+runs the installed `/usr/bin/mpsoc-hello` self-test on the board; AXI-Lite and
+DMA addresses are discovered from the device tree. The app checks:
 
 - AXI-Lite register write/read/verify.
 - AXI-DMA MM2S/S2MM stream loopback write/read/verify.
@@ -304,13 +304,15 @@ ssh root@<board-ip>          # e.g. ssh root@192.168.0.50; blank password, press
 Then, from the board console:
 
 ```bash
-mpsoc-hello selftest --reg-base 0x80020000 --dma-dev /dev/mpsoc_dma
+mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
 ```
 
-Useful local options:
+The AXI-Lite base/count and AXI DMA base are read from the device tree. Useful
+local options:
 
 ```bash
 mpsoc-hello --help
-mpsoc-hello --axi-only --reg-base 0x80020000
+mpsoc-hello --axi-only                              # DT default
+mpsoc-hello --axi-only --reg-base 0x80020000        # fallback override
 mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
 ```
