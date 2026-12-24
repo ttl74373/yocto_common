@@ -20,8 +20,9 @@ What you will end up with:
 
 | Purpose | File |
 | --- | --- |
-| Shared AXI-Lite VHDL module | `mpsoc/pl/common/rtl/example_vhdl_module.vhd` |
-| Device-tree overlay | `mpsoc/pl/common/dts/example_vhdl_module.dtso` |
+| Shared AXI-Lite VHDL module | `mpsoc/pl/modules/example_vhdl_module/src/example_vhdl_module.vhd` |
+| Device-tree overlay | `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso` |
+| GHDL simulation | `mpsoc/pl/modules/example_vhdl_module/sim/run_ghdl.sh` |
 | C++ counter example | `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp` |
 | C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` |
 | Host SSH helper | `mpsoc/ps/common/scripts/counter.sh` |
@@ -60,7 +61,7 @@ Vivado that this module runs on that clock.
 
 ## 2. Add the new counter register in VHDL
 
-Open `mpsoc/pl/common/rtl/example_vhdl_module.vhd`. We add register index 8 at
+Open `mpsoc/pl/modules/example_vhdl_module/src/example_vhdl_module.vhd`. We add register index 8 at
 byte offset `0x20` as a counter:
 
 1. Increase `NUM_REGS` from 8 to 9 and name the new index.
@@ -123,6 +124,18 @@ load overrides it in the same clock cycle. That keeps the counter running
 continuously while still allowing a write to load a new value. A 32-bit counter
 at ~100 MHz wraps every ~42.9 seconds, which is fine for a visibility register.
 
+Run the GHDL simulation to check the AXI-Lite interface before building Vivado
+or booting the board:
+
+```bash
+cd mpsoc/pl/modules/example_vhdl_module/sim
+./run_ghdl.sh          # add --wave to write tb_example_vhdl_module.vcd
+```
+
+The bundled testbench checks the magic register, scratch write/readback, byte
+write strobes, read-only register 0, and out-of-range reads. Extend it with a
+counter load/increment check after adding register 8.
+
 ## 3. Describe the register block in the device tree and bind it to UIO
 
 The device tree is the hardware/software contract. The node's `reg` property
@@ -182,7 +195,7 @@ The overlay adds:
   `/sys/class/uio/uioN/name`.
 - `xlnx,num-regs = <9>` — register count metadata used by userspace.
 
-Update `mpsoc/pl/common/dts/example_vhdl_module.dtso`:
+Update `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso`:
 
 ```dts
 /dts-v1/;                                                /* Device-tree source version 1 */
@@ -552,7 +565,7 @@ to verify each file. For reference, the original completed tutorial changes are
 preserved in git history as commits `62be409` (modified files) and `da2e4e3`
 (new files), so you can compare your work with `git diff` or `git show`.
 
-### A.1 Modify `mpsoc/pl/common/rtl/example_vhdl_module.vhd`
+### A.1 Modify `mpsoc/pl/modules/example_vhdl_module/src/example_vhdl_module.vhd`
 
 In the architecture declarations:
 
@@ -601,7 +614,7 @@ else
 end if;
 ```
 
-### A.2 Modify `mpsoc/pl/common/dts/example_vhdl_module.dtso`
+### A.2 Modify `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso`
 
 Change the node to the final version shown in section 3 above. The important
 property changes are:

@@ -5,10 +5,10 @@ if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
 
 set script_dir [file dirname [file normalize [info script]]]
 set pl_target_dir [file dirname $script_dir]
-set pl_common_dir [file normalize "$pl_target_dir/../common"]
-set axi_regs_rtl [file normalize "$pl_common_dir/rtl/example_vhdl_module.vhd"]
+set pl_modules_dir [file normalize "$pl_target_dir/../modules"]
+set axi_regs_rtl [file normalize "$pl_modules_dir/example_vhdl_module/src/example_vhdl_module.vhd"]
 if { ![file exists $axi_regs_rtl] } {
-    puts stderr "*** ERROR missing shared PL RTL: $axi_regs_rtl"
+    puts stderr "*** ERROR missing PL RTL: $axi_regs_rtl"
     exit 1
 }
 if { [info exists ::env(MPSOC_XSA_FILE)] && $::env(MPSOC_XSA_FILE) ne "" } {

@@ -5,7 +5,8 @@ Vivado PL scripts for the AMD/Xilinx Kria KR260.
 - Entry script: `scripts/build_targets.tcl` (run via `mpsoc_pl kr260` or
   `scripts/build.sh`).
 - Design script: `scripts/syn_par.tcl`.
-- Shared AXI-Lite register RTL: `../common/rtl/example_vhdl_module.vhd`.
+- Shared AXI-Lite register RTL:
+  `../modules/example_vhdl_module/src/example_vhdl_module.vhd`.
 - XSA output: `scripts/design_1_wrapper.xsa` (also configurable via
   `MPSOC_XSA_FILE`).
 

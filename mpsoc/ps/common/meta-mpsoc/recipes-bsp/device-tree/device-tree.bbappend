@@ -1,4 +1,4 @@
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/common/dts:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/example_vhdl_module/dts:"
 
 # Compile the shared example_vhdl_module overlay to example_vhdl_module.dtbo
 # and deploy it alongside the other device-tree blobs.
