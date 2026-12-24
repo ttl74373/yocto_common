@@ -157,13 +157,17 @@ cd mpsoc/pl/modules/my_module/sim
 
 ## 3. Describe the register block in the device tree and bind it to UIO
 
-- The device tree is the hardware/software contract.
-- The node's `reg` property gives the AXI-Lite base address and size, and `compatible` lets Linux pick a driver.
-- That is a real improvement over a simple `/dev/mem` approach where each app hard-codes a physical address: with the device tree the kernel discovers and claims the region, exposes it through a standard device node (here UIO), and the same userspace code keeps working if the address moves or a board contains multiple register blocks.
+- The device tree is the hardware/software contract, made up of "nodes".
+- A device-tree node is one hardware object in that tree, written as a named block with braces.
+- A node's `reg` property gives the AXI-Lite base address and size, and `compatible` lets Linux pick a driver.
+- This approach is an improvement over a simple `/dev/mem` approach where each app hard-codes a physical address.
+- With a device tree, the kernel:
+  - discovers and claims the region
+  - exposes it through a standard device node (here UIO)
+  - the same userspace code keeps working if the address moves or a board contains multiple register blocks
 - We use the in-tree **`uio_pdrv_genirq`** driver via the `"generic-uio"` compatible string, so we do not have to write a custom kernel module for a simple register block.
 
-- **What is a node?** A device-tree node is one hardware object in that tree, written as a named block with braces:
-
+- A device tree node is defined as a named block with braces:
 ```dts
 my_module@80020000 {     /* node name: type@unit-address */
     compatible = "xlnx,my-module-1.0", "generic-uio"; /* string list */
@@ -172,7 +176,6 @@ my_module@80020000 {     /* node name: type@unit-address */
     status = "okay";                                           /* string property */
 };
 ```
-
 - The name before `@` identifies the device type and the part after `@` is its unit address (`0x80020000`).
 - Inside the braces, properties are key/value pairs: `compatible` (which driver matches it), `reg` (address and size of its registers), `status` (`"okay"`/`"disabled"`), and our custom `xlnx,num-regs`.
 - Nodes can contain child nodes for buses and sub-devices, and at runtime Linux exposes the tree under `/proc/device-tree` as directories (nodes) and files (properties).
