@@ -36,6 +36,38 @@
       </div>
     </section>
 
+    <section class="panel counter-panel" aria-label="Counter register debug section">
+      <div class="toolbar">
+        <div>
+          <h2>Counter register</h2>
+          <p class="hint">Free-running 32-bit counter (offset 0x20). Load a new starting value and poll it to verify the PL clock is running.</p>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn secondary" id="counter-read-button" type="button">Read once</button>
+        </div>
+      </div>
+      <div class="info-grid">
+        <div class="info-card">
+          <span class="label">Address</span>
+          <span class="value" id="counter-address">-</span>
+        </div>
+        <div class="info-card">
+          <span class="label">Current value</span>
+          <span class="value" id="counter-value">-</span>
+        </div>
+        <div class="info-card">
+          <span class="label">Decimal</span>
+          <span class="value small" id="counter-decimal">-</span>
+        </div>
+      </div>
+      <div class="counter-load-row">
+        <label for="counter-load">Load value</label>
+        <input type="text" id="counter-load" value="0x00001000" spellcheck="false">
+        <button class="btn" id="counter-load-button" type="button">Load counter</button>
+      </div>
+      <div class="message-area" id="counter-message" role="status" aria-live="polite"></div>
+    </section>
+
     <section class="panel">
       <div class="toolbar">
         <div>

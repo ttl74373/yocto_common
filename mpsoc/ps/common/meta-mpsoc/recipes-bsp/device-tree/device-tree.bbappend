@@ -1,8 +1,8 @@
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/example_vhdl_module/dts:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/my_module/dts:"
 
-# Compile the shared example_vhdl_module overlay to example_vhdl_module.dtbo
+# Compile the my_module overlay to my_module.dtbo
 # and deploy it alongside the other device-tree blobs.
-EXTRA_DT_FILES += "example_vhdl_module.dtso"
+EXTRA_DT_FILES += "my_module.dtso"
 
 # Apply the overlay to the generated base DTB and to the final board DTBs
 # produced by meta-kria's UBOOT_DTFILES_BUNDLE step. This works regardless of
@@ -11,9 +11,9 @@ devicetree_do_compile:append() {
     import subprocess
 
     b = d.getVar("B") or "."
-    overlay = os.path.join(b, "example_vhdl_module.dtbo")
+    overlay = os.path.join(b, "my_module.dtbo")
     if not os.path.isfile(overlay):
-        bb.warn("example_vhdl_module.dtbo was not built; skipping overlay")
+        bb.warn("my_module.dtbo was not built; skipping overlay")
         return
 
     targets = []

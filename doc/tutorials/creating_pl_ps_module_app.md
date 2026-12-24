@@ -2,7 +2,7 @@
 
 * This tutorial is for FPGA engineers who want to connect their own PL logic to Linux userspace with C++ and the device tree; you do not need much C++ experience.
 * We will copy `example_vhdl_module` as a starting template, rename the tutorial module to **`my_module`**, add one register, and use the repo's `mpsoc_` commands to build, boot, and test it.
-* By the end you will have a free-running, loadable counter register, a UIO device-tree binding, the `mpsoc-counter` C++ app, a webserver counter debug section, and a repeatable `mpsoc_` build/test flow.
+* By the end you will have a free-running, loadable counter register, a UIO device-tree binding, the `my_module` C++ app, a webserver counter debug section, and a repeatable `mpsoc_` build/test flow.
 
 ## 0. Files used in this tutorial
 
@@ -12,9 +12,9 @@
 | Tutorial AXI-Lite VHDL module | `mpsoc/pl/modules/my_module/src/my_module.vhd` |
 | Tutorial device-tree overlay | `mpsoc/pl/modules/my_module/dts/my_module.dtso` |
 | Tutorial GHDL simulation | `mpsoc/pl/modules/my_module/sim/run_ghdl.sh` |
-| C++ counter example | `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp` |
-| C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` |
-| Host SSH helper | `mpsoc/ps/common/scripts/counter.sh` |
+| C++ counter example | `mpsoc/ps/common/apps/my_module/my_module.cpp` |
+| C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` |
+| Host SSH helper | `mpsoc/ps/common/scripts/my_module.sh` |
 | UIO modprobe config | `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` |
 | Python register helper | `mpsoc/ps/python/example_vhdl_module.py` |
 | Webserver + GUI | `mpsoc/ps/python/mpsoc_webserver.py`, `mpsoc/ps/python/static/` |
@@ -133,7 +133,21 @@ cd mpsoc/pl/modules/my_module/sim
 ./run_ghdl.sh          # add --wave to write tb_my_module.vcd
 ```
 
-* The bundled testbench checks the magic register, scratch write/readback, byte write strobes, read-only register 0, and out-of-range reads; extend it with a counter load/increment check after adding register 8.
+* The bundled testbench checks the magic register, scratch write/readback, byte write strobes, read-only register 0, and out-of-range reads; extend it with a counter load/increment check after adding register 8:
+
+```vhdl
+variable value2 : std_logic_vector(31 downto 0);
+...
+axi_write(16#20#, x"00001000");
+axi_read(16#20#, value);
+axi_read(16#20#, value2);
+assert unsigned(value) >= 16#00001000# and unsigned(value) < 16#00002000#
+    report "counter load failed: got " & to_hstring(value)
+    severity failure;
+assert unsigned(value2) > unsigned(value)
+    report "counter did not increment: " & to_hstring(value) & " -> " & to_hstring(value2)
+    severity failure;
+```
 
 ## 3. Describe the register block in the device tree and bind it to UIO
 
@@ -241,7 +255,7 @@ do_install() {
 
 ### 5.1 App behavior
 
-* Create the new app at `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp` (complete source in A.11); it does four things:
+* Create the new app at `mpsoc/ps/common/apps/my_module/my_module.cpp` (complete source in A.11); it does four things:
 
 1. Scans `/sys/class/uio/uio*/name` for the entry named `my_module` (created from the `linux,uio-name` device-tree property). It also reads the device-tree node for `xlnx,num-regs` and display/debug base information.
 2. Opens the matching `/dev/uioN` and `mmap()`s map 0 (the AXI-Lite register region claimed by the kernel driver).
@@ -269,7 +283,7 @@ uint32_t value = regs[8];          // read current counter
 * Run it on the board with:
 
 ```text
-mpsoc-counter --load 0x1000 --iterations 5 --delay-ms 100
+my_module --load 0x1000 --iterations 5 --delay-ms 100
 ```
 
 * Options:
@@ -291,7 +305,7 @@ mpsoc-counter --load 0x1000 --iterations 5 --delay-ms 100
 
 ### 6.1 Create the recipe
 
-* Create the recipe at `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` (also listed in A.12) and the host helper `counter.sh` plus shell wiring in A.13/A.14; it compiles `mpsoc-counter.cpp` with the Yocto C++ compiler and installs `/usr/bin/mpsoc-counter`, following the same pattern as `mpsoc-hello`:
+* Create the recipe at `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` (also listed in A.12) and the host helper `my_module.sh` plus shell wiring in A.13/A.14; it compiles `my_module.cpp` with the Yocto C++ compiler and installs `/usr/bin/my_module`, following the same pattern as `mpsoc-hello` (note the Yocto recipe/package name uses a hyphen: BitBake treats `_` as the name/version separator, so `my_module_1.0.bb` would parse as package `my`):
 
 ```bitbake
 SUMMARY = "MPSOC PL/PS counter register example application"
@@ -299,8 +313,8 @@ DESCRIPTION = "Small C++ application that locates the my_module AXI-Lite registe
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../apps/mpsoc-counter:"
-SRC_URI = "file://mpsoc-counter.cpp"
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../../apps/my_module:"
+SRC_URI = "file://my_module.cpp"
 
 S = "${WORKDIR}"
 B = "${WORKDIR}/build"
@@ -308,18 +322,18 @@ B = "${WORKDIR}/build"
 do_compile() {
     install -d ${B}
     ${CXX} ${CXXFLAGS} -std=c++17 -O2 -Wall -Wextra \
-        ${S}/mpsoc-counter.cpp -o ${B}/mpsoc-counter ${LDFLAGS}
+        ${S}/my_module.cpp -o ${B}/my_module ${LDFLAGS}
 }
 
 do_install() {
     install -d ${D}${bindir}
-    install -m 0755 ${B}/mpsoc-counter ${D}${bindir}/mpsoc-counter
+    install -m 0755 ${B}/my_module ${D}${bindir}/my_module
 }
 ```
 
 ### 6.2 Add the app to the image
 
-* Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add `mpsoc-counter`, `mpsoc-uio`, and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and autoload `uio_pdrv_genirq` in `KERNEL_MODULE_AUTOLOAD`; the `mpsoc-uio` recipe only installs the modprobe option file that tells the generic UIO driver to bind nodes with `compatible = "generic-uio"`.
+* Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add `my-module`, `mpsoc-uio`, and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and autoload `uio_pdrv_genirq` in `KERNEL_MODULE_AUTOLOAD`; the `mpsoc-uio` recipe only installs the modprobe option file that tells the generic UIO driver to bind nodes with `compatible = "generic-uio"`.
 * When you add a new app of your own, copy the recipe directory, change the name and source file, and add the package to `IMAGE_INSTALL`.
 
 ## 7. Build and verify on the board
@@ -356,18 +370,20 @@ mpsoc_bootbin kr260
 mpsoc_boot kr260 qspi /media/$USER/boot
 ```
 
+* If `mpsoc_yocto_build` fails during automatic publish because `/var/lib/tftpboot` is not writable without sudo, set `MPSOC_NETBOOT_DIR` to a writable directory served by your TFTP server (or configure sudo for the build shell) and run `mpsoc_deploy kr260`.
+
 ### 7.2 Boot and verify
 
 * Power-cycle the board; with network boot it fetches new `system.bit`, `Image`, and `system.dtb` from TFTP and mounts the new rootfs from NFS, then from the host run:
 
 ```bash
-mpsoc_counter kr260 --load 0x1000 --iterations 5
+mpsoc_my_module kr260 --load 0x1000 --iterations 5
 ```
 
-* `mpsoc_counter` SSHes to the board and runs `mpsoc-counter` there; expected output looks like:
+* `mpsoc_my_module` SSHes to the board and runs `my_module` there; expected output looks like:
 
 ```text
->>> mpsoc-counter
+>>> my_module
     base=0x80020000 count=9
     device tree node: /proc/device-tree/pl-bus/my_module@80020000
     backend: UIO /dev/uio0
@@ -439,7 +455,7 @@ test-example-vhdl-module
 
 ## 10. Next steps
 
-* Add another register following the same four-step recipe: VHDL write/read logic, `NUM_REGS` and overlay update, software register metadata, and a small loop in `mpsoc-counter.cpp`.
+* Add another register following the same four-step recipe: VHDL write/read logic, `NUM_REGS` and overlay update, software register metadata, and a small loop in `my_module.cpp`.
 * Change the counter to count events from your own PL logic instead of every clock (for example an enable input or pulse from another module), and explore [DMA tests](../apps_dma.md) for high-bandwidth PL/PS transfers and [Apps](../apps.md) for webserver/test helpers.
 
 ## Appendix A. Detailed source change checklist
@@ -463,7 +479,7 @@ mv my_module/sim/tb_example_vhdl_module.vhd my_module/sim/tb_my_module.vhd
 * Rename copied module identifiers: in `my_module.vhd` change entity/architecture `example_vhdl_module` -> `my_module`; in `my_module.dtso` change node `example_vhdl_module@80020000` -> `my_module@80020000`, compatible `xlnx,example-vhdl-module-1.0` -> `xlnx,my-module-1.0`, `linux,uio-name` -> `"my_module"`, and header comments.
 * Rename simulation identifiers: in `tb_my_module.vhd` change entity `tb_example_vhdl_module` -> `tb_my_module` and dut instance `entity work.my_module`; in `run_ghdl.sh` set RTL `src/my_module.vhd`, TB `tb_my_module.vhd`, entities `tb_my_module`, and VCD `tb_my_module.vcd`.
 * Update build wiring: in `syn_par.tcl` set RTL path `$pl_modules_dir/my_module/src/my_module.vhd` and change block-design cell reference to `-reference my_module` (instance `example_vhdl_module_0` can stay); in the device-tree bbappend set `FILESEXTRAPATHS:prepend` to `${THISDIR}/../../../../../pl/modules/my_module/dts:`, `EXTRA_DT_FILES += "my_module.dtso"`, and overlay path `my_module.dtbo` (including the warning message).
-* Update software discovery: add `"my_module"` to `NODE_NAME_PREFIXES` and `"xlnx,my-module"` to `COMPATIBLE_PREFIXES` in `mpsoc/ps/python/example_vhdl_module.py` (plus `UIO_NAMES` in A.5), and add the same prefixes to `mpsoc-hello.cpp` and `mpsoc-counter.cpp`.
+* Update software discovery: add `"my_module"` to `NODE_NAME_PREFIXES` and `"xlnx,my-module"` to `COMPATIBLE_PREFIXES` in `mpsoc/ps/python/example_vhdl_module.py` (plus `UIO_NAMES` in A.5), and add the same prefixes to `mpsoc-hello.cpp` and `my_module.cpp`.
 
 ### A.1 Modify `mpsoc/pl/modules/my_module/src/my_module.vhd`
 
@@ -536,10 +552,10 @@ do_install() {
 
 ### A.4 Modify `mpsoc/ps/common/conf/mpsoc-common.conf.in`
 
-* Update these two lines (additions: `mpsoc-counter`, `mpsoc-uio`, `kernel-module-uio-pdrv-genirq`, `uio_pdrv_genirq`):
+* Update these two lines (additions: `my-module`, `mpsoc-uio`, `kernel-module-uio-pdrv-genirq`, `uio_pdrv_genirq`):
 
 ```bitbake
-IMAGE_INSTALL:append = " python3 python3-pip devmem2 nfs-utils mtd-utils mpsoc-hello mpsoc-counter mpsoc-dma mpsoc-uio kernel-module-uio-pdrv-genirq mpsoc-webserver avahi-daemon avahi-utils"
+IMAGE_INSTALL:append = " python3 python3-pip devmem2 nfs-utils mtd-utils mpsoc-hello my-module mpsoc-dma mpsoc-uio kernel-module-uio-pdrv-genirq mpsoc-webserver avahi-daemon avahi-utils"
 KERNEL_MODULE_AUTOLOAD += "mpsoc_dma uio_pdrv_genirq"
 ```
 
@@ -937,7 +953,7 @@ els.counterLoad.addEventListener("keydown", (event) => {
 * Skip `index == kCounterIndex` in the scratch-register loop; after it, if `reg_count > kCounterIndex`, load `0x10000000`, read twice with `std::atomic_thread_fence` barriers, verify `first - load <= 0x80000000` and `second - first` is not 0 or > `0x80000000`, and print the values.
 * Add `--devmem` to usage/argument parsing (`bool force_devmem = false;`) and pass it to `test_axi_lite`; update the `--reg-count` help default to 9.
 
-### A.11 Create `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp`
+### A.11 Create `mpsoc/ps/common/apps/my_module/my_module.cpp`
 
 * Create the directory and file with the following complete source:
 
@@ -1402,7 +1418,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    std::cout << ">>> mpsoc-counter\n";
+    std::cout << ">>> my_module\n";
     std::cout << "    base=0x" << std::hex << block.base << std::dec
               << " count=" << block.count << "\n";
     if (!block.node_path.empty()) {
@@ -1471,19 +1487,19 @@ int main(int argc, char** argv)
 }
 ```
 
-### A.12 Create the `mpsoc-counter` Yocto recipe
+### A.12 Create the `my-module_1.0.bb` Yocto recipe
 
-* Create `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` using the complete recipe in section 6 above.
+* Create `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` using the complete recipe in section 6 above.
 
-### A.13 Create `mpsoc/ps/common/scripts/counter.sh`
+### A.13 Create `mpsoc/ps/common/scripts/my_module.sh`
 
 ```bash
-mpsoc_counter_run() {
+mpsoc_my_module_run() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
   local target="${MPSOC_TARGET}"
   shift || true
-  local remote_cmd="mpsoc-counter"
+  local remote_cmd="my_module"
   local arg quoted
   for arg in "$@"; do
     printf -v quoted '%q' "${arg}"
@@ -1499,22 +1515,22 @@ mpsoc_counter_run() {
 
 ### A.14 Update the host shell helpers
 
-* `setupProj.sh`: add `counter.sh` to the sourced library list:
+* `setupProj.sh`: add `my_module.sh` to the sourced library list:
 
 ```bash
-for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh counter.sh webserver.sh main.sh; do
+for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh my_module.sh webserver.sh main.sh; do
 ```
 
 * `mpsoc/ps/common/scripts/main.sh`: add the help line, the example, and the alias:
 
 ```text
-mpsoc_counter [target] [opts]   Run mpsoc-counter example on the board over SSH
+mpsoc_my_module [target] [opts]   Run my_module example on the board over SSH
 ```
 
-* Example: `mpsoc_counter kr260 --load 0x1000 --iterations 5`; alias:
+* Example: `mpsoc_my_module kr260 --load 0x1000 --iterations 5`; alias:
 
 ```bash
-mpsoc_counter() { mpsoc_counter_run "$@"; }
+mpsoc_my_module() { mpsoc_my_module_run "$@"; }
 ```
 
 * `mpsoc/ps/common/scripts/common.sh`: change the default register count:
@@ -1522,6 +1538,8 @@ mpsoc_counter() { mpsoc_counter_run "$@"; }
 ```bash
 : "${MPSOC_AXI_LITE_REG_COUNT:=9}"
 ```
+
+* Also update the legacy/status fallback: in `mpsoc/ps/kr260/profile.sh` change `MPSOC_AXI_LITE_REG_COUNT="${MPSOC_AXI_LITE_REG_COUNT:-8}"` to `:-9`, in `mpsoc/ps/common/scripts/main.sh` change `MPSOC_AXI_LITE_REG_COUNT:-8` in `mpsoc_status` to `:-9`, and update `doc/useful_overrides.md` to say default `9`.
 
 ### A.15 Quick verification before hardware
 
@@ -1531,7 +1549,7 @@ bash -n setupProj.sh mpsoc/ps/common/scripts/*.sh
 python3 -m unittest discover -s mpsoc/ps/python/tests -v
 python3 mpsoc/ps/python/test_example_vhdl_module.py --simulate
 g++ -std=c++17 -O2 -Wall -Wextra \
-  mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp -o /tmp/mpsoc-counter
+  mpsoc/ps/common/apps/my_module/my_module.cpp -o /tmp/my_module
 g++ -std=c++17 -O2 -Wall -Wextra \
   mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp -o /tmp/mpsoc-hello
 ```

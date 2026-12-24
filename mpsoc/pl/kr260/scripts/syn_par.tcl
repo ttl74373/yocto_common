@@ -6,7 +6,7 @@ if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
 set script_dir [file dirname [file normalize [info script]]]
 set pl_target_dir [file dirname $script_dir]
 set pl_modules_dir [file normalize "$pl_target_dir/../modules"]
-set axi_regs_rtl [file normalize "$pl_modules_dir/example_vhdl_module/src/example_vhdl_module.vhd"]
+set axi_regs_rtl [file normalize "$pl_modules_dir/my_module/src/my_module.vhd"]
 if { ![file exists $axi_regs_rtl] } {
     puts stderr "*** ERROR missing PL RTL: $axi_regs_rtl"
     exit 1
@@ -842,7 +842,7 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
 
 
   # Create instance: example_vhdl_module_0 (AXI-Lite scratch register block)
-  set example_vhdl_module_0 [ create_bd_cell -type module -reference example_vhdl_module example_vhdl_module_0 ]
+  set example_vhdl_module_0 [ create_bd_cell -type module -reference my_module example_vhdl_module_0 ]
 
 
   # Create instance: axi_intc_0, and set properties
