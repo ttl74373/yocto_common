@@ -1,5 +1,5 @@
 # Build
-Build PL -> Install Yocto Tools -> Build PS -> TFTP deploy
+Build PL -> Install Yocto Tools -> Build PS -> Build BOOT.bin -> TFTP deploy
 ```bash
 source setupProj.sh
 mpsoc_build_all <target>
@@ -76,9 +76,34 @@ mpsoc_yocto_build <target>
 ```
 
 `mpsoc_configure` renders the target/common `local.conf` fragments, adds the
-`meta-mpsoc` layer (which packages `mpsoc-hello` and `mpsoc-dma`), and wires the
-target XSA into the build. `mpsoc_yocto_build` runs the target's BitBake image
-(for example `core-image-minimal`). A clean build can take 1.5 to 4 hours.
+`meta-mpsoc` layer (which packages `mpsoc-hello`, `mpsoc-dma`, the boot script
+that programs the PL bitstream, the bitstream extraction from the XSA, and the
+`virtual/bitstream` provider for `BOOT.bin`), and wires the target XSA into the
+build. `mpsoc_yocto_build` runs the target's BitBake image (for example
+`core-image-minimal`). A clean build can take 1.5 to 4 hours.
+
+### 5a. Build the QSPI boot firmware (`BOOT.bin`)
+
+```bash
+mpsoc_bootbin <target>
+```
+
+This builds `xilinx-bootbin`, which packages FSBL, PMUFW, the same PL bitstream,
+ATF, U-Boot, and the U-Boot DT blob into `boot.bin`
+(`${MPSOC_YOCTO_DIR}/build/tmp/deploy/images/${MPSOC_MACHINE}/boot.bin`). Flash
+it to QSPI (see `doc/setup.md` step 5) whenever the XSA or these components
+change. The FSBL from this image configures the PS clocks and PS-PL AXI
+interface that match the new XSA/bitstream/DTB; an old QSPI firmware (such as a
+2022.1 factory image) causes a Linux `SError` in `xintc_read` on the first PL
+access. The current `boot.bin` is about 9.6 MB (9,611,608 bytes / `0x92A958`); the boot
+script erases `MPSOC_QSPI_ERASE_SIZE` (default `0x1000000`, 16 MiB) and writes
+the staged image. Deploy-dir artifacts are symlinks, so copy them with `cp -L`
+(or let `mpsoc_qspi <target> [boot_dir]` copy everything, stage
+`qspi_update.bin` for the one-touch QSPI auto-update, sync, and offer to
+unmount the partition). If the QSPI flash is write-protected/old firmware
+causes `sf erase` to fail, use `mpsoc_kr260_provision <target> [boot_dir]`, which
+stages a PL-disabled rescue DTB plus mtd-utils, drives the serial console to
+unlock and program QSPI from Linux, restores the new DTB, and reboots.
 
 On Ubuntu hosts with a patched `tar` package that uses newer `*at()` syscalls
 (`1.34+dfsg-1ubuntu0.1.22.04.4+` or `1.35+dfsg-3ubuntu0.2+`), pseudo 1.9.0 in
@@ -100,8 +125,11 @@ mpsoc_deploy <target>
 ```
 
 This generates `boot.scr` from the target's U-Boot script template and copies
-the kernel, DTB, and `boot.scr` into the target's TFTP directory. The exact
-target/boot filenames are defined in the target profile and README.
+the kernel, DTB, PL bitstream (`system.bit`), and `boot.scr` into the target's
+TFTP directory. The exact target/boot filenames are defined in the target
+profile and README. `boot.scr` attempts to program the bitstream with
+`fpga loadb` before booting Linux, but treats that as best-effort when the
+bitstream was already programmed by the QSPI `BOOT.bin`.
 
 Optional NFS root setup (prompt-driven, modifies `/etc/exports` and restarts
 the NFS service):
@@ -118,7 +146,11 @@ mpsoc_sd <target>
 
 The command lists block devices, asks for the SD card device, checks that it is
 not the host root disk, requires an explicit confirmation, unmounts existing SD
-partitions, writes the `.wic` image, and syncs.
+partitions, writes the `.wic` image, and syncs. The `.wic` boot partition
+contains `Image`, `system.dtb`, `system.bit`, and `boot.scr`; U-Boot runs
+`boot.scr`, which attempts to program the PL bitstream before starting the
+kernel. Remember that QSPI must also contain a matching `boot.bin` built by
+`mpsoc_bootbin` (see step 5a and `doc/setup.md` step 5).
 
 For non-interactive use (be very careful with the device name):
 
@@ -129,9 +161,18 @@ MPSOC_SD_DEV=/dev/sdX MPSOC_ASSUME_YES=1 mpsoc_sd <target>
 ### 8. Load and boot on the target board
 
 Follow the target README for board-specific steps (which Ethernet port, serial
-device, boot switches/scripts, and whether TFTP/NFS is used). The general flow is:
+device, boot switches/scripts, and whether TFTP/NFS is used). For a new board,
+stage the QSPI update marker on the boot partition before booting:
 
-1. Insert the flashed SD card into the board.
+```bash
+mpsoc_qspi <target> /media/$USER/boot
+```
+
+The general flow is:
+
+1. Insert the flashed SD card (or USB boot media) into the board; if
+   `mpsoc_qspi` staged `qspi_update.bin`, the first boot updates QSPI and resets
+   automatically.
 2. Connect serial and Ethernet to the board.
 3. Open the serial console:
 
@@ -145,7 +186,9 @@ device, boot switches/scripts, and whether TFTP/NFS is used). The general flow i
    power-cycle the board. Interrupt U-Boot with Enter if you need to adjust
    `ipaddr`, `serverip`, or `bootargs` and load `Image`/DTB/`boot.scr`.
 5. Wait for Linux to boot and log in over serial or SSH (see the target README
-   for the default IP/user).
+   for the default IP/user). SSH is `root` with a blank password (press Enter;
+   Dropbear runs with `-B`). If the board uses DHCP, use its actual address,
+   e.g. `MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260`.
 
 Run `mpsoc_board <target>` at any time to print an ELI5 checklist with the
 target's configured serial, network, and boot settings.

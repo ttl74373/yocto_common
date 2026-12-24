@@ -29,3 +29,7 @@ boot.scr
 *.o
 *.order
 *.symvers
+
+# Python bytecode
+__pycache__/
+*.pyc

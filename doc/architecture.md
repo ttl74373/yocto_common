@@ -38,9 +38,40 @@ PS common:
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template.
 - `apps/mpsoc-hello/mpsoc-hello.cpp`: standard C++ hardware self-test app.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `meta-mpsoc/`: Yocto layer packaging the common app and kernel module, plus
-  `recipes-bsp/hdf/external-hdf_%.bbappend` which points `HDF_URI` at the
-  target's locally built XSA (`MPSOC_XSA_PATH`).
+- `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
+  - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
+    target's locally built XSA (`MPSOC_XSA_PATH`).
+  - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
+    bitstream from the XSA as `system.bit`, packages it in `/boot`, and provides
+    `virtual/bitstream` (installing `download-${MACHINE}.bit` in the recipe
+    sysroot) so `xilinx-bootbin` can build a QSPI `boot.bin`.
+  - `recipes-bsp/u-boot/u-boot-xlnx-scr.bbappend`, which overrides the packaged
+    `boot.scr` so it attempts to program `system.bit` with `fpga loadb` before
+    `booti`. If the PL was already configured by `boot.bin`, a failed reload is
+    only a warning and boot continues.
+
+Boot chain for the KR260:
+
+1. BootROM loads `boot.bin` from QSPI: FSBL configures the PS clocks and PS-PL
+   AXI interface, loads the PL bitstream, and starts PMUFW/ATF/U-Boot (all built
+   from the same XSA by `mpsoc_bootbin`).
+2. U-Boot scans boot media for `boot.scr`, `Image`, `system.dtb` (and optionally
+   `system.bit` as a fallback). On KR260 the stock U-Boot environment scans USB
+   (`usb0`..`usb4`) for `boot.scr`; some targets also scan SD/eMMC. If the boot
+   partition contains `qspi_update.bin` (placed by `mpsoc_qspi`), `boot.scr`
+   first writes it to QSPI, deletes the marker, and resets, so the next boot
+   uses the matching firmware. For boards whose old QSPI firmware is locked or
+   mismatched, `mpsoc_kr260_provision` stages a PL-disabled rescue DTB plus
+   `flash_unlock`/`flashcp`, boots rescue Linux, writes QSPI from Linux MTD,
+   restores the normal DTB, and reboots.
+3. Linux boots with a DTB generated from the same XSA, so the PL AXI nodes are
+   present and accessible.
+
+The QSPI `boot.bin` must be rebuilt and flashed whenever the XSA/FSBL/PMUFW or
+U-Boot changes. An old QSPI firmware (for example a 2022.1 factory image) boots
+U-Boot but configures a different PS PLL/clock plan than the new 2024.2 XSA;
+Linux then faults with an `SError` (e.g. in `xintc_read` at `0x80010000`) on the
+first PL register access.
 
 ### What belongs in a board folder
 
@@ -93,6 +124,7 @@ For KR260 the contract between PL and software is:
 
 | Item | Address/path | Purpose |
 | --- | --- | --- |
+| PL bitstream | `system.bit` / `boot.bin` | Extracted from the XSA; embedded in QSPI `boot.bin` and also loadable by `boot.scr` as a fallback |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
 | `mpsoc_axi_regs` | `0x80020000` | AXI-Lite write/read/verify registers |

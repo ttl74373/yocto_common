@@ -210,6 +210,37 @@ mpsoc_build_image() {
   mpsoc_log ">>> Yocto build complete. Images: ${deploy_dir}"
 }
 
+
+mpsoc_build_bootbin() {
+  mpsoc_select_target "${1:-}" || return 1
+  mpsoc_source_xilinx 1 || return 1
+  if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'mpsoc_repo_init_sync ${MPSOC_TARGET}' first."
+    return 1
+  fi
+
+  mpsoc_log ">>> Building QSPI boot firmware (BOOT.bin) for ${MPSOC_MACHINE}..."
+  (
+    cd "${MPSOC_YOCTO_DIR}" || exit 1
+    # shellcheck disable=SC1091
+    set --
+    source ./setupsdk || exit 1
+    mpsoc_prepare_host_tar || exit 1
+    date
+    time bitbake xilinx-bootbin
+  ) || {
+    mpsoc_err "BOOT.bin build failed."
+    return 1
+  }
+
+  local bootbin
+  bootbin=$(mpsoc_try_find_deploy_file "boot.bin") || {
+    mpsoc_err "BOOT.bin was not produced in $(mpsoc_deploy_dir)"
+    return 1
+  }
+  mpsoc_log ">>> QSPI boot firmware ready: ${bootbin}"
+}
+
 mpsoc_build_yocto() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_configure_yocto "${MPSOC_TARGET}" || return 1

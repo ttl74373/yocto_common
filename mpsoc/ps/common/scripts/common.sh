@@ -93,7 +93,10 @@ mpsoc_render_template() {
   content=$(<"${template}")
   local var value escaped
   for var in MPSOC_MACHINE MPSOC_XSA_FILE MPSOC_UBOOT_IPADDR \
-             MPSOC_UBOOT_SERVERIP MPSOC_UBOOT_BOOTARGS MPSOC_NFS_EXPORT_DIR; do
+             MPSOC_UBOOT_SERVERIP MPSOC_UBOOT_BOOTARGS MPSOC_NFS_EXPORT_DIR \
+             MPSOC_KERNEL_IMAGE_NAME MPSOC_DTB_NAME MPSOC_BITSTREAM_NAME \
+             MPSOC_BITSTREAM_ADDR MPSOC_QSPI_UPDATE_NAME \
+             MPSOC_QSPI_ERASE_SIZE MPSOC_QSPI_FLASH_SIZE; do
     value="${!var:-}"
     escaped=$(mpsoc_sed_escape "${value}")
     content="${content//@${var}@/${escaped}}"
@@ -202,7 +205,10 @@ mpsoc_load_target() {
       MPSOC_YOCTO_DIR|MPSOC_XSA_FILE|MPSOC_DMA_BASE|MPSOC_DMA_DEV|\
       MPSOC_AXI_LITE_BASE|MPSOC_AXI_LITE_SIZE|MPSOC_UBOOT_BOOTARGS|\
       MPSOC_XILINX_TOOLS_PATH|MPSOC_PL_SCRIPT_DIR|MPSOC_IMAGE_NAME|\
-      MPSOC_YOCTO_MANIFEST_URL|MPSOC_YOCTO_MANIFEST_BRANCH)
+      MPSOC_YOCTO_MANIFEST_URL|MPSOC_YOCTO_MANIFEST_BRANCH|\
+      MPSOC_BITSTREAM_NAME|MPSOC_BITSTREAM_ADDR|\
+      MPSOC_QSPI_UPDATE_NAME|MPSOC_QSPI_ERASE_SIZE|MPSOC_QSPI_FLASH_SIZE|MPSOC_BOOT_MOUNT|\
+      MPSOC_RECOVER_STAGE_ONLY|MPSOC_RECOVER_TIMEOUT|MPSOC_QSPI_RECOVER_LOG|MPSOC_MTD_UTILS_DIR)
         ;;
       *)
         unset "${_v}"
@@ -233,6 +239,11 @@ mpsoc_load_target() {
 
   : "${MPSOC_SD_IMAGE_GLOB:=${MPSOC_IMAGE_NAME}-${MPSOC_MACHINE}*.wic}"
   : "${MPSOC_BOOT_SCR_NAME:=boot.scr}"
+  : "${MPSOC_BITSTREAM_NAME:=system.bit}"
+  : "${MPSOC_BITSTREAM_ADDR:=0x04000000}"
+  : "${MPSOC_QSPI_UPDATE_NAME:=qspi_update.bin}"
+  : "${MPSOC_QSPI_ERASE_SIZE:=0x1000000}"
+  : "${MPSOC_QSPI_FLASH_SIZE:=0x4000000}"
   : "${MPSOC_TFTP_DIR:=/var/lib/tftpboot/${MPSOC_TARGET_NAME:-${target}}_yocto}"
   : "${MPSOC_NFS_EXPORT_DIR:=/srv/nfs/${MPSOC_TARGET_NAME:-${target}}_rootfs}"
   : "${MPSOC_BOARD_IP:=192.168.0.50}"
@@ -244,7 +255,7 @@ mpsoc_load_target() {
   : "${MPSOC_DMA_DEV:=/dev/mpsoc_dma}"
   : "${MPSOC_UBOOT_IPADDR:=${MPSOC_BOARD_IP}}"
   : "${MPSOC_UBOOT_SERVERIP:=${MPSOC_HOST_TFTP_IP}}"
-  : "${MPSOC_UBOOT_BOOTARGS:=root=/dev/mmcblk1p2 rw rootwait console=ttyPS0,115200 earlycon}"
+  : "${MPSOC_UBOOT_BOOTARGS:=root=/dev/mmcblk1p2 rw rootwait console=ttyPS1,115200 earlycon}"
 }
 
 mpsoc_select_target() {

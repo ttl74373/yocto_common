@@ -13,13 +13,17 @@ Build:
   mpsoc_repo [target]             repo init/sync the Xilinx Yocto manifest
   mpsoc_configure [target]        Install local.conf config + meta-mpsoc layer
   mpsoc_yocto_build [target]      Build the Yocto image
+  mpsoc_bootbin [target]          Build QSPI boot firmware (BOOT.bin) from the XSA
   mpsoc_yocto [target]            Configure + build Yocto
-  mpsoc_build_all [target]        PL -> deps -> repo -> Yocto -> TFTP deploy
+  mpsoc_build_all [target]        PL -> deps -> repo -> Yocto -> BOOT.bin -> TFTP deploy
 
 Deploy:
   mpsoc_deploy [target]           Deploy kernel/DTB/boot.scr to TFTP dir
   mpsoc_boot_scr [target]         Generate boot.scr from the target cmd.scr
   mpsoc_sd [target]               Prompt for an SD device and flash the .wic
+  mpsoc_qspi [target] [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
+  mpsoc_kr260_provision [target] [boot_dir]
+                                  One-time prompted KR260 provisioning/recovery flow
   mpsoc_nfs [target]              Optional prompt-driven NFS root setup
 
 Hardware / test:
@@ -52,6 +56,8 @@ mpsoc_status() {
   mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
   mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
   mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
+  mpsoc_log "Boot firmware: $(mpsoc_deploy_dir)/boot.bin"
+  mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"
   mpsoc_log "TFTP dir:      ${MPSOC_TFTP_DIR}"
   mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR}"
   mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
@@ -86,10 +92,14 @@ mpsoc_deps() { mpsoc_install_dependencies "$@"; }
 mpsoc_repo() { mpsoc_repo_init_sync "$@"; }
 mpsoc_configure() { mpsoc_configure_yocto "$@"; }
 mpsoc_yocto_build() { mpsoc_build_image "$@"; }
+mpsoc_bootbin() { mpsoc_build_bootbin "$@"; }
 mpsoc_yocto() { mpsoc_build_yocto "$@"; }
 mpsoc_deploy() { mpsoc_deploy_tftp "$@"; }
 mpsoc_boot_scr() { mpsoc_build_boot_scr "$@"; }
 mpsoc_sd() { mpsoc_sd_flash "$@"; }
+mpsoc_qspi() { mpsoc_stage_qspi_update "$@"; }
+mpsoc_kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }
+mpsoc_qspi_recover() { mpsoc_stage_qspi_recovery "$@"; }
 mpsoc_nfs() { mpsoc_nfs_setup "$@"; }
 mpsoc_serial() { mpsoc_serial_console "$@"; }
 mpsoc_board() { mpsoc_board_prompts "$@"; }
@@ -105,4 +115,3 @@ build_all() { mpsoc_build_all "$@"; }
 deploy_to_tftp() { mpsoc_deploy_tftp "$@"; }
 create_sdcard() { mpsoc_sd_flash "$@"; }
 create_sd_card() { mpsoc_sd_flash "$@"; }
-setupProj_yocto_common() { mpsoc_help; }

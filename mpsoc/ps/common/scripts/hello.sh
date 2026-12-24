@@ -19,16 +19,26 @@ mpsoc_board_prompts() {
 2. Plug the SD card into the board, connect the serial cable, and connect
    Ethernet. ${MPSOC_ETHERNET_NOTE:-}
 
+   Make sure QSPI has a BOOT.bin built from the same XSA (run
+   'mpsoc_bootbin ${MPSOC_TARGET}' and 'mpsoc_qspi ${MPSOC_TARGET} <boot_partition>'
+   once if the board still has old QSPI boot firmware; the first boot flashes
+   QSPI automatically and resets).
+
 3. Open a serial console on the host:
      mpsoc_serial ${MPSOC_TARGET}
    (manual command: sudo minicom -D ${MPSOC_SERIAL_DEV})
 
 4. Power-cycle the board. To interrupt U-Boot, press Enter during boot.
-   If booting kernel/DTB over TFTP, make sure the U-Boot network settings match:
+   The boot.scr on the boot partition loads and programs ${MPSOC_BITSTREAM_NAME}
+   before starting Linux. If booting over TFTP, make sure the U-Boot network
+   settings match and program the bitstream before booting:
      setenv ipaddr ${MPSOC_UBOOT_IPADDR}
      setenv serverip ${MPSOC_UBOOT_SERVERIP}
      setenv bootargs "${MPSOC_UBOOT_BOOTARGS}"
-     tftpboot \${kernel_addr_r} Image
+     setenv bitstream_addr ${MPSOC_BITSTREAM_ADDR}
+     tftpboot \${bitstream_addr} ${MPSOC_BITSTREAM_NAME}
+     fpga loadb 0 \${bitstream_addr} \${filesize}
+     tftpboot \${kernel_addr_r} ${MPSOC_KERNEL_IMAGE_NAME}
      tftpboot \${fdt_addr_r} ${MPSOC_DTB_NAME}
      booti \${kernel_addr_r} - \${fdt_addr_r}
 

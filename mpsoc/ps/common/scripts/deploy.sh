@@ -48,6 +48,27 @@ mpsoc_make_boot_scr() {
   rm -f "${tmp_src}"
 }
 
+mpsoc_extract_bitstream() {
+  local xsa="$1"
+  local output="$2"
+  mpsoc_require_cmd unzip || return 1
+  if [ ! -f "${xsa}" ]; then
+    mpsoc_err "XSA file not found: ${xsa}"
+    return 1
+  fi
+  rm -f "${output}"
+  if ! unzip -p "${xsa}" '*.bit' >"${output}" 2>/dev/null; then
+    mpsoc_err "Failed to extract a .bit file from ${xsa}"
+    rm -f "${output}"
+    return 1
+  fi
+  if [ ! -s "${output}" ]; then
+    mpsoc_err "Extracted bitstream is empty: ${xsa}"
+    rm -f "${output}"
+    return 1
+  fi
+}
+
 mpsoc_deploy_tftp() {
   mpsoc_select_target "${1:-}" || return 1
   local kernel dtb deploy_dir
@@ -58,21 +79,33 @@ mpsoc_deploy_tftp() {
     dtb=$(mpsoc_find_deploy_file "*${MPSOC_MACHINE}*.dtb") || return 1
   }
 
+  local bitstream bitstream_tmp=""
+  bitstream=$(mpsoc_try_find_deploy_file "${MPSOC_BITSTREAM_NAME}") || {
+    mpsoc_warn "${MPSOC_BITSTREAM_NAME} not found in deploy dir; extracting from ${MPSOC_XSA_FILE}."
+    bitstream_tmp=$(mktemp) || return 1
+    mpsoc_extract_bitstream "${MPSOC_XSA_FILE}" "${bitstream_tmp}" || {
+      rm -f "${bitstream_tmp}"
+      return 1
+    }
+    bitstream="${bitstream_tmp}"
+  }
+
   local tftp_dir="${MPSOC_TFTP_DIR:-/var/lib/tftpboot/${MPSOC_TARGET_NAME}_yocto}"
   local boot_scr
-  boot_scr=$(mktemp) || return 1
+  boot_scr=$(mktemp) || { rm -f "${bitstream_tmp}"; return 1; }
   if ! mpsoc_make_boot_scr "${MPSOC_BOOT_SCRIPT}" "${boot_scr}"; then
-    rm -f "${boot_scr}"
+    rm -f "${boot_scr}" "${bitstream_tmp}"
     return 1
   fi
 
   mpsoc_log ">>> Deploying ${MPSOC_TARGET} boot artifacts to ${tftp_dir}..."
-  mpsoc_ensure_dir "${tftp_dir}" || { rm -f "${boot_scr}"; return 1; }
-  mpsoc_copy_file "${kernel}" "${tftp_dir}/${MPSOC_KERNEL_IMAGE_NAME}" || { rm -f "${boot_scr}"; return 1; }
-  mpsoc_copy_file "${dtb}" "${tftp_dir}/${MPSOC_DTB_NAME}" || { rm -f "${boot_scr}"; return 1; }
-  mpsoc_copy_file "${boot_scr}" "${tftp_dir}/${MPSOC_BOOT_SCR_NAME}" || { rm -f "${boot_scr}"; return 1; }
-  rm -f "${boot_scr}"
-  mpsoc_log ">>> TFTP deployment complete (kernel, DTB, ${MPSOC_BOOT_SCR_NAME})."
+  mpsoc_ensure_dir "${tftp_dir}" || { rm -f "${boot_scr}" "${bitstream_tmp}"; return 1; }
+  mpsoc_copy_file "${kernel}" "${tftp_dir}/${MPSOC_KERNEL_IMAGE_NAME}" || { rm -f "${boot_scr}" "${bitstream_tmp}"; return 1; }
+  mpsoc_copy_file "${dtb}" "${tftp_dir}/${MPSOC_DTB_NAME}" || { rm -f "${boot_scr}" "${bitstream_tmp}"; return 1; }
+  mpsoc_copy_file "${bitstream}" "${tftp_dir}/${MPSOC_BITSTREAM_NAME}" || { rm -f "${boot_scr}" "${bitstream_tmp}"; return 1; }
+  mpsoc_copy_file "${boot_scr}" "${tftp_dir}/${MPSOC_BOOT_SCR_NAME}" || { rm -f "${boot_scr}" "${bitstream_tmp}"; return 1; }
+  rm -f "${boot_scr}" "${bitstream_tmp}"
+  mpsoc_log ">>> TFTP deployment complete (kernel, DTB, ${MPSOC_BITSTREAM_NAME}, ${MPSOC_BOOT_SCR_NAME})."
   mpsoc_log "    Image deploy dir was: ${deploy_dir}"
 }
 

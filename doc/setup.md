@@ -3,12 +3,13 @@
 This guide assumes you are on the Ubuntu workstation, in the `yocto_common`
 repository root, and have a KR260 board with a Xilinx/Vivado 2024.2 install.
 
-Think of the flow in four big steps:
+Think of the flow in five big steps:
 
 1. Build the FPGA hardware design (PL) and make an `.xsa` file.
 2. Build Linux (Yocto) using that `.xsa`.
-3. Put the Linux disk image on an SD card.
-4. Boot the board and run the hello-world test that proves Linux can talk to the FPGA.
+3. Build and flash the QSPI boot firmware (`BOOT.bin`) from the same `.xsa`.
+4. Put the Linux disk image on an SD card.
+5. Boot the board and run the hello-world test that proves Linux can talk to the FPGA.
 
 The scripts do the repetitive parts and ask before doing anything destructive.
 
@@ -96,10 +97,19 @@ The KR260 target fragment sets:
 - `INITRAMFS_IMAGE = ""`. The KR260 machine's default initramfs image includes
   kernel modules, which creates a cyclic dependency with the kernel initramfs
   bundle in the Xilinx 2024.2 layers. This flow boots the root filesystem from
-  the SD `.wic` image and loads `Image`, `system.dtb`, and `boot.scr` from
-  TFTP (or the boot partition), so no initramfs image is needed.
-- `IMAGE_BOOT_FILES` without the initramfs entry, leaving `Image`, `boot.scr`,
-  and the device trees for the `.wic` boot partition.
+  the SD `.wic` image and loads `Image`, `system.dtb`, `system.bit`, and
+  `boot.scr` from the boot partition (or TFTP), so no initramfs image is
+  needed.
+- `IMAGE_BOOT_FILES` without the initramfs entry, leaving `Image`, `system.dtb`,
+  `system.bit`, `boot.scr`, and the device trees for the `.wic` boot partition.
+- The `meta-mpsoc` `mpsoc-bitstream` recipe extracts the PL bitstream from the
+  XSA as `system.bit` and also provides `virtual/bitstream` so `mpsoc_bootbin`
+  can build a matching QSPI `boot.bin`. Its `u-boot-xlnx-scr` bbappend replaces
+  the stock boot script with one that attempts to program `system.bit` with
+  `fpga loadb` before booting Linux (best-effort if `BOOT.bin` already
+  configured PL). This is required because the device tree describes the new PL
+  AXI peripherals; probing them without the matching bitstream or matching
+  FSBL/PMUFW fails the PS AXI transaction.
 
 ## 4. Build the Linux image
 
@@ -111,7 +121,7 @@ This runs `bitbake core-image-minimal` inside `~/kr260_yocto`. A clean build can
 take 1.5 to 4 hours. The image includes:
 
 - SSH (`ssh-server-dropbear`)
-- Python 3, `devmem2`, NFS utilities
+- Python 3, `devmem2`, NFS utilities, `mtd-utils` (for QSPI flash recovery)
 - `mpsoc-hello` (AXI-Lite and AXI-DMA test app)
 - `mpsoc-dma` kernel module (autoloaded, creates `/dev/mpsoc_dma`)
 
@@ -134,7 +144,103 @@ ${MPSOC_YOCTO_DIR}/build/tmp/deploy/images/${MPSOC_MACHINE}/
 
 `MPSOC_MACHINE` for the KR260 profile is `k26-smk-kr`.
 
-## 5. Flash the SD card
+## 5. Build and flash the QSPI boot firmware (BOOT.bin)
+
+The board's QSPI flash holds the FSBL, PMUFW, ATF, U-Boot, and PL bitstream.
+These must be built from the same XSA as the Linux device tree: the FSBL
+programs the PS PLLs/clocks and the PS-PL AXI configuration that the new PL
+design and DTB expect. An old QSPI `BOOT.bin` (for example a 2022.1 factory
+image) can still start U-Boot, but its PS clock plan does not match a new
+2024.2 XSA. The first Linux access to a PL AXI peripheral then faults (for
+example `SError Interrupt` in `xintc_read` while probing
+`interrupt-controller@80010000`).
+
+`BOOT.bin` contains FSBL, PMUFW, the bitstream extracted from the XSA, ATF,
+U-Boot, and the U-Boot DT blob. Build it with:
+
+```bash
+mpsoc_bootbin kr260
+```
+
+This produces:
+
+```text
+${MPSOC_YOCTO_DIR}/build/tmp/deploy/images/${MPSOC_MACHINE}/boot.bin
+```
+
+The current build is 9,611,608 bytes (`0x92A958`), and the deploy-dir files
+(`boot.bin`, `boot.scr`, `Image`, `system.dtb`) are symlinks. Copying the real
+files with `cp -L` is handled by `mpsoc_qspi`.
+
+**First-time setup on a new/old KR260 (once per board):** after writing the SD
+card (step 6), use the prompted provisioning flow. It handles boards whose QSPI
+has old/locked firmware and cannot be erased by the old U-Boot:
+
+```bash
+source setupProj.sh
+mpsoc_kr260_provision kr260              # or: mpsoc_kr260_provision kr260 /media/$USER/boot
+```
+
+It stages a PL-disabled rescue DTB, `boot.bin`, and `flash_unlock`/`flashcp` on
+the boot partition (plus the normal `boot.scr`/`Image`/`system.dtb`/
+`system.bit`), then prompts you to:
+
+1. Move the card to the KR260, connect serial, and power-cycle the board.
+2. Let it drive the serial console: boot rescue Linux with PL disabled, unlock
+   `/dev/mtd0`, write `boot.bin` with `flashcp`, restore the normal DTB, and
+   reboot.
+3. Wait for the new firmware to boot Linux and verify the PL device tree is
+   present.
+
+**Subsequent QSPI updates (after the board runs 2024.2 firmware):** mount the FAT
+boot partition and use the normal one-touch update:
+
+```bash
+mpsoc_qspi kr260 /media/$USER/boot       # or omit the path to auto-detect label "boot"
+```
+
+`mpsoc_qspi` copies `Image`, `system.dtb`, `system.bit`, the current `boot.scr`,
+stages `boot.bin` as `qspi_update.bin` in the boot partition, syncs, and offers
+to unmount the boot partition. Then remove the card, insert it into the KR260,
+and power-cycle. The boot script finds `qspi_update.bin`, writes it to QSPI,
+deletes the marker, and resets. The second boot uses the new firmware and boots
+Linux normally. Do not remove power during the QSPI write. If `sf erase` fails
+with a protected-sector error, use `mpsoc_kr260_provision kr260` instead.
+
+Re-run `mpsoc_bootbin kr260` and `mpsoc_qspi kr260` whenever the XSA, FSBL, PMUFW,
+or U-Boot changes.
+
+**Manual alternative (from U-Boot).** If you prefer to write QSPI by hand, copy
+`boot.bin` to the FAT boot partition (using `cp -L` or the `mpsoc_qspi` files),
+interrupt U-Boot with Enter, and run:
+
+```text
+usb start
+fatload usb 0:1 0x10000000 qspi_update.bin
+sf probe 0 0 0
+sf protect unlock 0 0x4000000
+sf erase 0 0x1000000
+sf write 0x10000000 0 ${filesize}
+fatrm usb 0:1 qspi_update.bin
+reset
+```
+
+`0x1000000` (16 MiB) is the default erase size and covers the current 9.6 MB
+image; `sf protect unlock 0 0x4000000` clears the flash block-protect bits
+seen on some KR260 QSPI parts (Micron mt25qu512a reports
+`Attempted to modify a protected sector` without it). Make sure the erase size
+is at least `${filesize}` and do not interrupt the write.
+`usb 0:1` is the FAT partition of the USB stick/card reader; use `mmc 1:1`
+instead if booting from the SD slot. After `reset`, the new 2024.2 FSBL
+configures the PS clocks and PL, and the new U-Boot scans the USB devices
+(`usb0`..`usb4` on a KR260) for `boot.scr`. You can also flash `boot.bin` to
+QSPI with Vivado/JTAG (`program_flash`) if preferred.
+
+Note: the `boot.scr` in the boot partition still loads `system.bit` if present,
+but treats that as best-effort and continues booting if the PL was already
+configured by `BOOT.bin`.
+
+## 6. Flash the SD card
 
 ```bash
 mpsoc_sd kr260
@@ -151,22 +257,23 @@ Non-interactive equivalent (be very careful with the device name):
 MPSOC_SD_DEV=/dev/sdX MPSOC_ASSUME_YES=1 mpsoc_sd kr260
 ```
 
-## 6. Deploy TFTP boot files and boot the board
+## 7. Deploy TFTP boot files and boot the board
 
-Optional if you are booting kernel/DTB from SD only; the existing flow uses
-TFTP for `Image`, `system.dtb`, and `boot.scr`:
+Optional if you are booting kernel/DTB from SD only; the TFTP flow serves
+`Image`, `system.dtb`, `system.bit`, and `boot.scr`:
 
 ```bash
 mpsoc_deploy kr260
 ```
 
 This builds `boot.scr` from `mpsoc/ps/kr260/boot/cmd.scr` with `mkimage` and
-copies it plus `Image` and `system.dtb` into `/var/lib/tftpboot/Kria_KR260_yocto`
-(override with `MPSOC_TFTP_DIR`). If that directory is not writable by your
-user, the script will use `sudo`; to keep the flow non-interactive, point
-`MPSOC_TFTP_DIR` at a user-writable directory that your TFTP server serves.
+copies it plus `Image`, `system.dtb`, and `system.bit` into
+`/var/lib/tftpboot/Kria_KR260_yocto` (override with `MPSOC_TFTP_DIR`). If that
+directory is not writable by your user, the script will use `sudo`; to keep the
+flow non-interactive, point `MPSOC_TFTP_DIR` at a user-writable directory that
+your TFTP server serves.
 
-Board bring-up:
+Board bring-up (after provisioning; see step 5):
 
 1. Insert the SD card into the KR260.
 2. Connect the serial cable and Ethernet. For KR260, use the lower-right
@@ -179,12 +286,18 @@ Board bring-up:
    ```
 
 4. Power-cycle the board. Press Enter during boot to reach U-Boot if you need
-   to adjust network settings. Typical U-Boot commands:
+   to adjust network settings. The `boot.scr` in the boot partition attempts to
+   load and program `system.bit` before booting Linux (best-effort if QSPI
+   `BOOT.bin` already programmed PL). Typical manual U-Boot commands for the
+   TFTP flow:
 
    ```text
    setenv ipaddr 192.168.0.50
    setenv serverip 192.168.0.100
-   setenv bootargs "root=/dev/mmcblk1p2 rw rootwait console=ttyPS0,115200 earlycon"
+   setenv bootargs "root=/dev/mmcblk1p2 rw rootwait console=ttyPS1,115200 earlycon"
+   setenv bitstream_addr 0x04000000
+   tftpboot ${bitstream_addr} system.bit
+   fpga loadb 0 ${bitstream_addr} ${filesize}
    tftpboot ${kernel_addr_r} Image
    tftpboot ${fdt_addr_r} system.dtb
    booti ${kernel_addr_r} - ${fdt_addr_r}
@@ -211,15 +324,17 @@ Board bring-up:
    ssh root@192.168.0.50
    ```
 
-## 7. Run the hello-world test
+## 8. Run the hello-world test
 
-From the host after Linux is up:
+From the host after Linux is up (use the board's actual IP; the profile default
+is `192.168.0.50`, but DHCP may assign something else such as `192.168.1.179`):
 
 ```bash
-mpsoc_hello kr260
+MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260
+# or: mpsoc_hello kr260   (when the board is reachable at 192.168.0.50)
 ```
 
-This SSHes to `root@192.168.0.50` and runs:
+This SSHes to `root@<MPSOC_BOARD_IP>` (blank password; press Enter) and runs:
 
 ```text
 mpsoc-hello selftest --reg-base 0x80020000 --dma-dev /dev/mpsoc_dma
@@ -246,7 +361,7 @@ PASS: AXI-DMA stream loopback write/read/verify
 RESULT: PASS
 ```
 
-## 8. Optional: NFS root filesystem
+## 9. Optional: NFS root filesystem
 
 For faster development you can mount the root filesystem over NFS instead of SD:
 
@@ -260,7 +375,7 @@ This installs `nfs-kernel-server` if needed, unpacks the rootfs tarball into
 the NFS variant of `boot.scr` (from `mpsoc/ps/kr260/boot/cmd-nfs.scr`) into the
 TFTP directory.
 
-## 9. One-shot flow
+## 10. One-shot flow
 
 ```bash
 source setupProj.sh
@@ -268,10 +383,18 @@ mpsoc_build_all kr260
 ```
 
 This runs: PL build -> host dependencies -> repo sync -> Yocto configure/build
--> TFTP deploy. It does not flash the SD card or touch the board; those remain
-explicit commands so a mistake does not erase a disk. Already-installed host
-dependencies and an existing Yocto checkout are reused, and the configuration
-fragment is regenerated on each run, so the command is safe to repeat.
+-> QSPI `BOOT.bin` build -> TFTP deploy (kernel, DTB, `system.bit`, `boot.scr`).
+It does not flash the SD card, provision QSPI, or touch the board; after it
+finishes:
+
+```bash
+mpsoc_sd kr260                 # write the .wic to the card
+mpsoc_kr260_provision kr260    # one-time prompted QSPI provisioning/boot
+```
+
+Already-installed host dependencies and an existing Yocto checkout are reused,
+and the configuration fragment is regenerated on each run, so the command is
+safe to repeat.
 
 ## Troubleshooting
 
@@ -330,8 +453,72 @@ fragment is regenerated on each run, so the command is safe to repeat.
 
 - Verify Ethernet is in the working KR260 port (lower-right).
 - Check U-Boot `ipaddr`/`serverip`; check host interface IP/subnet.
+- If Linux obtained a DHCP address, use that address (for example
+  `192.168.1.179`) rather than the static profile default `192.168.0.50`, e.g.
+  `MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260`.
 - Confirm the image includes `ssh-server-dropbear` and root login is enabled
-  for development (`debug-tweaks`).
+  for development (`debug-tweaks`); the root password is blank (press Enter,
+  Dropbear runs with `-B`).
+
+### Linux panics with `SError Interrupt` in `xintc_read` / `xilinx_intc_of_init`
+
+Symptom: the kernel reaches `irq-xilinx: /pl-bus/interrupt-controller@80010000:
+num_irq=32, edge=0x1` and then panics with `Asynchronous SError Interrupt` while
+reading the interrupt controller (`xintc_read`, address `0x80010000` + `0x1c`).
+
+Cause: the QSPI boot firmware (`BOOT.bin`) does not match the XSA used for the
+new device tree and bitstream. The old 2022.1 FSBL programs different PS PLL
+clock settings than the new 2024.2 XSA expects, so the PS-to-PL AXI path faults
+on the first PL access even though the bitstream was loaded.
+
+Fix: build matching boot firmware and try the normal one-touch stage first:
+
+```bash
+mpsoc_bootbin kr260
+mpsoc_qspi kr260 /media/$USER/boot
+```
+
+Then power-cycle the board so the boot script updates QSPI and resets (see
+step 5). If U-Boot reports `Attempted to modify a protected sector` (and
+`sf erase` fails), use the prompted rescue flow instead:
+
+```bash
+mpsoc_kr260_provision kr260
+```
+
+It automatically swaps the card to the rescue DTB, runs `flash_unlock -u
+/dev/mtd0` and `flashcp` from Linux, restores the new DTB, reboots into the new
+firmware, and verifies the PL device tree appears. If the board still runs the
+old 2022.1 U-Boot after that, the QSPI update did not complete.
+
+The preceding PL bitstream failure looks different: the kernel prints nothing
+after `raid6: using neon recovery algorithm` and never reaches the interrupt
+controller probe (see the next section).
+
+### Boot hangs after `raid6: using neon recovery algorithm` (no login prompt)
+
+This is the classic symptom of the kernel probing PL AXI peripherals before the
+matching bitstream is programmed. The kernel's built-in Xilinx AXI GPIO driver
+probes `gpio@80000000` at subsys initcall time and writes its registers; if the
+PL is unconfigured (or holds an old/different bitstream), that AXI access stalls
+the PS bus and serial output stops right after the raid6 message.
+
+Check that the boot flow programmed the bitstream:
+
+- The U-Boot log should show the bitstream being loaded (either the FSBL/
+  `BOOT.bin` message, `Programmed PL bitstream system.bit` from `boot.scr`, or
+  the output of `fpga loadb 0 ...` for TFTP boot). `boot.scr` treats a failed
+  bitstream reload as a warning if `BOOT.bin` already programmed the PL.
+- Confirm the boot partition (or TFTP directory) contains `system.bit`
+  extracted from the same XSA used to build the device tree.
+- Re-run `mpsoc_pl kr260` if the XSA changed, then `mpsoc_configure kr260`,
+  `mpsoc_yocto_build kr260`, `mpsoc_bootbin kr260`, and `mpsoc_deploy kr260` so
+  the DTB, `system.bit`, `boot.scr`, and `boot.bin` all come from the same
+  build; stage/update QSPI with `mpsoc_qspi kr260` if the XSA changed.
+- If you are using an old/QSPI U-Boot, ensure `CONFIG_CMD_FPGA_LOADB` and the
+  ZynqMP FPGA driver are available (the stock KR260 U-Boot has `fpga loadb`).
+  Building and flashing a matching QSPI `boot.bin` (`mpsoc_bootbin kr260`) also
+  programs the bitstream automatically from FSBL.
 
 ### `mpsoc-hello` fails AXI-Lite magic check
 

@@ -1,10 +1,17 @@
 # Target-specific Yocto settings for KR260.
 MACHINE = "@MPSOC_MACHINE@"
 MPSOC_XSA_PATH = "@MPSOC_XSA_FILE@"
+MPSOC_KERNEL_IMAGE_NAME = "@MPSOC_KERNEL_IMAGE_NAME@"
+MPSOC_DTB_NAME = "@MPSOC_DTB_NAME@"
+MPSOC_BITSTREAM_NAME = "@MPSOC_BITSTREAM_NAME@"
+MPSOC_QSPI_UPDATE_NAME = "@MPSOC_QSPI_UPDATE_NAME@"
+MPSOC_QSPI_ERASE_SIZE = "@MPSOC_QSPI_ERASE_SIZE@"
+MPSOC_QSPI_FLASH_SIZE = "@MPSOC_QSPI_FLASH_SIZE@"
 
 # This flow boots the root filesystem from the SD .wic image and loads
-# Image/DTB/boot.scr from TFTP (or the boot partition). Do not build the
-# KR260 initramfs image: it pulls in kernel modules and creates a cyclic
+# Image/DTB/bitstream/boot.scr from the boot partition (or TFTP). Do not build
+# the KR260 initramfs image: it pulls in kernel modules and creates a cyclic
 # dependency with the kernel initramfs bundle.
 INITRAMFS_IMAGE = ""
-IMAGE_BOOT_FILES:@MPSOC_MACHINE@ = "Image boot.scr devicetree/SMK-*.dtb;devicetree/ devicetree/*.dtbo;devicetree/"
+IMAGE_BOOT_FILES:@MPSOC_MACHINE@ = "${MPSOC_KERNEL_IMAGE_NAME} ${MPSOC_DTB_NAME} ${MPSOC_BITSTREAM_NAME} boot.scr devicetree/SMK-*.dtb;devicetree/ devicetree/*.dtbo;devicetree/"
+EXTRA_IMAGEDEPENDS:append = " virtual/hdf"

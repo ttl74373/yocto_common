@@ -7,4 +7,7 @@
 | Genesys ZU-5EV | Planned | [PS target README](../mpsoc/ps/genesyszuev5/README.md), [PL README](../mpsoc/pl/genesyszuev5/README.md) |
 
 Also see [`doc/targets.md`](targets.md) for the target summary and
-[`doc/architecture.md`](architecture.md) for how to add a new board.
+[`doc/architecture.md`](architecture.md) for how to add a new board. The KR260
+requires a matching QSPI `BOOT.bin` built with `mpsoc_bootbin kr260`; see
+[`mpsoc/ps/kr260/README.md`](../mpsoc/ps/kr260/README.md) and
+[`doc/setup.md`](setup.md) step 5.

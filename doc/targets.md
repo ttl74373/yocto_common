@@ -11,15 +11,21 @@
 | Yocto build dir | `~/kr260_yocto` |
 | Image | `core-image-minimal` |
 | XSA output | `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa` |
+| PL bitstream | `system.bit` (extracted from the XSA, deployed to boot partition and TFTP; also embedded in `boot.bin`) |
+| QSPI boot firmware | `boot.bin` from `mpsoc_bootbin kr260` (FSBL/PMUFW/bitstream/ATF/U-Boot), ~9.6 MB; update QSPI when XSA changes |
 | Yocto conf template | `mpsoc/ps/kr260/conf/mpsoc-target.conf.in` |
-| XSA wiring | `MPSOC_XSA_PATH` + `meta-mpsoc` `external-hdf` bbappend overrides `HDF_URI` |
+| XSA wiring | `MPSOC_XSA_PATH` + `meta-mpsoc` `external-hdf` override, `mpsoc-bitstream` recipe (`system.bit` + `virtual/bitstream`) |
+| Boot script | `meta-mpsoc` overrides `u-boot-xlnx-scr` to attempt `fpga loadb` before `booti` (best-effort if `boot.bin` already configured PL) |
 | Initramfs | Disabled (`INITRAMFS_IMAGE = ""`) for the SD-rootfs + TFTP boot flow |
 | TFTP dir | `/var/lib/tftpboot/Kria_KR260_yocto` |
 | NFS export | `/srv/nfs/kr260_rootfs` |
-| Board IP (U-Boot) | `192.168.0.50` |
+| Board IP (U-Boot) | `192.168.0.50`; Linux may get DHCP (observed `192.168.1.179`), override with `MPSOC_BOARD_IP` |
 | Host/TFTP IP | `192.168.0.100` |
+| SSH login | `root`, blank password (Dropbear `-B`; press Enter) |
+| First-time provisioning | `mpsoc_kr260_provision kr260` (PL-disabled rescue Linux unlocks/writes QSPI, restores DTB, reboots) |
 | Serial | `/dev/ttyUSB1` |
 | Ethernet port quirk | Use the lower-right port; upper port did not work in testing |
+| Boot media quirk | New U-Boot scans USB (`usb0`..`usb4`) on KR260 for `boot.scr`; update QSPI `boot.bin` from the same XSA (`mpsoc_qspi kr260` stages a one-touch `qspi_update.bin`) or Linux panics with SError in `xintc_read` |
 | AXI-Lite regs | `0x80020000` (`mpsoc_axi_regs`) |
 | AXI DMA control | `0x80030000` |
 | DMA device | `/dev/mpsoc_dma` |

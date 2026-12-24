@@ -15,7 +15,7 @@ export DIR_MPSOC="${DIR_MPSOC:-${DIR_YOCTO_COMMON}/mpsoc}"
 export PATH="${HOME}/.bin:${PATH}"
 
 _MPSOC_COMMON_LIB="${DIR_MPSOC}/ps/common/scripts"
-for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh hello.sh main.sh; do
+for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh hello.sh main.sh; do
   # shellcheck disable=SC1090
   source "${_MPSOC_COMMON_LIB}/${_mpsoc_lib}" || {
     echo "ERROR: failed to load ${_MPSOC_COMMON_LIB}/${_mpsoc_lib}" >&2

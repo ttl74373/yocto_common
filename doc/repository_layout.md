@@ -11,7 +11,7 @@ mpsoc/
       scripts/                Build/deploy/SD/NFS/serial/hello helpers
       conf/                   Common local.conf fragment template
       apps/                   mpsoc-hello C++ app and mpsoc-dma kernel module
-      meta-mpsoc/             Yocto layer with recipes for the app + module
+      meta-mpsoc/             Yocto layer: app/module, bitstream, boot.scr, BOOT.bin
     <target>/                 Target profile, config fragment, U-Boot scripts
 doc/
   setup.md                    ELI5 build/boot/test walkthrough

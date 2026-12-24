@@ -1,8 +1,18 @@
-# U-Boot script: load kernel + DTB over TFTP, root filesystem from SD card.
+# U-Boot script: load PL bitstream + kernel + DTB over TFTP, root filesystem from SD card.
 # Placeholders are filled in by the mpsoc deploy helper before mkimage is run.
 setenv ipaddr @MPSOC_UBOOT_IPADDR@
 setenv serverip @MPSOC_UBOOT_SERVERIP@
 setenv bootargs "@MPSOC_UBOOT_BOOTARGS@"
+setenv bitstream_addr @MPSOC_BITSTREAM_ADDR@
+if tftpboot ${bitstream_addr} @MPSOC_BITSTREAM_NAME@; then
+	if fpga loadb 0 ${bitstream_addr} ${filesize}; then
+		echo "Programmed PL bitstream @MPSOC_BITSTREAM_NAME@"
+	else
+		echo "WARNING: failed to program PL bitstream @MPSOC_BITSTREAM_NAME@ (continuing; it may already be configured by BOOT.bin)"
+	fi
+else
+	echo "WARNING: failed to fetch PL bitstream @MPSOC_BITSTREAM_NAME@"
+fi
 tftpboot ${kernel_addr_r} Image
 tftpboot ${fdt_addr_r} system.dtb
 booti ${kernel_addr_r} - ${fdt_addr_r}
