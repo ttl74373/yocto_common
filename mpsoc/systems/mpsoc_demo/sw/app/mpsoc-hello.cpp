@@ -1,4 +1,4 @@
-#include "my_module.hpp"
+#include "my_module.hpp"  // pull in my_module C++ library declarations (constants, types, functions)
 
 #include <cerrno>
 #include <cstdint>
@@ -29,15 +29,15 @@ static_assert(sizeof(mpsoc_dma_loopback_req) == 16, "ioctl struct must stay 16 b
 bool test_axi_lite(const std::string& dt_root, std::string& reg_base_text,
                    uint64_t reg_count_override, bool force_devmem, bool& ok)
 {
-    using namespace mpsoc::my_module;
+    using namespace mpsoc::my_module;  // drop the mpsoc::my_module:: prefix for library names used below
 
     std::cout << ">>> AXI-Lite write/read/verify test\n";
-    RegisterBlock block;
-    std::string error;
-    bool dt_found = discover_register_block(dt_root, block, error);
+    RegisterBlock block;  // local my_module descriptor object; fields start with library defaults
+    std::string error;  // output parameter: library writes a human-readable failure reason here
+    bool dt_found = discover_register_block(dt_root, block, error);  // library finds DT node/reg/count and fills block by reference
 
     if (!reg_base_text.empty()) {
-        if (!parse_u64(reg_base_text, block.base)) {
+        if (!parse_u64(reg_base_text, block.base)) {  // my_module helper converts text to number into block.base
             std::cerr << "FAIL: invalid --reg-base value: " << reg_base_text << "\n";
             return false;
         }
@@ -58,20 +58,20 @@ bool test_axi_lite(const std::string& dt_root, std::string& reg_base_text,
         std::cout << "    device tree node: " << block.node_path << "\n";
     }
 
-    AxiLiteMap map;
-    std::string backend;
-    if (!map.open_for_block(block, force_devmem, error, &backend)) {
+    AxiLiteMap map;  // C++ object that owns the mapped AXI window and unmaps it automatically when it goes out of scope
+    std::string backend;  // filled by open_for_block with which backend was used (UIO or /dev/mem)
+    if (!map.open_for_block(block, force_devmem, error, &backend)) {  // library opens UIO (or /dev/mem fallback) and maps registers
         std::cerr << "FAIL: AXI-Lite map: " << error << "\n";
         return false;
     }
     std::cout << "    backend: " << backend << "\n";
 
     bool magic_ok = false;
-    if (!selftest_register_block(map, block.count, magic_ok, error)) {
+    if (!selftest_register_block(map, block.count, magic_ok, error)) {  // library checks magic, scratch registers, and counter via map
         std::cerr << "FAIL: AXI-Lite selftest: " << error << "\n";
         return false;
     }
-    std::cout << "    register block magic: 0x" << std::hex << kRegMagic
+    std::cout << "    register block magic: 0x" << std::hex << kRegMagic  // library constant; printed in hex
               << " (OK)" << std::dec << "\n";
     std::cout << "PASS: AXI-Lite write/read/verify\n";
     return true;
@@ -136,10 +136,10 @@ void print_usage(const char* program)
         << "Usage: " << program << " [options]\n"
         << "Options:\n"
         << "  --device-tree <dir> Device tree root (default "
-        << mpsoc::my_module::kDefaultDtRoot << ")\n"
+        << mpsoc::my_module::kDefaultDtRoot << ")\n"  // qualified library constant: avoids a using-directive in this helper
         << "  --reg-base <addr>   AXI-Lite base override (default: from device tree)\n"
         << "  --reg-count <n>     AXI-Lite register count override (default: DT or "
-        << mpsoc::my_module::kDefaultRegCount << ")\n"
+        << mpsoc::my_module::kDefaultRegCount << ")\n"  // qualified library constant: default register count from module metadata
         << "  --dma-dev <path>    DMA helper device (default " << kDefaultDmaDev << ")\n"
         << "  --size <bytes>      DMA loopback size in bytes (default " << kDefaultDmaBytes << ")\n"
         << "  --axi-only          Run only the AXI-Lite test\n"
@@ -152,9 +152,9 @@ void print_usage(const char* program)
 
 int main(int argc, char** argv)
 {
-    using namespace mpsoc::my_module;
+    using namespace mpsoc::my_module;  // enables unqualified my_module library names in main()
 
-    std::string dt_root = kDefaultDtRoot;
+    std::string dt_root = kDefaultDtRoot;  // default device-tree path from the module library
     std::string reg_base_text;
     uint64_t reg_count_override = 0;
     std::string dma_dev = kDefaultDmaDev;
@@ -174,7 +174,7 @@ int main(int argc, char** argv)
             reg_base_text = argv[++i];
         } else if (arg == "--reg-count" && i + 1 < argc) {
             uint64_t parsed = 0;
-            if (!parse_u64(argv[++i], parsed) || parsed < 1 || parsed > 1024) {
+            if (!parse_u64(argv[++i], parsed) || parsed < 1 || parsed > 1024) {  // my_module helper: text to number
                 std::cerr << "FAIL: invalid AXI-Lite register count\n";
                 return 2;
             }
@@ -183,7 +183,7 @@ int main(int argc, char** argv)
             dma_dev = argv[++i];
         } else if (arg == "--size" && i + 1 < argc) {
             uint64_t parsed = 0;
-            if (!parse_u64(argv[++i], parsed) || parsed > (1u << 20)) {
+            if (!parse_u64(argv[++i], parsed) || parsed > (1u << 20)) {  // my_module helper: text to number
                 std::cerr << "FAIL: invalid DMA size\n";
                 return 2;
             }
@@ -205,8 +205,8 @@ int main(int argc, char** argv)
 
     bool ok = true;
     if (run_axi) {
-        ok = test_axi_lite(dt_root, reg_base_text, reg_count_override,
-                           force_devmem, ok) && ok;
+        ok = test_axi_lite(dt_root, reg_base_text, reg_count_override,  // helper below wraps my_module discovery/mapping/selftest
+                           force_devmem, ok) && ok;  // pass ok by reference so failures still propagate
     }
     if (run_dma) {
         ok = test_dma_loopback(dma_dev, static_cast<uint32_t>(dma_bytes)) && ok;

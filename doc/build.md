@@ -1,8 +1,25 @@
 # Build
 Build PL -> Install Yocto Tools -> Build PS -> Build BOOT.bin -> TFTP deploy
+
+Products in this repo are split into reusable **modules**
+(`mpsoc/modules/<module>/`) and composed **systems** (`mpsoc/systems/<system>/`).
+Each target selects a system in its profile (KR260 selects `mpsoc_demo`).
+Module/system contracts, metadata, overlays, packages, and tests are described
+in `doc/modules.md` and `mpsoc/systems/mpsoc_demo/system.conf`.
+
 ```bash
 source setupProj.sh
 mpsoc_build_all <target>
+# or, explicitly for a system:
+mpsoc_system_build mpsoc_demo <target>
+```
+
+Host-side checks before a long build:
+
+```bash
+mpsoc_module_test my_module
+mpsoc_validate <target>
+mpsoc_ci <target>
 ```
 ## Breakdown of steps
 The commands below work for any implemented target. Replace `<target>` with the
@@ -75,11 +92,12 @@ mpsoc_configure <target>
 mpsoc_yocto_build <target>
 ```
 
-`mpsoc_configure` renders the target/common `local.conf` fragments, adds the
-`meta-mpsoc` layer (which packages `mpsoc-hello`, `mpsoc-dma`, the boot script
-that programs the PL bitstream, the bitstream extraction from the XSA, and the
-`virtual/bitstream` provider for `BOOT.bin`), and wires the target XSA into the
-build. `mpsoc_yocto_build` runs the target's BitBake image (for example
+`mpsoc_configure` renders the target/common `local.conf` fragments, injects the
+selected system's `MPSOC_SYSTEM_PACKAGES` into `IMAGE_INSTALL`, adds the
+`meta-mpsoc` layer (thin recipes for module/system sources, `mpsoc-dma`, the
+boot script that programs the PL bitstream, the bitstream extraction from the
+XSA, and the `virtual/bitstream` provider for `BOOT.bin`), and wires the target
+XSA into the build. `mpsoc_yocto_build` runs the target's BitBake image (for example
 `core-image-minimal`). A clean build can take 1.5 to 4 hours.
 
 ### 5a. Build the QSPI boot firmware (`BOOT.bin`)
@@ -285,6 +303,10 @@ DMA addresses are discovered from the device tree. The app checks:
 - AXI-DMA MM2S/S2MM stream loopback write/read/verify.
 
 Expected final line: `RESULT: PASS`.
+
+For the complete composed test flow, `mpsoc_system_test mpsoc_demo <target>`
+runs the system's configured on-board test commands from `system.conf`
+(currently `mpsoc_hello_run` and `mpsoc_my_module_run`).
 
 ### 9b. Control the registers from the webserver GUI
 

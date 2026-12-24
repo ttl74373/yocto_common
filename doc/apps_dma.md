@@ -12,6 +12,7 @@ DDR -> AXI DMA MM2S -> AXI-Stream loopback -> AXI DMA S2MM -> DDR
 | Component | Location | Installed as |
 | --- | --- | --- |
 | Userspace self-test (C++) | `mpsoc/systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` | `/usr/bin/mpsoc-hello` |
+| Module C++ library | `mpsoc/modules/my_module/sw/cpp/` (`my_module.hpp` + `my_module.cpp`) | reused by `mpsoc-hello` for AXI-Lite discovery/UIO/register selftest |
 | DMA helper kernel module | `mpsoc/ps/common/apps/mpsoc-dma/mpsoc_dma.c` | `/dev/mpsoc_dma`, autoloaded as `mpsoc_dma` |
 | Yocto recipes | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-hello/` and `recipes-kernel/mpsoc-dma/` | included via `IMAGE_INSTALL` |
 
@@ -21,8 +22,9 @@ The running device tree must contain the PL nodes from the same XSA as the
 bitstream:
 
 - AXI-Lite register block node (`my_module@...`, compatible
-  `xlnx,my-module*`); `mpsoc-hello` reads its `reg` property and
-  optional `xlnx,num-regs` from `/proc/device-tree`.
+  `xlnx,my-module*`); `mpsoc-hello` uses the `my_module` C++ library to read its
+  `reg` property and optional `xlnx,num-regs` from `/proc/device-tree` and map
+  it through UIO (with `/dev/mem` fallback).
 - AXI DMA node (`dma@...`, compatible `xlnx,axi-dma-7.1` or
   `xlnx,axi-dma-1.00.a`); the `mpsoc_dma` module reads its `reg` property from
   the device tree to find the DMA base address.

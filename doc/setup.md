@@ -13,6 +13,25 @@ Think of the flow in five big steps:
 
 The scripts do the repetitive parts and ask before doing anything destructive.
 
+## How the repo is organized (modules + systems)
+
+This repo treats PS and PL as one product:
+
+- `mpsoc/modules/<module>/` is a reusable product unit: RTL, unit simulation,
+  `module.json` metadata, reusable C++/Python libraries, and unit tests.
+- `mpsoc/systems/<system>/` composes modules into an integration product via
+  `system.conf` (modules, overlays, packages, tests, owner) and owns integration
+  apps like `mpsoc-hello`.
+- `mpsoc/pl/<board>/` and `mpsoc/ps/<board>/` are board-specific PL/PS
+  build/profile wiring. KR260 selects system `mpsoc_demo`.
+
+You can verify the whole composition on the host without a board or Vivado:
+
+```bash
+mpsoc_validate kr260     # metadata/contracts + system composition
+mpsoc_ci kr260           # shell checks, Python tests, GHDL, C++ compiles, validation
+```
+
 ## 0. Load the build commands
 
 ```bash
@@ -54,10 +73,11 @@ What this does:
 The design includes:
 
 - Existing KR260 PS + GPIO + interrupt controller setup.
-- `my_module` VHDL AXI-Lite register block at `0x80020000` (magic
-  register plus seven scratch registers for the software write/read/verify
-  test and webserver GUI). The XSA-generated device tree exposes this node to
-  Linux automatically.
+- `my_module` VHDL AXI-Lite register block at `0x80020000` (magic register,
+  seven scratch registers, and a free-running loadable counter; defined by
+  `mpsoc/modules/my_module/module.json` and the module RTL). The XSA-generated
+  device tree plus the generated `my_module.dtso` overlay expose this node to
+  Linux.
 - AXI DMA in simple mode at `0x80030000`, MM2S -> stream loopback -> S2MM,
   using AXI-MM through PS `S_AXI_HP0_FPD`.
 
@@ -79,8 +99,10 @@ This initializes `~/kr260_yocto` with the Xilinx `rel-v2024.2` manifest and
 runs `repo sync`. Override the directory with `export MPSOC_YOCTO_DIR=...` if
 you want it somewhere else.
 
-Configure the build and add the `meta-mpsoc` layer (which contains the
-`mpsoc-hello` app and `mpsoc-dma` kernel module recipes):
+Configure the build and add the `meta-mpsoc` layer (which contains thin package
+recipes for module/system sources such as `my-module`, `mpsoc-hello`, and
+`mpsoc-dma`). Image package composition comes from
+`mpsoc/systems/mpsoc_demo/system.conf` via `MPSOC_SYSTEM_PACKAGES`:
 
 ```bash
 mpsoc_configure kr260
@@ -96,8 +118,9 @@ The KR260 target fragment sets:
 - `MPSOC_XSA_PATH` to the XSA built in step 2. A `meta-mpsoc` bbappend for
   `external-hdf` overrides the machine's default `HDF_URI` so the Yocto build
   uses this local XSA. Another `meta-mpsoc` bbappend for `device-tree` builds
-  the `my_module.dtso` module overlay and bundles it into the board
-  DTB so the register block carries `xlnx,num-regs`.
+  the generated `my_module.dtso` module overlay (from `module.json` + board
+  base/size) and bundles it into the board DTB so the register block carries
+  `xlnx,num-regs` and UIO metadata.
 - `INITRAMFS_IMAGE = ""`. The KR260 machine's default initramfs image includes
   kernel modules, which creates a cyclic dependency with the kernel initramfs
   bundle in the Xilinx 2024.2 layers. This flow boots the root filesystem from
@@ -440,7 +463,8 @@ ssh root@<board-ip> "systemctl status mpsoc-webserver"
 For local GUI testing on the host without hardware:
 
 ```bash
-python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
+PYTHONPATH=mpsoc/modules/my_module/sw/python \
+  python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
 ```
 
 ## 9. Optional: NFS root filesystem and network boot

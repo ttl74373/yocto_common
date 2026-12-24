@@ -1,7 +1,9 @@
 # Webserver (`mpsoc-webserver`)
 
-The webserver provides a browser GUI and JSON API to read and write the
-`my_module` AXI4-Lite registers from Linux.
+The shared webserver provides a browser GUI and JSON API to read and write
+module registers from Linux. It is generic: `module_registry.py` discovers the
+installed module descriptor (`module.json`) and loads the matching module
+Python adapter/library, rather than hardcoding module metadata in the server.
 
 ## Components
 
@@ -22,19 +24,20 @@ registers.
 
 ## Register discovery
 
-The Python helpers locate the block by scanning
-`/proc/device-tree` for:
+The module Python library (`mpsoc/modules/my_module/sw/python/my_module.py`)
+reads `module.json` for its register map/interface and discovers the block by
+scanning `/proc/device-tree` for:
 
 - Node name prefix `my_module` or legacy `mpsoc_axi_regs`, or
 - Compatible strings `xlnx,my-module*` or `xlnx,mpsoc-axi-regs*`.
 
 The XSA device-tree generator creates the node; the module overlay
-`mpsoc/modules/my_module/my_module.dtso` adds the register metadata
-(`xlnx,num-regs = <9>`) and is bundled into the final board DTB by the
-`meta-mpsoc` `device-tree` bbappend. The base address and size come from the
-node's `reg` property. Register count defaults to 9 (the VHDL `NUM_REGS`
-constant); override it with `--count` or the optional `xlnx,num-regs`
-device-tree property.
+`mpsoc/modules/my_module/my_module.dtso` is generated from `module.json` plus
+the board profile base/size (`MPSOC_AXI_LITE_BASE`/`SIZE`) and bundled into the
+final board DTB by the `meta-mpsoc` `device-tree` bbappend. The base address and
+size come from the node's `reg` property. Register count defaults to 9 from
+`module.json` (the VHDL `NUM_REGS` constant, validated by `module_meta.py`);
+override it with `--count` or the optional `xlnx,num-regs` device-tree property.
 
 Register map:
 

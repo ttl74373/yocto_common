@@ -728,10 +728,10 @@ Rules:
   library; another may export C++ for performance or kernel-side helpers. The
   module descriptor declares/provides what exists.
 
-For `my_module` specifically, `sw/my_module.cpp` currently mixes reusable logic
-with CLI handling. Splitting it into a reusable client library plus a thin demo
-app, then updating `systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` to use that
-library, is the recommended next step.
+At the time of this feedback, `my_module` C++ mixed reusable logic with CLI
+handling. This has since been split into a reusable library plus a thin demo app
+(see the implementation status below), and
+`systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` now uses that library.
 
 
 ### Implementation status: reusable module C++/Python libraries

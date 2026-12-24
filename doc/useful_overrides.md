@@ -2,6 +2,13 @@
 
 | Variable | Purpose |
 | --- | --- |
+| `MPSOC_SYSTEM` | System composition selected by target profile (default `mpsoc_demo`) |
+| `MPSOC_MODULES` | Explicit module list override (defaults to system's `MPSOC_SYSTEM_MODULES`) |
+| `MPSOC_MODULES_DIR` | Override unified modules directory (default `mpsoc/modules`) |
+| `MPSOC_SYSTEMS_DIR` | Override unified systems directory (default `mpsoc/systems`) |
+| `MPSOC_AXI_LITE_BASE` | Board/system AXI-Lite base used to render/validate module DT overlays (KR260 default `0x80020000`) |
+| `MPSOC_AXI_LITE_SIZE` | Board/system AXI-Lite aperture size (KR260 default `0x10000`) |
+| `MPSOC_PL_CLOCK_HZ` | Board PL clock validated against module VHDL `FREQ_HZ` (KR260 default `99999000`) |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
 | `MPSOC_BOARD_HOST` | Hostname/address used by SSH/webserver helpers (default mDNS name `k26-smk-kr.local`; override with the bare router-DNS hostname or an IP) |
 | `MPSOC_BOARD_IP` | Board IP used for static U-Boot fallback and NFS subnet defaults (profile default `192.168.0.50`) |
@@ -31,5 +38,5 @@
 | `MPSOC_CLEAN_HEADERS=1` | Run `bitbake -c cleanall linux-libc-headers` before building |
 | `MPSOC_TAR_BIN=/path/to/tar` | Use a specific host `tar` binary for BitBake (legacy tar for pseudo 1.9.0 compatibility) |
 | `MPSOC_WEBSERVER_PORT` | Target `mpsoc-webserver` port used by profile/UI helpers (default `8080`) |
-| `MPSOC_AXI_LITE_REG_COUNT` | Number of 32-bit registers in `my_module` (default `9`) |
+| `MPSOC_AXI_LITE_REG_COUNT` | Number of 32-bit registers in `my_module` (default `9`; also from `module.json`) |
 | `MPSOC_DT_ROOT` | Device-tree root used by the Python register helpers (default `/proc/device-tree`) |

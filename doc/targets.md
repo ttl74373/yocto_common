@@ -5,6 +5,8 @@
 | Item | Value |
 | --- | --- |
 | Profile | `mpsoc/ps/kr260/profile.sh` |
+| System | `mpsoc_demo` (`mpsoc/systems/mpsoc_demo/system.conf`) |
+| Modules | `my_module` (`mpsoc/modules/my_module/module.json`) |
 | PL scripts | `mpsoc/pl/kr260/scripts/` |
 | Machine | `k26-smk-kr` |
 | Yocto manifest | `https://github.com/Xilinx/yocto-manifests.git` branch `rel-v2024.2` |
@@ -27,7 +29,7 @@
 | Serial | `/dev/ttyUSB1` |
 | Ethernet port quirk | Use the lower-right port; upper port did not work in testing |
 | Boot media quirk | New U-Boot scans USB (`usb0`..`usb4`) on KR260 for `boot.scr`; update QSPI `boot.bin` from the same XSA (`mpsoc_qspi kr260` stages a one-touch `qspi_update.bin` written to the Image A slot) or Linux panics with SError in `xintc_read` |
-| AXI-Lite regs | `0x80020000` (`my_module`) |
+| AXI-Lite regs | `0x80020000` (`my_module`; generated overlay from `module.json` + profile base/size) |
 | Register GUI | `http://<board-ip>:8080/` (`mpsoc-webserver.service`) |
 | AXI DMA control | `0x80030000` |
 | DMA device | `/dev/mpsoc_dma` |
