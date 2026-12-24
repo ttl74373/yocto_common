@@ -19,9 +19,7 @@ mpsoc/modules/my_module/
 
 ## Systems and modules
 
-A module is one reusable HW + unit-SW product. A larger integration product is a
-system under `mpsoc/systems/<name>/` that composes modules and owns integration
-apps/tests:
+A system composes modules into an application
 
 ```text
 mpsoc/systems/mpsoc_demo/
