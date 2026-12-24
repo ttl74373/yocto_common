@@ -139,7 +139,8 @@ cd mpsoc/pl/modules/my_module/sim
 
 ### 3.1 Device-tree concepts
 
-* A device tree is the hardware/software contract; it is made of nodes, and each node is one hardware object written as a named block with braces, for example:
+* A device tree is a hardware/software contract
+* It is made of nodes, and each node is one hardware object written as a named block with braces, for example:
 
 ```dts
 my_module@80020000 {     /* node name: type@unit-address */
