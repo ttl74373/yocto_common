@@ -127,7 +127,11 @@ at ~100 MHz wraps every ~42.9 seconds, which is fine for a visibility register.
 
 The device tree is the hardware/software contract. The node's `reg` property
 gives the AXI-Lite base address and size, and `compatible` lets Linux pick a
-driver. We use the in-tree **`uio_pdrv_genirq`** driver via the
+driver. That is a real improvement over a simple `/dev/mem` approach where each
+app hard-codes a physical address: with the device tree the kernel discovers
+and claims the region, exposes it through a standard device node (here UIO), and
+the same userspace code keeps working if the address moves or a board contains
+multiple register blocks. We use the in-tree **`uio_pdrv_genirq`** driver via the
 `"generic-uio"` compatible string, so we do not have to write a custom kernel
 module for a simple register block.
 
