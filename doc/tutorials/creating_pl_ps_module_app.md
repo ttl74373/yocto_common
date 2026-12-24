@@ -2,8 +2,9 @@
 
 This tutorial is for FPGA engineers who want to connect their own PL logic to
 Linux userspace with C++ and the device tree. You do not need much C++
-experience: we will start from the existing `example_vhdl_module`, add one
-register, and use the repo's `mpsoc_` commands to build, boot, and test it.
+experience: we will copy the existing `example_vhdl_module` as a starting
+template, rename the tutorial module to **`my_module`**, add one register, and
+use the repo's `mpsoc_` commands to build, boot, and test it.
 
 What you will end up with:
 
@@ -20,9 +21,10 @@ What you will end up with:
 
 | Purpose | File |
 | --- | --- |
-| Shared AXI-Lite VHDL module | `mpsoc/pl/modules/example_vhdl_module/src/example_vhdl_module.vhd` |
-| Device-tree overlay | `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso` |
-| GHDL simulation | `mpsoc/pl/modules/example_vhdl_module/sim/run_ghdl.sh` |
+| Tutorial module (copied from `example_vhdl_module`) | `mpsoc/pl/modules/my_module/` |
+| Tutorial AXI-Lite VHDL module | `mpsoc/pl/modules/my_module/src/my_module.vhd` |
+| Tutorial device-tree overlay | `mpsoc/pl/modules/my_module/dts/my_module.dtso` |
+| Tutorial GHDL simulation | `mpsoc/pl/modules/my_module/sim/run_ghdl.sh` |
 | C++ counter example | `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp` |
 | C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb` |
 | Host SSH helper | `mpsoc/ps/common/scripts/counter.sh` |
@@ -38,8 +40,9 @@ every new file and the full modification details for existing files.
 
 ## 1. Start from the existing AXI-Lite module
 
-`example_vhdl_module.vhd` is a simple AXI4-Lite slave. It has one read/write
-address channel and one read address channel. Linux talks to it through
+The copied `my_module.vhd` (originally `example_vhdl_module.vhd`) is a simple
+AXI4-Lite slave. It has one read/write address channel and one read address
+channel. Linux talks to it through
 memory-mapped register reads and writes: the kernel UIO driver (`uio_pdrv_genirq`)
 binds the device from the device tree and exposes the register region as a
 device node (`/dev/uioN`). Userspace then `mmap()`s that node and reads/writes
@@ -47,6 +50,58 @@ device node (`/dev/uioN`). Userspace then `mmap()`s that node and reads/writes
 `/dev/mem`: the kernel owns the device region, the mapping is scoped to the
 device, and permissions/udev can be managed normally. `/dev/mem` remains only
 as a debug fallback during bring-up.
+
+### 1.1 Copy and rename `example_vhdl_module` to `my_module`
+
+The tutorial module will be called **`my_module`**. Keep the original
+`example_vhdl_module` intact as the canonical reference and copy it to a new
+module directory:
+
+```bash
+cd mpsoc/pl/modules
+cp -r example_vhdl_module my_module
+mv my_module/src/example_vhdl_module.vhd my_module/src/my_module.vhd
+mv my_module/dts/example_vhdl_module.dtso my_module/dts/my_module.dtso
+mv my_module/sim/tb_example_vhdl_module.vhd my_module/sim/tb_my_module.vhd
+```
+
+Then rename the identifiers and paths in the copied files:
+
+- `mpsoc/pl/modules/my_module/src/my_module.vhd`: rename the VHDL entity and
+  architecture references from `example_vhdl_module` to `my_module`
+  (`entity my_module is`, `end entity my_module;`,
+  `architecture rtl of my_module is`).
+- `mpsoc/pl/modules/my_module/dts/my_module.dtso`: rename the node to
+  `my_module@80020000`, the compatible string to `"xlnx,my-module-1.0"`, and
+  set `linux,uio-name = "my_module"` (you will add the UIO properties in
+  section 3). Update the file header comments to refer to `my_module`.
+- `mpsoc/pl/modules/my_module/sim/tb_my_module.vhd`: rename the testbench
+  entity to `tb_my_module` and instantiate `entity work.my_module`.
+- `mpsoc/pl/modules/my_module/sim/run_ghdl.sh`: set
+  `RTL="${MODULE_DIR}/src/my_module.vhd"`,
+  `TB="${SCRIPT_DIR}/tb_my_module.vhd"`, use `tb_my_module` in the `ghdl -e`
+  and `ghdl -r` commands, and change the VCD/file names to `tb_my_module.vcd`.
+  Update `sim/README.md` similarly if desired.
+- `mpsoc/pl/kr260/scripts/syn_par.tcl`: change the RTL path to
+  `$pl_modules_dir/my_module/src/my_module.vhd` and change the block-design
+  module reference from
+  `create_bd_cell -type module -reference example_vhdl_module ...` to
+  `create_bd_cell -type module -reference my_module ...`. The cell/instance
+  name `example_vhdl_module_0` can stay unchanged so existing connection lines
+  keep working.
+- `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend`:
+  point it at the new overlay directory and names:
+  `FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/my_module/dts:"`,
+  `EXTRA_DT_FILES += "my_module.dtso"`, and replace the compiled overlay path
+  `example_vhdl_module.dtbo` with `my_module.dtbo` in the bbappend (and in its
+  warning message).
+- Software discovery: the existing Python helper file is still named
+  `example_vhdl_module.py`; update its discovery lists plus the C++ apps to
+  find `my_module` / `xlnx,my-module` as described in section 4 and Appendix A
+  (A.5, A.9-A.11).
+
+After this step, `mpsoc/pl/modules/example_vhdl_module/` remains untouched and
+all subsequent edits in this tutorial apply to `mpsoc/pl/modules/my_module/`.
 
 Register map before this tutorial:
 
@@ -61,7 +116,7 @@ Vivado that this module runs on that clock.
 
 ## 2. Add the new counter register in VHDL
 
-Open `mpsoc/pl/modules/example_vhdl_module/src/example_vhdl_module.vhd`. We add register index 8 at
+Open `mpsoc/pl/modules/my_module/src/my_module.vhd`. We add register index 8 at
 byte offset `0x20` as a counter:
 
 1. Increase `NUM_REGS` from 8 to 9 and name the new index.
@@ -128,8 +183,8 @@ Run the GHDL simulation to check the AXI-Lite interface before building Vivado
 or booting the board:
 
 ```bash
-cd mpsoc/pl/modules/example_vhdl_module/sim
-./run_ghdl.sh          # add --wave to write tb_example_vhdl_module.vcd
+cd mpsoc/pl/modules/my_module/sim
+./run_ghdl.sh          # add --wave to write tb_my_module.vcd
 ```
 
 The bundled testbench checks the magic register, scratch write/readback, byte
@@ -152,8 +207,8 @@ module for a simple register block.
 written as a named block with braces:
 
 ```dts
-example_vhdl_module@80020000 {     /* node name: type@unit-address */
-    compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"; /* string list */
+my_module@80020000 {     /* node name: type@unit-address */
+    compatible = "xlnx,my-module-1.0", "generic-uio"; /* string list */
     reg = <0x00 0x80020000 0x00 0x10000>;                      /* integer cells */
     xlnx,num-regs = <9>;                                       /* custom property */
     status = "okay";                                           /* string property */
@@ -173,7 +228,7 @@ is the complete hardware description Linux receives at boot, including the PS,
 clocks, memory, and the PL nodes generated from the XSA. A device-tree overlay
 (a `.dtso` compiled to a `.dtbo`) is a small fragment applied on top of that
 base DTB to add or modify nodes and properties without editing the generated
-base tree. Here the XSA generator emits the base `example_vhdl_module` node and
+base tree. Here the XSA generator emits the base `my_module` node and
 the overlay enriches it with `xlnx,num-regs`, the `generic-uio` compatible
 string, and `linux,uio-name` (and can also provide the node itself if a future
 flow does not generate it).
@@ -188,14 +243,14 @@ multiple boards without modifying the Xilinx-generated device tree.
 
 The overlay adds:
 
-- `compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"` — the first
+- `compatible = "xlnx,my-module-1.0", "generic-uio"` — the first
   string keeps the design-specific identity used by existing tooling; the
   second matches `uio_pdrv_genirq`.
-- `linux,uio-name = "example_vhdl_module"` — the human-readable name exposed at
+- `linux,uio-name = "my_module"` — the human-readable name exposed at
   `/sys/class/uio/uioN/name`.
 - `xlnx,num-regs = <9>` — register count metadata used by userspace.
 
-Update `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso`:
+Update `mpsoc/pl/modules/my_module/dts/my_module.dtso`:
 
 ```dts
 /dts-v1/;                                                /* Device-tree source version 1 */
@@ -206,12 +261,12 @@ Update `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso`:
         __overlay__ {                                    /* Nodes and properties added to the target */
             #address-cells = <2>;                        /* Child reg addresses use 2 cells (64-bit) */
             #size-cells = <2>;                           /* Child reg sizes use 2 cells (64-bit) */
-            example_vhdl_module@80020000 {               /* AXI-Lite register block node at 0x80020000 */
-                compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"; /* Design identity + UIO driver match */
+            my_module@80020000 {               /* AXI-Lite register block node at 0x80020000 */
+                compatible = "xlnx,my-module-1.0", "generic-uio"; /* Design identity + UIO driver match */
                 reg = <0x00 0x80020000 0x00 0x10000>;    /* Base address 0x80020000, size 64 KiB */
                 xlnx,num-regs = <9>;                     /* 9 registers: ID, 7 scratch, counter */
-                linux,uio-name = "example_vhdl_module";  /* Name exposed at /sys/class/uio/uioN/name */
-            };                                           /* End example_vhdl_module node */
+                linux,uio-name = "my_module";  /* Name exposed at /sys/class/uio/uioN/name */
+            };                                           /* End my_module node */
         };                                               /* End __overlay__ */
     };                                                   /* End fragment@0 */
 };                                                       /* End overlay root */
@@ -230,7 +285,7 @@ options uio_pdrv_genirq of_id=generic-uio
 ```
 
 ```bitbake
-SUMMARY = "UIO configuration for example_vhdl_module"
+SUMMARY = "UIO configuration for my_module"
 DESCRIPTION = "Configures uio_pdrv_genirq to bind device-tree nodes compatible with generic-uio."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
@@ -253,19 +308,19 @@ and add `uio_pdrv_genirq` to `KERNEL_MODULE_AUTOLOAD`. After boot, Linux
 creates:
 
 ```text
-/sys/class/uio/uio0/name                -> "example_vhdl_module"
+/sys/class/uio/uio0/name                -> "my_module"
 /sys/class/uio/uio0/maps/map0/size      -> mapped register region size
 /dev/uio0                               -> mmap()-able device node
 ```
 
 If there are multiple UIO devices, the number may differ; apps should scan
-`/sys/class/uio/uio*/name` for `example_vhdl_module` instead of hard-coding
+`/sys/class/uio/uio*/name` for `my_module` instead of hard-coding
 `/dev/uio0`.
 
 Keep these three things in sync:
 
-- `NUM_REGS` in `example_vhdl_module.vhd` (9).
-- `xlnx,num-regs` in `example_vhdl_module.dtso` (9).
+- `NUM_REGS` in `my_module.vhd` (9).
+- `xlnx,num-regs` in `my_module.dtso` (9).
 - `DEFAULT_REG_COUNT` in `mpsoc/ps/python/example_vhdl_module.py` (9) and
   `kDefaultRegCount` in the C++ apps (9) are fallbacks when the property is
   missing.
@@ -282,10 +337,12 @@ these existing files to special-case index 8 (details and code are in
 A.5-A.10):
 
 - `mpsoc/ps/python/example_vhdl_module.py`: `COUNTER_INDEX = 8`, register names
-  (`ID`, `REGn`, `COUNTER`), the simulated backend increments on reads, and
-  `selftest_counter()` loads a value and checks it increments.
-- `mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp`: skips index 8 in the
-  scratch-register pattern loop and adds a counter load/increment check.
+  (`ID`, `REGn`, `COUNTER`), `my_module` / `xlnx,my-module` discovery names,
+  the simulated backend increments on reads, and `selftest_counter()` loads a
+  value and checks it increments.
+- `mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp`: `my_module` /
+  `xlnx,my-module` discovery names, skips index 8 in the scratch-register
+  pattern loop, and adds a counter load/increment check.
 - `mpsoc/ps/python/mpsoc_webserver.py`: labels index 8 as `COUNTER` and skips
   the exact readback check when loading the counter, because the counter keeps
   incrementing between the write and the readback.
@@ -298,7 +355,7 @@ so the tests do not treat it as a plain scratch register.
 Create the new app at `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp`
 (complete source is in A.11). It does four things:
 
-1. Scans `/sys/class/uio/uio*/name` for the entry named `example_vhdl_module`
+1. Scans `/sys/class/uio/uio*/name` for the entry named `my_module`
    (created from the `linux,uio-name` device-tree property). It also reads the
    device-tree node for `xlnx,num-regs` and display/debug base information.
 2. Opens the matching `/dev/uioN` and `mmap()`s map 0 (the AXI-Lite register
@@ -368,7 +425,7 @@ wiring in A.13/A.14. It compiles `mpsoc-counter.cpp` with the Yocto C++ compiler
 
 ```bitbake
 SUMMARY = "MPSOC PL/PS counter register example application"
-DESCRIPTION = "Small C++ application that locates the example_vhdl_module AXI-Lite register block via the Linux device tree, loads the 32-bit counter register, and prints counter reads in a loop."
+DESCRIPTION = "Small C++ application that locates the my_module AXI-Lite register block via the Linux device tree, loads the 32-bit counter register, and prints counter reads in a loop."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
@@ -447,7 +504,7 @@ output looks like:
 ```text
 >>> mpsoc-counter
     base=0x80020000 count=9
-    device tree node: /proc/device-tree/pl-bus/example_vhdl_module@80020000
+    device tree node: /proc/device-tree/pl-bus/my_module@80020000
     backend: UIO /dev/uio0
     loaded counter with 0x00001000
     read[0] = 0x00001003 (4099)
@@ -516,7 +573,7 @@ test-example-vhdl-module
 
 - **`FAIL: device tree reports 8 registers; ... expected xlnx,num-regs >= 9`**:
   the DTB still has the old overlay. Check `xlnx,num-regs = <9>` in
-  `example_vhdl_module.dtso`, run `mpsoc_yocto_build kr260`, and make sure the
+  `my_module.dtso`, run `mpsoc_yocto_build kr260`, and make sure the
   board booted the new `system.dtb` (power-cycle with netboot, or reflash/update
   the SD card).
 - **Magic mismatch / `SError` / hang when probing PL**: the running bitstream
@@ -565,7 +622,45 @@ to verify each file. For reference, the original completed tutorial changes are
 preserved in git history as commits `62be409` (modified files) and `da2e4e3`
 (new files), so you can compare your work with `git diff` or `git show`.
 
-### A.1 Modify `mpsoc/pl/modules/example_vhdl_module/src/example_vhdl_module.vhd`
+### A.0 Copy and rename the example module to `my_module`
+
+Start with the copy/rename commands from section 1.1:
+
+```bash
+cd mpsoc/pl/modules
+cp -r example_vhdl_module my_module
+mv my_module/src/example_vhdl_module.vhd my_module/src/my_module.vhd
+mv my_module/dts/example_vhdl_module.dtso my_module/dts/my_module.dtso
+mv my_module/sim/tb_example_vhdl_module.vhd my_module/sim/tb_my_module.vhd
+```
+
+Then rename the copied module identifiers and build references:
+
+- In `my_module/src/my_module.vhd`: `example_vhdl_module` -> `my_module` for the
+  entity and architecture names.
+- In `my_module/dts/my_module.dtso`: node `example_vhdl_module@80020000` ->
+  `my_module@80020000`, compatible `xlnx,example-vhdl-module-1.0` ->
+  `xlnx,my-module-1.0`, `linux,uio-name` -> `"my_module"`, and update header
+  comments.
+- In `my_module/sim/tb_my_module.vhd`: entity `tb_example_vhdl_module` ->
+  `tb_my_module`, dut instance `entity work.my_module`.
+- In `my_module/sim/run_ghdl.sh`: RTL `src/my_module.vhd`, TB
+  `tb_my_module.vhd`, entities `tb_my_module`, VCD `tb_my_module.vcd`.
+- In `mpsoc/pl/kr260/scripts/syn_par.tcl`: RTL path
+  `$pl_modules_dir/my_module/src/my_module.vhd`; change the block-design cell
+  reference to `-reference my_module` (keeping the existing instance name
+  `example_vhdl_module_0` is fine).
+- In `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend`:
+  `FILESEXTRAPATHS:prepend` -> `${THISDIR}/../../../../../pl/modules/my_module/dts:`,
+  `EXTRA_DT_FILES += "my_module.dtso"`, and overlay path
+  `my_module.dtbo` (also in the warning message).
+- In `mpsoc/ps/python/example_vhdl_module.py`: add `"my_module"` to
+  `NODE_NAME_PREFIXES` and `"xlnx,my-module"` to `COMPATIBLE_PREFIXES` (plus
+  `UIO_NAMES` in A.5).
+- In `mpsoc-hello.cpp` and `mpsoc-counter.cpp`: add `"my_module"` /
+  `"xlnx,my-module"` to their discovery prefix arrays.
+
+### A.1 Modify `mpsoc/pl/modules/my_module/src/my_module.vhd`
 
 In the architecture declarations:
 
@@ -614,15 +709,15 @@ else
 end if;
 ```
 
-### A.2 Modify `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso`
+### A.2 Modify `mpsoc/pl/modules/my_module/dts/my_module.dtso`
 
 Change the node to the final version shown in section 3 above. The important
 property changes are:
 
 - Add the second compatible string `"generic-uio"`:
-  `compatible = "xlnx,example-vhdl-module-1.0", "generic-uio";`
+  `compatible = "xlnx,my-module-1.0", "generic-uio";`
 - Change `xlnx,num-regs` from `<8>` to `<9>`.
-- Add `linux,uio-name = "example_vhdl_module";`.
+- Add `linux,uio-name = "my_module";`.
 - Update the comment's register map to include `0x20 COUNTER`.
 
 ### A.3 Create the UIO config recipe
@@ -636,7 +731,7 @@ options uio_pdrv_genirq of_id=generic-uio
 Create `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/mpsoc-uio_1.0.bb`:
 
 ```bitbake
-SUMMARY = "UIO configuration for example_vhdl_module"
+SUMMARY = "UIO configuration for my_module"
 DESCRIPTION = "Configures uio_pdrv_genirq to bind device-tree nodes compatible with generic-uio."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
@@ -679,10 +774,15 @@ DEFAULT_DEV_ROOT = "/dev"
 MAGIC = 0x4D50534F
 COUNTER_INDEX = 8
 UIO_NAMES = (
+    "my_module",
     "example_vhdl_module",
     "mpsoc_axi_regs",
 )
 ```
+
+Also add `"my_module"` to `NODE_NAME_PREFIXES` and `"xlnx,my-module"` to
+`COMPATIBLE_PREFIXES` (keeping the existing entries) so device-tree discovery
+finds the copied module node.
 
 Add `register_name(index)` returning `"ID"` for 0, `"COUNTER"` for
 `COUNTER_INDEX`, otherwise `f"REG{index}"`, and `register_kind(index)` returning
@@ -1074,8 +1174,8 @@ els.counterLoad.addEventListener("keydown", (event) => {
 
 - Import `UioBackend` and `find_uio_device`.
 - Add `test_find_uio_device`: create a temporary `sys/uio/uio0` with
-  `name` = `example_vhdl_module\n` and `maps/map0/size` = `0x10000\n`, create
-  an empty temp `dev/uio0`, and assert `find_uio_device` returns the device,
+  `name` = `my_module\n` and `maps/map0/size` = `0x10000\n`, create an
+  empty temp `dev/uio0`, and assert `find_uio_device` returns the device,
   path, and map size.
 - Add `test_uio_backend_mmap`: create a temporary 8192-byte file, open it with
   `UioBackend(path, 0x1000)`, write/read register index 1, and close it.
@@ -1090,6 +1190,8 @@ els.counterLoad.addEventListener("keydown", (event) => {
 
 ### A.10 Modify `mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp`
 
+- Add `"my_module"` to `kNodeNamePrefixes` and `"xlnx,my-module"` to
+  `kCompatiblePrefixes`.
 - Change `kDefaultRegCount` from `8` to `9` and add
   `constexpr uint32_t kCounterIndex = 8;`.
 - Add the same `trim_text`, `read_text_file`, and `find_uio_device` helpers
@@ -1142,10 +1244,12 @@ constexpr uint32_t kDefaultIterations = 10;
 constexpr uint32_t kDefaultDelayMs = 100;
 
 constexpr const char* kNodeNamePrefixes[] = {
+    "my_module",
     "example_vhdl_module",
     "mpsoc_axi_regs",
 };
 constexpr const char* kCompatiblePrefixes[] = {
+    "xlnx,my-module",
     "xlnx,example-vhdl-module",
     "xlnx,mpsoc-axi-regs",
 };
@@ -1402,7 +1506,7 @@ bool discover_register_block(const std::string& dt_root, RegisterBlock& block)
 {
     std::string node_path;
     if (!find_device_tree_node(dt_root, node_path)) {
-        std::cerr << "FAIL: example_vhdl_module node not found under " << dt_root << "\n";
+        std::cerr << "FAIL: my_module node not found under " << dt_root << "\n";
         return false;
     }
     if (!parse_reg_property(node_path, block.base, block.size)) {
@@ -1699,6 +1803,7 @@ for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh h
 
 ```bash
 bash -n setupProj.sh mpsoc/ps/common/scripts/*.sh
+(cd mpsoc/pl/modules/my_module/sim && ./run_ghdl.sh)
 python3 -m unittest discover -s mpsoc/ps/python/tests -v
 python3 mpsoc/ps/python/test_example_vhdl_module.py --simulate
 g++ -std=c++17 -O2 -Wall -Wextra \
