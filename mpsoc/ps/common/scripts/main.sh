@@ -126,7 +126,15 @@ mpsoc_build_ps_run() {
 }
 
 mpsoc_build_all_run() {
-  mpsoc_select_target "${1:-}" || return 1
+  if [ -z "${1:-}" ]; then
+    mpsoc_err "Please specify one of the following supported targets:"
+    local listed_target
+    for listed_target in $(mpsoc_list_targets); do
+      printf '  %s\n' "${listed_target}" >&2
+    done
+    return 2
+  fi
+  mpsoc_select_target "${1}" || return 1
   local target="${MPSOC_TARGET}"
   mpsoc_pl_build "${target}" || return 1
   mpsoc_build_ps_run "${target}" || return 1
