@@ -302,7 +302,7 @@ mpsoc_select_target() {
 
 mpsoc_require_target() {
   if [ -z "${MPSOC_TARGET:-}" ] || [ -z "${MPSOC_MACHINE:-}" ]; then
-    mpsoc_err "No target loaded. Run mpsoc_select_target <target> first."
+    mpsoc_err "No target loaded. Run select_target <target> first."
     return 1
   fi
 }
@@ -311,7 +311,7 @@ mpsoc_require_xsa() {
   mpsoc_require_target || return 1
   if [ ! -f "${MPSOC_XSA_FILE}" ]; then
     mpsoc_err "XSA file not found: ${MPSOC_XSA_FILE}"
-    mpsoc_err "Run 'mpsoc_pl ${MPSOC_TARGET}' first, or set MPSOC_XSA_FILE to an existing XSA."
+    mpsoc_err "Run 'build_pl ${MPSOC_TARGET}' first, or set MPSOC_XSA_FILE to an existing XSA."
     return 1
   fi
 }

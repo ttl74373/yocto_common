@@ -8,15 +8,15 @@
   serial cable, Ethernet cable, and power supply.
 - Ability to update the board's QSPI boot firmware from U-Boot (or Vivado/JTAG)
   when the XSA/PL design changes. The QSPI `BOOT.bin` must be built from the
-  same XSA as the Linux DTB/bitstream (`mpsoc_bootbin <target>`); an old QSPI
+  same XSA as the Linux DTB/bitstream (`bootbin <target>`); an old QSPI
   firmware results in a Linux `SError` when PL AXI peripherals are probed.
 - `sudo` access on the host for package installs and SD/TFTP/NFS setup.
 
 
 ## Optional host validation tools
 
-For host-side `mpsoc_module_test` / `mpsoc_ci` checks (no Vivado/board needed):
+For host-side `module_test` / `ci` checks (no Vivado/board needed):
 
 - `bash`, `python3`, and `g++` (C++17) for metadata, Python, and C++ checks.
-- `ghdl` optionally for module RTL unit simulations (`mpsoc_ci` skips GHDL with
+- `ghdl` optionally for module RTL unit simulations (`ci` skips GHDL with
   a warning if `ghdl` is not installed).

@@ -10,7 +10,7 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - XSA: `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa`
 - PL bitstream: `system.bit` (extracted from the XSA; placed in the `.wic`
   boot partition and the TFTP directory; also embedded in `BOOT.bin`)
-- QSPI boot firmware: `boot.bin` from `mpsoc_bootbin kr260`
+- QSPI boot firmware: `boot.bin` from `bootbin kr260`
   (`FSBL` + `PMUFW` + bitstream + `ATF` + `U-Boot`)
 - U-Boot templates: `boot/cmd.scr` (TFTP kernel/DTB/bitstream + SD root),
   `boot/cmd-nfs.scr` (NFS root). The Yocto boot partition's `boot.scr` is also
@@ -23,7 +23,7 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
   the same `tftpd-hpa` server. Set `MPSOC_TFTP_PATH_PREFIX=""` only if tftpd is
   rooted directly at `/var/lib/tftpboot/Kria_KR260_yocto`.
 - NFS directory: `/srv/nfs/kr260_rootfs`
-- Netboot host setup: `MPSOC_HOST_TFTP_IP=<host-ip> mpsoc_pxe_server kr260`
+- Netboot host setup: `MPSOC_HOST_TFTP_IP=<host-ip> pxe_server kr260`
   (router DHCP for the board; TFTP + NFS services)
 - Board hostname: `k26-smk-kr.local` by default (mDNS via `avahi-daemon` in
   the image). Override with `MPSOC_BOARD_HOST=<hostname-or-ip>` (for example
@@ -48,22 +48,22 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 
 ```bash
 source setupProj.sh
-mpsoc_status kr260
-mpsoc_pl kr260
-mpsoc_build_all kr260
-mpsoc_bootbin kr260
-mpsoc_sd kr260                              # local SD boot from .wic
-mpsoc_boot_status kr260                     # show ready boot artifacts
-mpsoc_boot kr260 local                      # switch card to local SD boot
-mpsoc_boot kr260 netboot                    # switch card to TFTP + NFS root
-mpsoc_kr260_provision kr260                 # one-time first bring-up (old/locked QSPI)
-mpsoc_qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
-mpsoc_board kr260
-mpsoc_hello kr260
-mpsoc_webserver kr260 --open
-mpsoc_webserver_test kr260
-mpsoc_pxe_server kr260                      # one-time host TFTP+NFS setup
-mpsoc_netboot kr260                         # publish + print U-Boot boot steps
+status kr260
+build_pl kr260
+build_all kr260
+bootbin kr260
+sd kr260                              # local SD boot from .wic
+boot_status kr260                     # show ready boot artifacts
+boot kr260 local                      # switch card to local SD boot
+boot kr260 netboot                    # switch card to TFTP + NFS root
+kr260_provision kr260                 # one-time first bring-up (old/locked QSPI)
+qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
+board kr260
+hello kr260
+webserver kr260 --open
+webserver_test kr260
+pxe_server kr260                      # one-time host TFTP+NFS setup
+netboot kr260                         # publish + print U-Boot boot steps
 ```
 
 ## Yocto configuration notes
@@ -71,7 +71,7 @@ mpsoc_netboot kr260                         # publish + print U-Boot boot steps
 The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
 
 - `MACHINE = "k26-smk-kr"`
-- `MPSOC_XSA_PATH` = the local `design_1_wrapper.xsa` built by `mpsoc_pl`
+- `MPSOC_XSA_PATH` = the local `design_1_wrapper.xsa` built by `build_pl`
   (the common `meta-mpsoc` layer's `external-hdf` bbappend overrides the
   machine's default `HDF_URI` to use this file)
 - `INITRAMFS_IMAGE = ""` and `IMAGE_BOOT_FILES` without an initramfs entry.
@@ -82,7 +82,7 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
   partition. The boot script tries to program the PL `system.bit` before booting
   Linux, because the device tree enables the PL AXI nodes and accessing them
   with an unprogrammed/mismatched PL hangs the PS AXI bus. The same bitstream is
-  embedded in the QSPI `BOOT.bin` built by `mpsoc_bootbin`; the matching
+  embedded in the QSPI `BOOT.bin` built by `bootbin`; the matching
   2024.2 FSBL/PMUFW is required because the 2022.1 factory QSPI firmware uses a
   different PS clock plan and causes an `SError` (e.g. `xintc_read` at
   `0x80010000`) when Linux probes PL.
@@ -93,7 +93,7 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
 
    ```bash
    source setupProj.sh
-   mpsoc_build_all kr260
+   build_all kr260
    ```
 
    This builds the PL/XSA, the Yocto image, and `boot.bin` (QSPI boot firmware),
@@ -104,9 +104,9 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
 2. Write the SD/USB `.wic` image (boot files + ext4 rootfs):
 
    ```bash
-   mpsoc_sd kr260                 # SD-local boot from the .wic
-   mpsoc_sd kr260 --netboot       # seed the card to network boot (NFS root)
-   mpsoc_sd kr260 --update-boot   # update boot.scr only on an existing card
+   sd kr260                 # SD-local boot from the .wic
+   sd kr260 --netboot       # seed the card to network boot (NFS root)
+   sd kr260 --update-boot   # update boot.scr only on an existing card
    ```
 
 3. Provision the board once with the prompted rescue flow (old/locked QSPI
@@ -121,8 +121,8 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    device tree.
 
    ```bash
-   mpsoc_kr260_provision kr260
-   # or: mpsoc_kr260_provision kr260 /media/$USER/boot
+   kr260_provision kr260
+   # or: kr260_provision kr260 /media/$USER/boot
    ```
 
    The board should then boot Linux to a login prompt (and obtain an IP address).
@@ -136,7 +136,7 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
 5. Run the PL hello-world test from the host:
 
    ```bash
-   mpsoc_hello kr260
+   hello kr260
    ```
 
    Expected: AXI-Lite and AXI-DMA loopback both PASS and `RESULT: PASS`.
@@ -145,8 +145,8 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    one-touch QSPI update instead of provisioning:
 
    ```bash
-   mpsoc_bootbin kr260
-   mpsoc_qspi kr260 /media/$USER/boot
+   bootbin kr260
+   qspi kr260 /media/$USER/boot
    ```
 
 ## Network boot development flow
@@ -155,8 +155,8 @@ To iterate without flashing QSPI or the SD rootfs every time:
 
 ```bash
 export MPSOC_HOST_TFTP_IP=192.168.1.219   # your host's stable IP
-mpsoc_pxe_server kr260                    # prompt-driven tftpd-hpa + NFS setup
-mpsoc_netboot kr260                       # publish artifacts + print boot steps
+pxe_server kr260                    # prompt-driven tftpd-hpa + NFS setup
+netboot kr260                       # publish artifacts + print boot steps
 ```
 
 The board obtains its IP from the router DHCP; the generated `boot.scr` runs
@@ -177,8 +177,8 @@ source 0x20000000
 ```
 
 Or copy the published `boot.scr` (or `boot-sd.scr`) to the FAT boot partition
-and power-cycle. After that, rebuild with `mpsoc_yocto_build kr260` (or
-`mpsoc_build_all kr260`) and power-cycle; no image reflash is needed. Existing
+and power-cycle. After that, rebuild with `yocto_build kr260` (or
+`build_all kr260`) and power-cycle; no image reflash is needed. Existing
 NFS exports are refreshed from the new rootfs tarball after confirmation
 (`MPSOC_NFS_AUTO_REFRESH=0` skips the refresh; `MPSOC_ASSUME_YES=1` automates
 it). QSPI/SD recovery remains unchanged.
@@ -186,7 +186,7 @@ it). QSPI/SD recovery remains unchanged.
 ## QSPI boot firmware update
 
 The QSPI flash must contain a `BOOT.bin` built from the same XSA as the Linux
-DTB/bitstream. Build it with `mpsoc_bootbin kr260`:
+DTB/bitstream. Build it with `bootbin kr260`:
 
 ```text
 ~/kr260_yocto/build/tmp/deploy/images/k26-smk-kr/boot.bin
@@ -198,7 +198,7 @@ The deploy-dir files are symlinks; copy them with `cp -L`. The current
 **One-touch update (recommended):**
 
 ```bash
-mpsoc_qspi kr260 /media/$USER/boot    # boot partition mounted; path can be omitted if label "boot" auto-mounts
+qspi kr260 /media/$USER/boot    # boot partition mounted; path can be omitted if label "boot" auto-mounts
 ```
 
 This copies `Image`, `system.dtb`, `system.bit`, the current `boot.scr`, stages
@@ -216,7 +216,7 @@ is gone.
 2022.1 firmware / locked QSPI flash), run the prompted rescue flow instead:
 
 ```bash
-mpsoc_kr260_provision kr260
+kr260_provision kr260
 ```
 
 It stages a PL-disabled rescue DTB (keeping the Kria QSPI partition table),

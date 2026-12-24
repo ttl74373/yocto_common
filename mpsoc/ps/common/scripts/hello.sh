@@ -16,18 +16,18 @@ mpsoc_board_prompts() {
 >>> Board setup steps for ${MPSOC_TARGET_DESCRIPTION:-${MPSOC_TARGET}}:
 
 1. Flash the SD card:
-     mpsoc_sd ${MPSOC_TARGET}
+     sd ${MPSOC_TARGET}
 
 2. Plug the SD card into the board, connect the serial cable, and connect
    Ethernet. ${MPSOC_ETHERNET_NOTE:-}
 
    Make sure QSPI has a BOOT.bin built from the same XSA (run
-   'mpsoc_bootbin ${MPSOC_TARGET}' and 'mpsoc_qspi ${MPSOC_TARGET} <boot_partition>'
+   'bootbin ${MPSOC_TARGET}' and 'qspi ${MPSOC_TARGET} <boot_partition>'
    once if the board still has old QSPI boot firmware; the first boot flashes
    QSPI automatically and resets).
 
 3. Open a serial console on the host:
-     mpsoc_serial ${MPSOC_TARGET}
+     serial ${MPSOC_TARGET}
    (manual command: sudo minicom -D ${MPSOC_SERIAL_DEV})
 
 4. Power-cycle the board. To interrupt U-Boot, press Enter during boot.
@@ -53,14 +53,14 @@ mpsoc_board_prompts() {
      ssh ${MPSOC_BOARD_USER}@${board_addr}
 
 6. Run the standard PL hello-world self-test:
-     mpsoc_hello ${MPSOC_TARGET}
+     hello ${MPSOC_TARGET}
    (on the board: mpsoc-hello selftest --dma-dev ${MPSOC_DMA_DEV})
 
    Both the AXI-Lite block and the AXI-DMA base are discovered from the
    device tree. Expected output ends with PASS for both tests.
 
 7. Open the my_module register control GUI:
-     mpsoc_webserver ${MPSOC_TARGET} --open
+     webserver ${MPSOC_TARGET} --open
    (or browse to $(mpsoc_webserver_url); the board also runs
    /usr/bin/mpsoc-webserver automatically via mpsoc-webserver.service)
 EOF

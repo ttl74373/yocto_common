@@ -24,7 +24,7 @@ mpsoc_stage_qspi_update() {
   if [ -z "${boot_dir}" ]; then
     boot_dir=$(mpsoc_qspi_find_boot_dir) || {
       mpsoc_err "No mounted FAT boot partition found."
-      mpsoc_err "Mount the card's boot partition, or pass it explicitly: mpsoc_qspi ${MPSOC_TARGET} /path/to/boot"
+      mpsoc_err "Mount the card's boot partition, or pass it explicitly: qspi ${MPSOC_TARGET} /path/to/boot"
       return 1
     }
   fi
@@ -36,7 +36,7 @@ mpsoc_stage_qspi_update() {
   local deploy_dir bootbin bootscr kernel dtb bitstream bitstream_tmp=""
   deploy_dir=$(mpsoc_deploy_dir)
   bootbin=$(mpsoc_try_find_deploy_file "boot.bin") || {
-    mpsoc_warn "boot.bin not found in ${deploy_dir}; building it with mpsoc_bootbin..."
+    mpsoc_warn "boot.bin not found in ${deploy_dir}; building it with bootbin..."
     mpsoc_build_bootbin "${MPSOC_TARGET}" || return 1
     bootbin=$(mpsoc_find_deploy_file "boot.bin") || return 1
   }
@@ -186,7 +186,7 @@ mpsoc_stage_qspi_recovery() {
   local deploy_dir bootbin bootscr kernel dtb bitstream
   deploy_dir=$(mpsoc_deploy_dir)
   bootbin=$(mpsoc_try_find_deploy_file "boot.bin") || {
-    mpsoc_warn "boot.bin not found in ${deploy_dir}; building it with mpsoc_bootbin..."
+    mpsoc_warn "boot.bin not found in ${deploy_dir}; building it with bootbin..."
     mpsoc_build_bootbin "${MPSOC_TARGET}" || return 1
     bootbin=$(mpsoc_find_deploy_file "boot.bin") || return 1
   }

@@ -79,12 +79,12 @@ mpsoc/
 - Refactor `setupProj.sh` into sourceable libs under `mpsoc/ps/common/scripts/`:
   - environment/setup (`DIR_YOCTO_COMMON`, `DIR_MPSOC`, per-target profile, `repo` PATH,
     Xilinx tools detection, host-dependency checks with clear prompts).
-  - target selection (`mpsoc_target <kr260>`) and validation of required tools/files.
+  - target selection (`select_target <target>`) and validation of required tools/files.
   - PL build wrapper (validate Vivado env, build target TCL, verify XSA exists).
   - Yocto step functions (install deps, repo init/sync, configure, bitbake, deploy).
   - boot media functions (SD flash, TFTP, NFS, serial/SSH helpers).
-  - top-level commands: e.g. `mpsoc_build_all <target>`, `mpsoc_pl <target>`,
-    `mpsoc_yocto <target>`, `mpsoc_sd <target>`, `mpsoc_help`; preserve documented
+  - top-level commands: e.g. `build_all <target>`, `build_pl <target>`,
+    `yocto <target>`, `sd <target>`, `help`; preserve documented
     one-word commands where sensible.
 - Make every step idempotent, fail-fast, and quote paths; return non-zero on error;
   avoid hardcoded `/home/randy` and avoid leaking `cd` side effects.
@@ -448,4 +448,4 @@ Starting kernel ...
 ### Tasks
 * describe next steps to get boot to work correctly
 
-                                                                                                                                                                                                          # XSA/PL is already built, so skip mpsoc_pl and repo sync                                              mpsoc_configure kr260                                                                                  mpsoc_yocto_build kr260   # incremental BitBake reuse                                                  mpsoc_bootbin kr260       # rebuild boot.bin from the new XSA 
+                                                                                                                                                                                                          # XSA/PL is already built, so skip build_pl and repo sync                                              configure kr260                                                                                  yocto_build kr260   # incremental BitBake reuse                                                  bootbin kr260       # rebuild boot.bin from the new XSA 

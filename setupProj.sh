@@ -2,7 +2,7 @@
 # Entrypoint for the yocto_common MPSOC build scripts.
 # Usage:
 #   source setupProj.sh
-#   mpsoc_build_all kr260
+#   build_all kr260
 
 if [ -z "${BASH_VERSION:-}" ]; then
   echo "ERROR: source setupProj.sh from bash." >&2
@@ -36,12 +36,12 @@ unset _mpsoc_lib _MPSOC_COMMON_LIB
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   echo "This script is meant to be sourced: source setupProj.sh"
-  echo "Then run: mpsoc_help"
+  echo "Then run: help"
   if [ "$#" -gt 0 ]; then
-    mpsoc_help
+    help
   fi
   exit 0
 fi
 
-mpsoc_log ">>> yocto_common loaded. Targets: $(mpsoc_list_targets | tr '\n' ' ')"
-mpsoc_log "    Run 'mpsoc_help' for commands (or 'mpsoc_build_all kr260')."
+mpsoc_log ">>> yocto_common loaded. Targets: $(list_targets | tr '\n' ' ')"
+mpsoc_log "    Run 'help' for commands (or 'build_all kr260')."

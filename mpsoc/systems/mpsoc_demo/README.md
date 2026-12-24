@@ -23,9 +23,9 @@ Useful commands:
 
 ```bash
 source setupProj.sh
-mpsoc_validate kr260
-mpsoc_module_test my_module
-mpsoc_system_build mpsoc_demo kr260
-mpsoc_system_test mpsoc_demo kr260
-mpsoc_ci kr260
+validate kr260
+module_test my_module
+system_build mpsoc_demo kr260
+system_test mpsoc_demo kr260
+ci kr260
 ```

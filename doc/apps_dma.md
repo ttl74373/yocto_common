@@ -46,9 +46,9 @@ master path through PS `S_AXI_HP0_FPD`.
 
 ```bash
 source setupProj.sh
-mpsoc_hello kr260
+hello kr260
 # if the board uses a different/DHCP address:
-MPSOC_BOARD_IP=192.168.1.170 mpsoc_hello kr260
+MPSOC_BOARD_IP=192.168.1.170 hello kr260
 ```
 
 This SSHes to the board and runs the installed self-test; AXI-Lite and DMA

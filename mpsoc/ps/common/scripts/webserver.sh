@@ -14,7 +14,7 @@ mpsoc_webserver_run() {
       --open) open_browser=1 ;;
       -h|--help)
         cat <<'EOF'
-Usage: mpsoc_webserver [target] [--restart] [--open]
+Usage: webserver [target] [--restart] [--open]
 
 Print the my_module register GUI URL for the board.
   --restart   Restart mpsoc-webserver.service on the board over SSH first

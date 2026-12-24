@@ -3,8 +3,8 @@ mpsoc_boot_help() {
 Boot method helper (QSPI, SD card, and network boot)
 
 Usage:
-  mpsoc_boot <target> <mode> [device|boot_dir]
-  mpsoc_boot_status [target]
+  boot <target> <mode> [device|boot_dir]
+  boot_status [target]
 
 Modes:
   local          Switch/update an existing SD/USB card to local SD boot
@@ -16,7 +16,7 @@ Modes:
 
 For local/netboot/netboot-sd the optional device argument (or MPSOC_SD_DEV)
 is the SD/USB card; only boot.scr on the card is updated (no .wic rewrite).
-Use mpsoc_sd <target> [--local|--netboot|--netboot-sd] to write a fresh .wic.
+Use sd <target> [--local|--netboot|--netboot-sd] to write a fresh .wic.
 EOF
 }
 
@@ -57,10 +57,10 @@ mpsoc_boot_status_run() {
   mpsoc_log "  QSPI firmware:       $(mpsoc_boot_file_state "${netboot_dir}/${MPSOC_BOOTBIN_NAME:-boot.bin}")"
   mpsoc_log ""
   mpsoc_log "Switch boot modes:"
-  mpsoc_log "  Offline SD:    mpsoc_boot ${MPSOC_TARGET} local [device]"
-  mpsoc_log "  Netboot NFS:   mpsoc_boot ${MPSOC_TARGET} netboot [device]"
-  mpsoc_log "  Netboot SD:    mpsoc_boot ${MPSOC_TARGET} netboot-sd [device]"
-  mpsoc_log "  QSPI update:   mpsoc_boot ${MPSOC_TARGET} qspi [boot_dir]"
+  mpsoc_log "  Offline SD:    boot ${MPSOC_TARGET} local [device]"
+  mpsoc_log "  Netboot NFS:   boot ${MPSOC_TARGET} netboot [device]"
+  mpsoc_log "  Netboot SD:    boot ${MPSOC_TARGET} netboot-sd [device]"
+  mpsoc_log "  QSPI update:   boot ${MPSOC_TARGET} qspi [boot_dir]"
   mpsoc_log "  See also: doc/boot.md"
 }
 
@@ -82,7 +82,7 @@ mpsoc_boot_card_mode() {
     netboot_dir=$(mpsoc_netboot_dir)
     if ! mpsoc_publish_local_boot_scr "${netboot_dir}"; then
       mpsoc_err "Local SD boot script not found in $(mpsoc_deploy_dir)."
-      mpsoc_err "Build the image with 'mpsoc_yocto_build ${MPSOC_TARGET}' first."
+      mpsoc_err "Build the image with 'yocto_build ${MPSOC_TARGET}' first."
       return 1
     fi
     mpsoc_log ">>> Local SD boot script ready: ${netboot_dir}/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"

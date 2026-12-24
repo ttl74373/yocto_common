@@ -52,7 +52,7 @@ MPSOC_SYSTEM_MODULES="${MPSOC_SYSTEM_MODULES:-my_module}"
 (`mpsoc_modules_dir`, `mpsoc_module_dir`, `mpsoc_list_modules`,
 `mpsoc_module_enabled`) and loads `scripts/*.sh` from each enabled module.
 `mpsoc/ps/common/scripts/systems.sh` resolves/loads/validates
-`systems/<name>/system.conf`. `mpsoc_pl` exports
+`systems/<name>/system.conf`. `build_pl` exports
 `MPSOC_MODULES`/`MPSOC_MODULES_DIR` so board Tcl can resolve the enabled
 module's `rtl/` sources. Yocto recipes stay in `meta-mpsoc` as thin packaging
 wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
@@ -77,14 +77,14 @@ wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
 
 ## Test layers and commands
 
-* Unit: `mpsoc_module_test <module>` — metadata validation, GHDL simulation,
+* Unit: `module_test <module>` — metadata validation, GHDL simulation,
   module Python tests, and C++ compile checks.
-* System: `mpsoc_validate [target]` (contracts + composition + board-leakage
-  checks), `mpsoc_system_build <system> [target]`, and
-  `mpsoc_system_test <system> [target]` (runs `MPSOC_SYSTEM_TEST_COMMANDS`).
-* Board: existing `mpsoc_hello`, `mpsoc_<module>`, `mpsoc_webserver*`, and boot
+* System: `validate [target]` (contracts + composition + board-leakage
+  checks), `system_build <system> [target]`, and
+  `system_test <system> [target]` (runs `MPSOC_SYSTEM_TEST_COMMANDS`).
+* Board: existing `hello`, `my_module`, `webserver*`, and boot
   checks.
-* CI: `mpsoc_ci [target]` runs shell syntax checks, Python host tests, all
+* CI: `ci [target]` runs shell syntax checks, Python host tests, all
   module tests, system app compiles, and validation without needing Vivado or
   a board.
 
@@ -105,5 +105,5 @@ wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
    Yocto recipe(s) for module SW under `meta-mpsoc`.
 4. Add module package names to `IMAGE_INSTALL` (or a target fragment) and a
    `main.sh` wrapper for the module host command.
-5. Verify in order: `mpsoc_module_test <new_name>`, `mpsoc_validate <target>`,
-   `mpsoc_ci <target>`, PL build, Yocto build, boot, then `mpsoc_system_test`.
+5. Verify in order: `module_test <new_name>`, `validate <target>`,
+   `ci <target>`, PL build, Yocto build, boot, then `system_test`.

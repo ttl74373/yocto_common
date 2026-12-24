@@ -3,7 +3,7 @@
 mpsoc_module_test_run() {
   local module="${1:-}"
   if [ -z "${module}" ]; then
-    mpsoc_err "Usage: mpsoc_module_test <module>"
+    mpsoc_err "Usage: module_test <module>"
     return 2
   fi
   local module_dir
@@ -96,7 +96,7 @@ mpsoc_system_build_run() {
   local system="${1:-}"
   local target="${2:-}"
   if [ -z "${system}" ]; then
-    mpsoc_err "Usage: mpsoc_system_build <system> [target]"
+    mpsoc_err "Usage: system_build <system> [target]"
     return 2
   fi
   if [ -z "${target}" ]; then
@@ -107,14 +107,14 @@ mpsoc_system_build_run() {
   unset MPSOC_MODULES
   mpsoc_load_system "${system}" || return 1
   mpsoc_validate_system "${system}" || return 1
-  mpsoc_build_all "${target}"
+  mpsoc_build_all_run "${target}"
 }
 
 mpsoc_system_test_run() {
   local system="${1:-}"
   local target="${2:-}"
   if [ -z "${system}" ]; then
-    mpsoc_err "Usage: mpsoc_system_test <system> [target]"
+    mpsoc_err "Usage: system_test <system> [target]"
     return 2
   fi
   if [ -z "${target}" ]; then

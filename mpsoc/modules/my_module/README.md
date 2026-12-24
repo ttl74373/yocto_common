@@ -7,7 +7,7 @@ this repo. It demonstrates:
   free-running loadable counter.
 - A device-tree overlay that binds the block to Linux UIO (`uio_pdrv_genirq`).
 - A GHDL testbench and simulation script.
-- A C++ userspace app (`/usr/bin/my_module`) and `mpsoc_my_module` host command.
+- A C++ userspace app (`/usr/bin/my_module`) and `my_module` host command.
 - Python register helpers, tests, and a webserver counter debug section.
 
 `my_module` is the reference PL/PS module you can copy and modify for a new
@@ -41,7 +41,7 @@ Shared PS packaging and build wiring:
 | --- | --- |
 | C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` |
 | UIO modprobe config | `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` |
-| Webserver + GUI | `mpsoc/ps/python/mpsoc_webserver.py`, `mpsoc/ps/python/static/` |
+| Webserver + GUI | `mpsoc/ps/python/webserver.py`, `mpsoc/ps/python/static/` |
 | PL build wiring | `mpsoc/pl/kr260/scripts/syn_par.tcl` |
 | DT overlay wiring | `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend` |
 | Image package list | `mpsoc/ps/common/conf/mpsoc-common.conf.in` |
@@ -105,8 +105,8 @@ When adding a new register:
 6. The Python helper consumes `module.json` at runtime; C++ constants are
    validated against `module.json` by `module_meta.py`. Extend the GHDL
    testbench for any new special read/write behavior.
-7. Run `mpsoc_module_test my_module` (metadata + GHDL + SW tests + C++ compile)
-   and `mpsoc_validate kr260` (contracts + system composition).
+7. Run `module_test my_module` (metadata + GHDL + SW tests + C++ compile)
+   and `validate kr260` (contracts + system composition).
 
 ### Build script and overlay wiring
 
@@ -235,19 +235,19 @@ Run from the host over SSH:
 
 ```bash
 source setupProj.sh
-mpsoc_my_module kr260 --load 0x1000 --iterations 5
+my_module kr260 --load 0x1000 --iterations 5
 ```
 
-`mpsoc/modules/my_module/scripts/my_module.sh` defines `mpsoc_my_module_run`;
+`mpsoc/modules/my_module/scripts/my_module.sh` defines the `my_module` host command;
 `setupProj.sh` sources `modules.sh`, which loads helper scripts for the modules
-enabled by `MPSOC_MODULES`. `main.sh` exposes `mpsoc_my_module`.
+enabled by `MPSOC_MODULES`. `main.sh` exposes `my_module`.
 
 ### Webserver debug section
 
 The shared webserver adds a **Counter register** panel (in addition to the
 full register table):
 
-- `mpsoc_webserver.py`: names/kind for register 8, `counter_index` in `/api/info`,
+- `webserver.py`: names/kind for register 8, `counter_index` in `/api/info`,
   and counter load responses with `loaded` / `loaded_hex` (no exact readback
   match required because the counter keeps counting).
 - `static/index.html`: counter panel with address, current hex/decimal value,
@@ -255,7 +255,7 @@ full register table):
 - `static/app.js`: `updateCounter()`, `loadCounter()`, and refresh/listener wiring.
 - `static/style.css`: `.counter-panel` and `.counter-load-row` styles.
 
-Open it with `mpsoc_webserver kr260 --open` or use the JSON API:
+Open it with `webserver kr260 --open` or use the JSON API:
 
 ```bash
 curl http://<board-ip>:8080/api/registers
@@ -274,28 +274,28 @@ load/increment check plus the existing AXI DMA loopback test.
 
 ```bash
 source setupProj.sh
-mpsoc_status kr260
+status kr260
 
 # RTL simulation (fast check)
 (cd mpsoc/modules/my_module/sim && ./run_ghdl.sh)
 
 # Rebuild PL/XSA and Yocto image/DTB/rootfs
-mpsoc_pl kr260
-mpsoc_configure kr260
-mpsoc_yocto_build kr260
+build_pl kr260
+configure kr260
+yocto_build kr260
 ```
 
 If `/var/lib/tftpboot` is not writable without sudo, set `MPSOC_NETBOOT_DIR` to a
 writable directory served by your TFTP server (or configure sudo) and run
-`mpsoc_deploy kr260`.
+`deploy kr260`.
 
 After booting the board with the new image/DTB/bitstream:
 
 ```bash
-mpsoc_my_module kr260 --load 0x1000 --iterations 5
-mpsoc_hello kr260
-mpsoc_webserver_test kr260
-mpsoc_webserver kr260 --open
+my_module kr260 --load 0x1000 --iterations 5
+hello kr260
+webserver_test kr260
+webserver kr260 --open
 ```
 
 Expected `my_module` output:
@@ -316,9 +316,9 @@ Host-side checks that do not need the board:
 
 ```bash
 source setupProj.sh
-mpsoc_module_test my_module     # metadata + GHDL + module SW tests + C++ compile
-mpsoc_validate kr260            # module contracts + system composition checks
-mpsoc_ci kr260                  # all host-side CI checks
+module_test my_module     # metadata + GHDL + module SW tests + C++ compile
+validate kr260            # module contracts + system composition checks
+ci kr260                  # all host-side CI checks
 ```
 
 ## Modifying this example for a new module
@@ -340,6 +340,6 @@ mpsoc_ci kr260                  # all host-side CI checks
    `sw/` sources, add it to `IMAGE_INSTALL`, and add the host helper under
    `modules/<name>/scripts/` plus a `main.sh` wrapper.
 7. Verify in this order: GHDL simulation, host Python tests/C++ compile, PL
-   build, Yocto build, boot, then `mpsoc_my_module`/`mpsoc_hello`/webserver on
+   build, Yocto build, boot, then `my_module`/`hello`/webserver on
    the board.
 

@@ -67,18 +67,18 @@ PS common:
 - `scripts/sdcard.sh`: safe SD-card device selection and flashing.
 - `scripts/hello.sh`: serial console, board prompts, on-target hello test.
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.
-- `scripts/main.sh`: top-level `mpsoc_*` commands and compatibility aliases.
+- `scripts/main.sh`: canonical unprefixed top-level commands (`build_all`, `build_pl`, `build_ps`, `system_build`, `validate`, `ci`, ...).
 - `scripts/module_meta.py`: module metadata validation and DT overlay generation.
 - `scripts/systems.sh`: system.conf discovery/loading/validation.
-- `scripts/quality.sh`: `mpsoc_module_test`, `mpsoc_validate`, `mpsoc_ci`,
-  `mpsoc_system_build`, and `mpsoc_system_test`.
+- `scripts/quality.sh`: `module_test`, `validate`, `ci`,
+  `system_build`, and `system_test`.
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template
   (renders `@MPSOC_SYSTEM_PACKAGES@` from the selected system).
 - `systems/<system>/sw/app/`: system integration apps/services (for example
   `mpsoc-hello`), which consume module libraries from `modules/<module>/sw/cpp`
   and/or `sw/python`.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver),
+- `python/`: `webserver.py` + `static/` (shared register GUI webserver),
   `module_registry.py` (descriptor discovery), and host tests.
   Module-specific helpers/adapters live in the module's `sw/` tree (for example
   `modules/my_module/sw/python/my_module.py`, which reads `module.json` for register
@@ -104,14 +104,14 @@ Boot chain for the KR260:
 
 1. BootROM loads `boot.bin` from QSPI: FSBL configures the PS clocks and PS-PL
    AXI interface, loads the PL bitstream, and starts PMUFW/ATF/U-Boot (all built
-   from the same XSA by `mpsoc_bootbin`).
+   from the same XSA by `bootbin`).
 2. U-Boot scans boot media for `boot.scr`, `Image`, `system.dtb` (and optionally
    `system.bit` as a fallback). On KR260 the stock U-Boot environment scans USB
    (`usb0`..`usb4`) for `boot.scr`; some targets also scan SD/eMMC. If the boot
-   partition contains `qspi_update.bin` (placed by `mpsoc_qspi`), `boot.scr`
+   partition contains `qspi_update.bin` (placed by `qspi`), `boot.scr`
    first writes it to QSPI, deletes the marker, and resets, so the next boot
    uses the matching firmware. For boards whose old QSPI firmware is locked or
-   mismatched, `mpsoc_kr260_provision` stages a PL-disabled rescue DTB plus
+   mismatched, `kr260_provision` stages a PL-disabled rescue DTB plus
    `flash_unlock`/`flashcp`, boots rescue Linux with the QSPI partition table
    intact, writes `boot.bin` to the writable Image A slot from Linux MTD,
    restores the normal DTB, and resets (power-cycle if old firmware hangs).
@@ -153,7 +153,7 @@ PS board folder:
 ## Target profile mechanism
 
 `source setupProj.sh` loads the common libraries. Any top-level command first
-calls `mpsoc_select_target`, which sources `mpsoc/ps/<target>/profile.sh` and
+calls `select_target`, which sources `mpsoc/ps/<target>/profile.sh` and
 validates required variables. Common code must never mention a board name,
 machine name, or device path directly.
 
@@ -167,7 +167,7 @@ Instead:
 3. It adds `mpsoc/ps/common/meta-mpsoc` to `bblayers.conf` via
    `bitbake-layers add-layer` when needed. That layer's `external-hdf`
    bbappend overrides the machine `HDF_URI` with `file://${MPSOC_XSA_PATH}` so
-   the Yocto build consumes the XSA from `mpsoc_pl`.
+   the Yocto build consumes the XSA from `build_pl`.
 
 ## PL <-> PS contract for hello-world
 
@@ -207,8 +207,8 @@ device-tree node and share the module's register access code
 5. Put the board's AXI-Lite/DMA addresses into the profile; adjust the app only
    if the board needs a different driver/access mechanism.
 6. Add `mpsoc/ps/<board>/README.md` and update `doc/targets.md`.
-7. Validate with `mpsoc_status <board>`, `mpsoc_pl <board>`, Yocto build and boot,
-   then `mpsoc_hello <board>`.
+7. Validate with `status <board>`, `build_pl <board>`, Yocto build and boot,
+   then `hello <board>`.
 
 Common-script rule: before finishing a board port, search for hardcoded target
 names/paths in `mpsoc/ps/common` (for example `grep -R kr260 mpsoc/ps/common`)

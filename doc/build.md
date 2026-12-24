@@ -5,10 +5,10 @@ BOOT.bin -> publish all artifacts to the TFTP/netboot dir):
 
 ```bash
 source setupProj.sh
-mpsoc_build_all kr260
+build_all kr260
 ```
 
-`mpsoc_build_all [target]` runs every step automatically and finishes by
+`build_all [target]` runs every step automatically and finishes by
 publishing the bootable artifacts to `MPSOC_NETBOOT_DIR` (the TFTP dir,
 `/var/lib/tftpboot/Kria_KR260_yocto` by default): kernel, DTB, bitstream,
 boot scripts, rootfs archive, `boot.bin`, and `qspi_update.bin`.
@@ -18,15 +18,15 @@ Products in this repo are split into reusable **modules**
 Each target selects a system in its profile (KR260 selects `mpsoc_demo`).
 Module/system contracts, metadata, overlays, packages, and tests are described
 in `doc/modules.md` and `mpsoc/systems/mpsoc_demo/system.conf`. To build
-explicitly through a named system, use `mpsoc_system_build mpsoc_demo kr260`.
+explicitly through a named system, use `system_build mpsoc_demo kr260`.
 
 Host-side checks (optional, before a long build):
 
 ```bash
 source setupProj.sh
-mpsoc_module_test my_module
-mpsoc_validate kr260
-mpsoc_ci kr260
+module_test my_module
+validate kr260
+ci kr260
 ```
 
 ## Breakdown of steps
@@ -40,8 +40,8 @@ From the repository root, in bash:
 
 ```bash
 source setupProj.sh
-mpsoc_help
-mpsoc_list_targets
+help
+list_targets
 ```
 
 The helper commands live in your current shell. If you open a new terminal,
@@ -50,14 +50,14 @@ source `setupProj.sh` again.
 Select the target and review its resolved paths/settings:
 
 ```bash
-mpsoc_select_target <target>
-mpsoc_status <target>
+select_target <target>
+status <target>
 ```
 
 ### 2. Build the PL and export the XSA
 
 ```bash
-mpsoc_pl <target>
+build_pl <target>
 ```
 
 This enables the Xilinx tools, runs the target's Vivado build under
@@ -73,7 +73,7 @@ See the target PL README for target-specific Vivado/address-map details.
 ### 3. Install host dependencies
 
 ```bash
-mpsoc_deps
+deps
 ```
 
 This installs the Ubuntu packages needed by Yocto/Vivado plus the Google `repo`
@@ -82,7 +82,7 @@ tool, `dtc`, and `mkimage` (`u-boot-tools`). You need `sudo` or root.
 ### 4. Fetch the Yocto source tree
 
 ```bash
-mpsoc_repo <target>
+repo <target>
 ```
 
 This initializes and syncs the target's Xilinx Yocto manifest into
@@ -96,22 +96,22 @@ export MPSOC_YOCTO_DIR=/path/to/yocto-workdir
 ### 5. Configure and build Yocto
 
 ```bash
-mpsoc_configure <target>
-mpsoc_yocto_build <target>
+configure <target>
+yocto_build <target>
 ```
 
-`mpsoc_configure` renders the target/common `local.conf` fragments, injects the
+`configure` renders the target/common `local.conf` fragments, injects the
 selected system's `MPSOC_SYSTEM_PACKAGES` into `IMAGE_INSTALL`, adds the
 `meta-mpsoc` layer (thin recipes for module/system sources, `mpsoc-dma`, the
 boot script that programs the PL bitstream, the bitstream extraction from the
 XSA, and the `virtual/bitstream` provider for `BOOT.bin`), and wires the target
-XSA into the build. `mpsoc_yocto_build` runs the target's BitBake image (for example
+XSA into the build. `yocto_build` runs the target's BitBake image (for example
 `core-image-minimal`). A clean build can take 1.5 to 4 hours.
 
 ### 5a. Build the QSPI boot firmware (`BOOT.bin`)
 
 ```bash
-mpsoc_bootbin <target>
+bootbin <target>
 ```
 
 This builds `xilinx-bootbin`, which packages FSBL, PMUFW, the same PL bitstream,
@@ -128,10 +128,10 @@ The boot script writes the staged image to the Image A slot at
 `MPSOC_QSPI_UPDATE_OFFSET` (default `0x200000`) with size
 `MPSOC_QSPI_ERASE_SIZE` (default `0xd00000`, 13 MiB), leaving the locked
 regions untouched. Deploy-dir artifacts are symlinks, so copy them with `cp -L`
-(or let `mpsoc_qspi <target> [boot_dir]` copy everything, stage
+(or let `qspi <target> [boot_dir]` copy everything, stage
 `qspi_update.bin` for the one-touch QSPI auto-update, sync, and offer to
 unmount the partition). If the old QSPI firmware causes `sf erase` to fail, use
-`mpsoc_kr260_provision <target> [boot_dir]`: it stages a PL-disabled rescue DTB
+`kr260_provision <target> [boot_dir]`: it stages a PL-disabled rescue DTB
 that keeps the QSPI partition table plus mtd-utils, drives the serial console
 to write `boot.bin` to the Image A partition (`/dev/mtd5`) from Linux, restores
 the new DTB, and power-cycles (software reboot on the old 2022.1 firmware can
@@ -147,28 +147,28 @@ hosttools (or set `MPSOC_TAR_BIN=/path/to/tar` to choose one yourself).
 If a build hits a stale `linux-libc-headers` or pseudo state issue, use:
 
 ```bash
-MPSOC_CLEAN_HEADERS=1 mpsoc_yocto_build <target>
+MPSOC_CLEAN_HEADERS=1 yocto_build <target>
 ```
 
 ### 6. Publish boot files (TFTP / netboot)
 
-A successful `mpsoc_yocto_build` automatically publishes the build artifacts to
+A successful `yocto_build` automatically publishes the build artifacts to
 the target's network-boot directory:
 
 - `Image`, `system.dtb`, `system.bit`
 - `boot.scr` (NFS root), `boot-sd.scr` (TFTP + SD root), and `boot-local.scr`
   (local SD boot script from the Yocto deploy dir)
 - `rootfs.tar.gz` (rootfs tarball)
-- `boot.bin` and `qspi_update.bin` when `mpsoc_bootbin` has been run (staged
+- `boot.bin` and `qspi_update.bin` when `bootbin` has been run (staged
   only; QSPI is never written automatically)
 
 To publish manually or after rebuilding only one artifact:
 
 ```bash
-mpsoc_deploy <target>          # alias of mpsoc_netboot_publish
-mpsoc_netboot <target>         # publish and print board U-Boot boot steps
-mpsoc_boot_status <target>     # show which boot artifacts are ready
-mpsoc_boot <target> <mode>     # switch boot mode (local|netboot|netboot-sd|qspi)
+deploy <target>          # publish artifacts (internal netboot publish helper)
+netboot <target>         # publish and print board U-Boot boot steps
+boot_status <target>     # show which boot artifacts are ready
+boot <target> <mode>     # switch boot mode (local|netboot|netboot-sd|qspi)
 ```
 
 See [Boot options](boot.md) for the boot-mode overview and transition steps.
@@ -187,13 +187,13 @@ router DHCP, configures `tftpd-hpa`, sets up `nfs-kernel-server`, and publishes
 artifacts):
 
 ```bash
-MPSOC_HOST_TFTP_IP=<host-static-ip> mpsoc_pxe_server <target>
+MPSOC_HOST_TFTP_IP=<host-static-ip> pxe_server <target>
 ```
 
 If the NFS export directory already exists, later builds refresh it
 automatically after a confirmation prompt. Set `MPSOC_NFS_AUTO_REFRESH=0` to
 skip that prompt/refresh, or `MPSOC_ASSUME_YES=1` to automate it. NFS export
-alone can also be set up with `mpsoc_nfs <target>`.
+alone can also be set up with `nfs <target>`.
 
 The target network-boot directory can be overridden with `MPSOC_NETBOOT_DIR`;
 `MPSOC_HOST_TFTP_IP` must be the host's stable address (static or router DHCP
@@ -221,7 +221,7 @@ Network boot on the board (after initial QSPI/SD bring-up):
 ### 7. Flash the SD card
 
 ```bash
-mpsoc_sd <target>
+sd <target>
 ```
 
 The command lists block devices, asks for the SD card device, checks that it is
@@ -230,21 +230,21 @@ partitions, writes the `.wic` image, and syncs. The `.wic` boot partition
 contains `Image`, `system.dtb`, `system.bit`, and `boot.scr`; U-Boot runs
 `boot.scr`, which attempts to program the PL bitstream before starting the
 kernel. Remember that QSPI must also contain a matching `boot.bin` built by
-`mpsoc_bootbin` (see step 5a and `doc/setup.md` step 5).
+`bootbin` (see step 5a and `doc/setup.md` step 5).
 
 For non-interactive use (be very careful with the device name):
 
 ```bash
-MPSOC_SD_DEV=/dev/sdX MPSOC_ASSUME_YES=1 mpsoc_sd <target>
+MPSOC_SD_DEV=/dev/sdX MPSOC_ASSUME_YES=1 sd <target>
 ```
 
-If you are setting up a card for network boot, have `mpsoc_sd` install the
+If you are setting up a card for network boot, have `sd` install the
 published netboot script on the card's boot partition instead of the `.wic`
 default:
 
 ```bash
-mpsoc_sd <target> --netboot      # NFS root boot.scr (+ boot-sd.scr fallback)
-mpsoc_sd <target> --netboot-sd   # TFTP + SD root boot.scr
+sd <target> --netboot      # NFS root boot.scr (+ boot-sd.scr fallback)
+sd <target> --netboot-sd   # TFTP + SD root boot.scr
 ```
 
 This writes the `.wic` as usual, then mounts the card's FAT boot partition and
@@ -254,8 +254,8 @@ copies the selected script as `boot.scr`. The default (no flag) keeps the
 To update only the boot script on an already-flashed card (no `.wic` rewrite):
 
 ```bash
-mpsoc_sd <target> --update-boot          # implies --netboot
-mpsoc_sd <target> --update-boot --netboot-sd
+sd <target> --update-boot          # implies --netboot
+sd <target> --update-boot --netboot-sd
 ```
 
 ### 8. Load and boot on the target board
@@ -265,19 +265,19 @@ device, boot switches/scripts, and whether TFTP/NFS is used). For a new board,
 stage the QSPI update marker on the boot partition before booting:
 
 ```bash
-mpsoc_qspi <target> /media/$USER/boot
+qspi <target> /media/$USER/boot
 ```
 
 The general flow is:
 
 1. Insert the flashed SD card (or USB boot media) into the board; if
-   `mpsoc_qspi` staged `qspi_update.bin`, the first boot updates QSPI and resets
+   `qspi` staged `qspi_update.bin`, the first boot updates QSPI and resets
    automatically.
 2. Connect serial and Ethernet to the board.
 3. Open the serial console:
 
    ```bash
-   mpsoc_serial <target>
+   serial <target>
    # or manually, using the serial device from the target README:
    sudo minicom -D /dev/ttyUSBx
    ```
@@ -288,9 +288,9 @@ The general flow is:
 5. Wait for Linux to boot and log in over serial or SSH (see the target README
    for the default IP/user). SSH is `root` with a blank password (press Enter;
    Dropbear runs with `-B`). If the board uses DHCP, use its actual address,
-   e.g. `MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260`.
+   e.g. `MPSOC_BOARD_IP=192.168.1.179 hello kr260`.
 
-Run `mpsoc_board <target>` at any time to print an ELI5 checklist with the
+Run `board <target>` at any time to print an ELI5 checklist with the
 target's configured serial, network, and boot settings.
 
 ### 9. Test the hello-world app on the board
@@ -298,9 +298,9 @@ target's configured serial, network, and boot settings.
 From the host, once the board is booted and reachable over SSH:
 
 ```bash
-mpsoc_hello <target>
+hello <target>
 # or, if the board is at a non-default/DHCP address:
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello <target>
+MPSOC_BOARD_IP=192.168.1.179 hello <target>
 ```
 
 This SSHes to `root@<MPSOC_BOARD_IP>` (profile default `192.168.0.50`) and
@@ -312,9 +312,9 @@ DMA addresses are discovered from the device tree. The app checks:
 
 Expected final line: `RESULT: PASS`.
 
-For the complete composed test flow, `mpsoc_system_test mpsoc_demo <target>`
+For the complete composed test flow, `system_test mpsoc_demo <target>`
 runs the system's configured on-board test commands from `system.conf`
-(currently `mpsoc_hello_run` and `mpsoc_my_module_run`).
+(currently `hello` and `my_module`).
 
 ### 9b. Control the registers from the webserver GUI
 
@@ -322,12 +322,12 @@ The image includes `mpsoc-webserver` and starts it on port 8080. Open
 `http://<board-ip>:8080/` or run:
 
 ```bash
-mpsoc_webserver <target>
-MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
+webserver <target>
+MPSOC_BOARD_IP=192.168.1.179 webserver kr260 --open
 ```
 
 The GUI reads and writes the `my_module` AXI-Lite registers; use
-`mpsoc_webserver_test <target>` to run the command-line write/read/verify test
+`webserver_test <target>` to run the command-line write/read/verify test
 over SSH.
 
 To SSH in and run it locally on the board:

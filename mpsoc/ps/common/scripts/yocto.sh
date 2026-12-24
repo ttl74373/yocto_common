@@ -133,7 +133,7 @@ mpsoc_configure_yocto() {
     return 1
   fi
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'mpsoc_repo_init_sync ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'repo ${MPSOC_TARGET}' first."
     return 1
   fi
 
@@ -216,7 +216,7 @@ mpsoc_build_bootbin() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'mpsoc_repo_init_sync ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'repo ${MPSOC_TARGET}' first."
     return 1
   fi
 

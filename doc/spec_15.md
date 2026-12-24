@@ -184,16 +184,16 @@ move. Moving board folders can be a later phase if still desired.
   * GHDL: `(cd mpsoc/modules/my_module/sim && ./run_ghdl.sh)`
   * Compile C++ app from its new module path with
     `g++ -std=c++17 -O2 -Wall -Wextra ...`.
-  * `source setupProj.sh && mpsoc_status kr260`
-  * `mpsoc_pl kr260` (or dry-run/inspect Tcl resolves new RTL path)
-  * `mpsoc_configure kr260 && mpsoc_yocto_build kr260`
+  * `source setupProj.sh && status kr260`
+  * `build_pl kr260` (or dry-run/inspect Tcl resolves new RTL path)
+  * `configure kr260 && yocto_build kr260`
   * Verify the device-tree bbappend finds the module overlay and the image
     includes module packages.
 * On-board validation:
   * boot updated image/DTB/bitstream,
-  * `mpsoc_my_module kr260 --load 0x1000 --iterations 5`,
-  * `mpsoc_hello kr260`,
-  * `mpsoc_webserver_test kr260` / `mpsoc_webserver kr260 --open`.
+  * `my_module kr260 --load 0x1000 --iterations 5`,
+  * `hello kr260`,
+  * `webserver_test kr260` / `webserver kr260 --open`.
 
 ### Risks / notes
 
@@ -257,7 +257,7 @@ append to
   board folder anyway.
 * More merge conflicts if multiple people touch the same board directory during
   bring-up.
-* Board profiles are sourced by `mpsoc_select_target`; moving them needs extra
+* Board profiles are sourced by `select_target`; moving them needs extra
   path resolution work with no functional gain during module migration.
 
 **Recommendation:** keep board folders split in this change; revisit after the
@@ -522,7 +522,7 @@ this repo than `systems/`.
   (`images/<design>/<pcb_rev>/...`).
 * In this repo, "image" already means generated build artifacts: Yocto `.wic`
   images, kernel `Image`, boot images, and bitstream images. A source directory
-  called `images/` would be confusing alongside `mpsoc_yocto_build`,
+  called `images/` would be confusing alongside `yocto_build`,
   `IMAGE_INSTALL`, and `MPSOC_IMAGE_NAME`.
 * The proposed concept is broader than an FPGA image: it owns PL composition,
   DT overlay composition, and the integrating PS software/tests. `systems/`
@@ -570,11 +570,11 @@ shared contract instead of duplicated knowledge:
 
 3. **Unified commands per product.**
    Add commands such as:
-   * `mpsoc_module_test <module>` — GHDL sim + host Python/C++ tests + metadata
+   * `module_test <module>` — GHDL sim + host Python/C++ tests + metadata
      consistency checks.
-   * `mpsoc_system_build <system> <target>` — PL build, DT/Yocto generation,
+   * `system_build <system> <target>` — PL build, DT/Yocto generation,
      deploy.
-   * `mpsoc_system_test <system> <target>` — on-board integration tests.
+   * `system_test <system> <target>` — on-board integration tests.
    Users should not need to know which step is PS vs PL; tooling can still
    invoke Vivado/Yocto underneath.
 
@@ -613,7 +613,7 @@ shared contract instead of duplicated knowledge:
    named consistently so a failure points to the right layer.
 
 **Highest-leverage next step:** module metadata/register-map source of truth plus
-a `mpsoc_module_test` command; that directly enforces the unified ownership model
+a `module_test` command; that directly enforces the unified ownership model
 and prevents PS/PL drift.
 
 
@@ -629,8 +629,8 @@ Implemented the recommendations above:
    clock; base/size come from board profile (`MPSOC_AXI_LITE_BASE/SIZE`) and
    clock from `MPSOC_PL_CLOCK_HZ`; `my_module.dtso` is generated and marked
    generated.
-3. **Unified commands**: added `mpsoc_module_test`, `mpsoc_system_build`,
-   `mpsoc_system_test`, `mpsoc_validate`, and `mpsoc_ci`.
+3. **Unified commands**: added `module_test`, `system_build`,
+   `system_test`, `validate`, and `ci`.
 4. **system.conf driven**: `mpsoc_demo/system.conf` now carries modules,
    version requirements, DT overlays, packages, test commands, and owner.
    `mpsoc-common.conf.in` renders `@MPSOC_SYSTEM_PACKAGES@` into
@@ -642,16 +642,16 @@ Implemented the recommendations above:
    adapter is metadata-driven.
 7. **Ownership**: `owner` in `module.json` and `MPSOC_SYSTEM_OWNER` in
    `system.conf` (validated); one README per module/system; board-leakage check
-   in `mpsoc_validate`.
-8. **Host CI**: `mpsoc_ci` runs bash syntax, Python tests, GHDL module tests,
+   in `validate`.
+8. **Host CI**: `ci` runs bash syntax, Python tests, GHDL module tests,
    C++ compile checks, metadata/system validation, and board-leakage checks.
-9. **Test layers**: module unit tests via `mpsoc_module_test`; system tests
-   via `mpsoc_system_test`; board checks remain `mpsoc_hello`/module/webserver
+9. **Test layers**: module unit tests via `module_test`; system tests
+   via `system_test`; board checks remain `hello`/module/webserver
    commands; documented in `doc/modules.md`.
 
 ### Validation of the implementation
 
-* `mpsoc_ci kr260` passes: bash syntax checks, 14 Python unit tests, module
+* `ci kr260` passes: bash syntax checks, 14 Python unit tests, module
   metadata validation + GHDL simulation + module SW test + C++ compile,
   system app compile, system composition validation, and board-leakage check.
 * Rendered `mpsoc-common.conf.in` confirms `@MPSOC_SYSTEM_PACKAGES@` expands to
@@ -729,13 +729,22 @@ Implemented the recommended library split:
 * Yocto recipes (`my-module`, `mpsoc-hello`, `mpsoc-webserver`) updated for the
   new paths; `module_meta.py` validates required module files, C++ library
   constants, and system app use of the module header.
-* `mpsoc_module_test` compiles the module library and thin app; `mpsoc_ci`
+* `module_test` compiles the module library and thin app; `ci`
   compiles system apps against module libraries.
 * Docs updated (`modules/my_module/README.md`, `doc/modules.md`,
   `doc/architecture.md`, `doc/apps_webserver.md`, `doc/repository_layout.md`).
-* Validated with `mpsoc_ci kr260` (all checks pass).
+* Validated with `ci kr260` (all checks pass).
 
 ### Overview
 * in doc/build.md
 add back at the top, the simple setupProj.sh, and single mpmc_build_all command
 * updates scripts so that mpmc_build_all builds all steps from end to end, putting files in tftp dir at end
+
+
+### Overview
+* Refactor build commands in this hierarchy
+  * build_all
+    * build_pl
+    * build_ps
+* mpmc_build_pl and mpmc_build_ps should be runnable standalone
+* figure out where to put all existing mpmc_ commands with respect to these, and remove the mpmc_ prefix

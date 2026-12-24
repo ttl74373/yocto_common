@@ -2,7 +2,7 @@
 
 Vivado PL scripts for the AMD/Xilinx Kria KR260.
 
-- Entry script: `scripts/build_targets.tcl` (run via `mpsoc_pl kr260` or
+- Entry script: `scripts/build_targets.tcl` (run via `build_pl kr260` or
   `scripts/build.sh`).
 - Design script: `scripts/syn_par.tcl`.
 - Module AXI-Lite register RTL:
