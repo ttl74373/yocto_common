@@ -1,6 +1,7 @@
 # Modules
 
-A module is a function containing both ps and pl portions
+* A module is a reusable function that contains both ps and pl sources
+* my_module is an example
 
 ```text
 mpsoc/modules/my_module/
