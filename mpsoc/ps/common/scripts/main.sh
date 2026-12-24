@@ -30,6 +30,9 @@ Hardware / test:
   mpsoc_serial [target]           Open minicom on the target serial port
   mpsoc_board [target]            Print ELI5 board setup steps
   mpsoc_hello [target]            Run mpsoc-hello selftest on the board over SSH
+  mpsoc_webserver [target]        Show/open the example_vhdl_module register GUI URL
+  mpsoc_webserver_restart [tgt]   Restart mpsoc-webserver.service on the board
+  mpsoc_webserver_test [target]   Run the register write/read/verify test over SSH
 
 Environment overrides:
   MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
@@ -43,6 +46,7 @@ Examples:
   source setupProj.sh
   mpsoc_build_all kr260
   mpsoc_hello kr260
+  mpsoc_webserver kr260 --open
 EOF
 }
 
@@ -63,6 +67,8 @@ mpsoc_status() {
   mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
   mpsoc_log "Serial device: ${MPSOC_SERIAL_DEV}"
   mpsoc_log "AXI-Lite base: ${MPSOC_AXI_LITE_BASE}"
+  mpsoc_log "AXI-Lite regs: ${MPSOC_AXI_LITE_REG_COUNT:-8}"
+  mpsoc_log "Webserver:     $(mpsoc_webserver_url)"
   mpsoc_log "DMA base:      ${MPSOC_DMA_BASE}"
   mpsoc_log "DMA device:    ${MPSOC_DMA_DEV}"
 }
@@ -104,6 +110,9 @@ mpsoc_nfs() { mpsoc_nfs_setup "$@"; }
 mpsoc_serial() { mpsoc_serial_console "$@"; }
 mpsoc_board() { mpsoc_board_prompts "$@"; }
 mpsoc_hello() { mpsoc_hello_run "$@"; }
+mpsoc_webserver() { mpsoc_webserver_run "$@"; }
+mpsoc_webserver_restart() { mpsoc_webserver_restart_run "$@"; }
+mpsoc_webserver_test() { mpsoc_webserver_test_run "$@"; }
 
 # Backward-compatible command aliases from the earlier setupProj.sh flow.
 build_kria_kr260_boardaware3() { mpsoc_pl_build "${1:-kr260}"; }

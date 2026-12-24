@@ -26,7 +26,8 @@
 | Serial | `/dev/ttyUSB1` |
 | Ethernet port quirk | Use the lower-right port; upper port did not work in testing |
 | Boot media quirk | New U-Boot scans USB (`usb0`..`usb4`) on KR260 for `boot.scr`; update QSPI `boot.bin` from the same XSA (`mpsoc_qspi kr260` stages a one-touch `qspi_update.bin` written to the Image A slot) or Linux panics with SError in `xintc_read` |
-| AXI-Lite regs | `0x80020000` (`mpsoc_axi_regs`) |
+| AXI-Lite regs | `0x80020000` (`example_vhdl_module`) |
+| Register GUI | `http://<board-ip>:8080/` (`mpsoc-webserver.service`) |
 | AXI DMA control | `0x80030000` |
 | DMA device | `/dev/mpsoc_dma` |
 

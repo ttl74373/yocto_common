@@ -4,14 +4,15 @@
 setupProj.sh                  Thin entrypoint to source (loads helpers)
 mpsoc/
   pl/
-    common/                   Shared RTL/build conventions (mpsoc_axi_regs.v)
+    common/                   Shared RTL/build conventions (example_vhdl_module.vhd)
     <target>/                 Target Vivado scripts (builds XSA)
   ps/
     common/                   Shared scripts, config templates, Yocto layer + apps
       scripts/                Build/deploy/SD/NFS/serial/hello helpers
       conf/                   Common local.conf fragment template
       apps/                   mpsoc-hello C++ app and mpsoc-dma kernel module
-      meta-mpsoc/             Yocto layer: app/module, bitstream, boot.scr, BOOT.bin
+      meta-mpsoc/             Yocto layer: app/module/webserver, bitstream, boot.scr, BOOT.bin
+    python/                   example_vhdl_module DT/register helper, Python test, webserver GUI
     <target>/                 Target profile, config fragment, U-Boot scripts
 doc/
   setup.md                    ELI5 build/boot/test walkthrough

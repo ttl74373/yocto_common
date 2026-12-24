@@ -54,8 +54,10 @@ What this does:
 The design includes:
 
 - Existing KR260 PS + GPIO + interrupt controller setup.
-- `mpsoc_axi_regs` AXI-Lite register block at `0x80020000` (magic register plus
-  seven scratch registers for the software write/read/verify test).
+- `example_vhdl_module` VHDL AXI-Lite register block at `0x80020000` (magic
+  register plus seven scratch registers for the software write/read/verify
+  test and webserver GUI). The XSA-generated device tree exposes this node to
+  Linux automatically.
 - AXI DMA in simple mode at `0x80030000`, MM2S -> stream loopback -> S2MM,
   using AXI-MM through PS `S_AXI_HP0_FPD`.
 
@@ -124,6 +126,7 @@ take 1.5 to 4 hours. The image includes:
 - Python 3, `devmem2`, NFS utilities, `mtd-utils` (for QSPI flash recovery)
 - `mpsoc-hello` (AXI-Lite and AXI-DMA test app)
 - `mpsoc-dma` kernel module (autoloaded, creates `/dev/mpsoc_dma`)
+- `mpsoc-webserver` (register GUI on port 8080 plus `test-example-vhdl-module`)
 
 If a build hits the known `pseudo/tar` issue on a newer host (`unknown base
 path for fd 4` / `Cannot mkdir: Bad address`), the script automatically
@@ -364,6 +367,41 @@ PASS: AXI-DMA stream loopback write/read/verify
 RESULT: PASS
 ```
 
+## 8b. Control the AXI-Lite registers from a browser
+
+The image starts `mpsoc-webserver.service` automatically on port 8080. Open:
+
+```text
+http://<board-ip>:8080/
+```
+
+or from the host:
+
+```bash
+MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
+```
+
+The GUI lists every register of `example_vhdl_module` with its offset,
+address, current value, and a write box. Register 0 is the read-only magic
+value (`0x4D50534F`); writable registers update the PL immediately and show the
+readback value. The server discovers the base address and register count from
+the `example_vhdl_module` node in `/proc/device-tree`.
+
+Other helpers and on-board commands:
+
+```bash
+mpsoc_webserver_restart kr260          # restart the systemd service over SSH
+mpsoc_webserver_test kr260             # run the register write/read/verify test
+ssh root@<board-ip> test-example-vhdl-module
+ssh root@<board-ip> "systemctl status mpsoc-webserver"
+```
+
+For local GUI testing on the host without hardware:
+
+```bash
+python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
+```
+
 ## 9. Optional: NFS root filesystem
 
 For faster development you can mount the root filesystem over NFS instead of SD:
@@ -410,7 +448,7 @@ safe to repeat.
 
 - Run `mpsoc_pl kr260` and check the Vivado log.
 - Check the Tcl console output for missing IPs (`axi_dma`, `xlconcat`, module
-  `mpsoc_axi_regs`) or address assignment warnings.
+  `example_vhdl_module`) or address assignment warnings.
 
 ### Yocto fails fetching or building
 

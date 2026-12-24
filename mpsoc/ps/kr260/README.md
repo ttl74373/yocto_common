@@ -5,7 +5,7 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - Machine: `k26-smk-kr`
 - Yocto manifest: `rel-v2024.2`
 - Image: `core-image-minimal` (with SSH, Python 3, NFS utilities, `mpsoc-hello`,
-  and `mpsoc-dma` added by the config fragment)
+  `mpsoc-dma`, and `mpsoc-webserver` added by the config fragment)
 - PL scripts: `mpsoc/pl/kr260/scripts/`
 - XSA: `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa`
 - PL bitstream: `system.bit` (extracted from the XSA; placed in the `.wic`
@@ -31,7 +31,8 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 | --- | --- | --- |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `mpsoc_axi_regs` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C) |
+| `example_vhdl_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C); DT node auto-generated from the XSA |
+| Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service` controls the `example_vhdl_module` registers |
 | AXI DMA | `0x80030000` | Simple mode, 64-bit MM/stream, MM2S -> S2MM loopback |
 
 ## Common commands
@@ -47,6 +48,8 @@ mpsoc_kr260_provision kr260                 # one-time first bring-up (old/locke
 mpsoc_qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
 mpsoc_board kr260
 MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260
+MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
+MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver_test kr260
 ```
 
 ## Yocto configuration notes
