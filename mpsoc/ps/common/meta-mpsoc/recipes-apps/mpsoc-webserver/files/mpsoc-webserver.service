@@ -1,0 +1,13 @@
+[Unit]
+Description=example_vhdl_module AXI-Lite register webserver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/mpsoc-webserver --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

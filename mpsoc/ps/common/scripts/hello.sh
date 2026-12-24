@@ -55,6 +55,11 @@ mpsoc_board_prompts() {
    (on the board: mpsoc-hello selftest --reg-base ${MPSOC_AXI_LITE_BASE} --dma-dev ${MPSOC_DMA_DEV})
 
    Expected output ends with PASS for both AXI-Lite and AXI-DMA loopback.
+
+7. Open the example_vhdl_module register control GUI:
+     mpsoc_webserver ${MPSOC_TARGET} --open
+   (or browse to $(mpsoc_webserver_url); the board also runs
+   /usr/bin/mpsoc-webserver automatically via mpsoc-webserver.service)
 EOF
 }
 

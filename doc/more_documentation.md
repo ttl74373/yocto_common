@@ -5,4 +5,5 @@
 - [doc/architecture.md](architecture.md) — common vs target layout, PL<->PS
   contract, and how to add a board.
 - [doc/targets.md](targets.md) — target quick reference and board checklist.
+- [doc/apps.md](apps.md) — index of the example applications and tests.
 - [mpsoc/ps/kr260/README.md](../mpsoc/ps/kr260/README.md) — KR260-specific setup.

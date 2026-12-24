@@ -218,6 +218,20 @@ target's AXI-Lite and DMA settings. The app checks:
 
 Expected final line: `RESULT: PASS`.
 
+### 9b. Control the registers from the webserver GUI
+
+The image includes `mpsoc-webserver` and starts it on port 8080. Open
+`http://<board-ip>:8080/` or run:
+
+```bash
+mpsoc_webserver <target>
+MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
+```
+
+The GUI reads and writes the `example_vhdl_module` AXI-Lite registers; use
+`mpsoc_webserver_test <target>` to run the command-line write/read/verify test
+over SSH.
+
 To SSH in and run it locally on the board:
 
 ```bash

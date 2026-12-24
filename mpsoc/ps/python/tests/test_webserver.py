@@ -1,0 +1,197 @@
+import json
+import os
+import struct
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+PYTHON_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PYTHON_DIR))
+
+from example_vhdl_module import (  # noqa: E402
+    DEFAULT_REG_COUNT,
+    MAGIC,
+    RegisterError,
+    discover_register_block,
+    format_hex,
+    make_register_bank,
+    parse_register_value,
+    selftest,
+)
+from mpsoc_webserver import make_server  # noqa: E402
+
+
+def _write_prop(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+class ExampleVhdlModuleTests(unittest.TestCase):
+    def test_parse_register_value(self):
+        self.assertEqual(parse_register_value("0x1234abcd"), 0x1234ABCD)
+        self.assertEqual(parse_register_value("42"), 42)
+        self.assertEqual(parse_register_value(0xFFFFFFFF), 0xFFFFFFFF)
+        with self.assertRaises(ValueError):
+            parse_register_value("nope")
+        with self.assertRaises(ValueError):
+            parse_register_value("0x100000000")
+        with self.assertRaises(ValueError):
+            parse_register_value(True)
+
+    def test_discover_register_block_from_device_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bus = root / "pl-bus"
+            node = bus / "example_vhdl_module@80020000"
+            _write_prop(bus / "#address-cells", struct.pack(">I", 2))
+            _write_prop(bus / "#size-cells", struct.pack(">I", 2))
+            _write_prop(node / "compatible", b"xlnx,example-vhdl-module-1.0\x00")
+            _write_prop(
+                node / "reg",
+                struct.pack(">IIII", 0, 0x80020000, 0, 0x10000),
+            )
+            _write_prop(node / "xlnx,num-regs", struct.pack(">I", 6))
+
+            info = discover_register_block(root)
+            self.assertEqual(info.base, 0x80020000)
+            self.assertEqual(info.size, 0x10000)
+            self.assertEqual(info.count, 6)
+            self.assertEqual(info.node_path, node)
+            self.assertIn("xlnx,example-vhdl-module-1.0", info.compatible)
+
+    def test_discover_register_block_supports_legacy_node(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bus = root / "pl-bus"
+            node = bus / "mpsoc_axi_regs@80020000"
+            _write_prop(bus / "#address-cells", struct.pack(">I", 1))
+            _write_prop(bus / "#size-cells", struct.pack(">I", 1))
+            _write_prop(node / "compatible", b"xlnx,mpsoc-axi-regs-1.0\x00")
+            _write_prop(node / "reg", struct.pack(">II", 0x80020000, 0x10000))
+
+            info = discover_register_block(root)
+            self.assertEqual(info.base, 0x80020000)
+            self.assertEqual(info.count, DEFAULT_REG_COUNT)
+
+    def test_discover_register_block_fails_without_node(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RegisterError):
+                discover_register_block(tmp)
+
+    def test_simulated_selftest(self):
+        bank, _info = make_register_bank(simulate=True)
+        failures = selftest(bank)
+        self.assertEqual(failures, [])
+        self.assertEqual(bank.read(0), MAGIC)
+        self.assertEqual(format_hex(MAGIC), "0x4d50534f")
+
+    def test_simulated_register_0_read_only(self):
+        bank, _info = make_register_bank(simulate=True)
+        with self.assertRaises(RegisterError):
+            bank.write(0, 0x12345678)
+
+
+class WebserverTests(unittest.TestCase):
+    def setUp(self):
+        self.server, self.state = make_server("127.0.0.1", 0, simulate=True)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        self.state.bank.close()
+
+    def _request(self, path, *, method="GET", body=None):
+        data = None
+        headers = {}
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=data,
+            headers=headers,
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, response.headers, response.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.headers, exc.read()
+
+    def test_serves_gui_assets(self):
+        status, headers, body = self._request("/")
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers["Content-Type"])
+        self.assertIn(b"example_vhdl_module", body)
+
+        status, headers, _body = self._request("/static/app.js")
+        self.assertEqual(status, 200)
+        self.assertIn("javascript", headers["Content-Type"])
+
+        status, _headers, body = self._request("/static/style.css")
+        self.assertEqual(status, 200)
+        self.assertIn(b"--accent", body)
+
+    def test_info_and_register_listing(self):
+        status, _headers, body = self._request("/api/info")
+        self.assertEqual(status, 200)
+        info = json.loads(body)
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["base_hex"], "0x80020000")
+        self.assertEqual(info["count"], DEFAULT_REG_COUNT)
+        self.assertTrue(info["magic_ok"])
+
+        status, _headers, body = self._request("/api/registers")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertEqual(len(payload["registers"]), DEFAULT_REG_COUNT)
+        self.assertFalse(payload["registers"][0]["writable"])
+        self.assertTrue(payload["registers"][1]["writable"])
+        self.assertEqual(payload["registers"][0]["value_hex"], "0x4d50534f")
+
+    def test_write_and_readback_register(self):
+        status, _headers, body = self._request(
+            "/api/registers/3", method="POST", body={"value": "0x1234abcd"}
+        )
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["register"]["value_hex"], "0x1234abcd")
+
+        status, _headers, body = self._request("/api/registers")
+        regs = json.loads(body)["registers"]
+        self.assertEqual(regs[3]["value_hex"], "0x1234abcd")
+
+    def test_rejects_readonly_and_bad_input(self):
+        status, _headers, body = self._request(
+            "/api/registers/0", method="POST", body={"value": 1}
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(json.loads(body)["ok"])
+
+        status, _headers, body = self._request(
+            "/api/registers/1", method="POST", body={"value": "not-a-number"}
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(json.loads(body)["ok"])
+
+        status, _headers, _body = self._request(
+            "/api/registers/8", method="POST", body={"value": 1}
+        )
+        self.assertEqual(status, 400)
+
+    def test_blocks_static_path_traversal(self):
+        status, _headers, _body = self._request("/static/../mpsoc_webserver.py")
+        self.assertEqual(status, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

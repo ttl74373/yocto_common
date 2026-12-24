@@ -147,13 +147,21 @@ for header in (
     "interrupt-controller@80010000 {",
     "dma@80030000 {",
     "gpio@80000000 {",
-    "mpsoc_axi_regs@80020000 {",
 ):
     idx = text.find(header)
     if idx < 0:
         raise SystemExit("node not found in DTB: " + header)
     brace = text.index("{", idx)
     text = text[:brace + 1] + '\n\t\tstatus = "disabled";' + text[brace + 1:]
+
+for header in (
+    "example_vhdl_module@80020000 {",
+    "mpsoc_axi_regs@80020000 {",
+):
+    idx = text.find(header)
+    if idx >= 0:
+        brace = text.index("{", idx)
+        text = text[:brace + 1] + '\n\t\tstatus = "disabled";' + text[brace + 1:]
 
 open(path, "w").write(text)
 PY
