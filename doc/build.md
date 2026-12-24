@@ -130,7 +130,8 @@ A successful `mpsoc_yocto_build` automatically publishes the build artifacts to
 the target's network-boot directory:
 
 - `Image`, `system.dtb`, `system.bit`
-- `boot.scr` (NFS root) and `boot-sd.scr` (SD root fallback)
+- `boot.scr` (NFS root), `boot-sd.scr` (TFTP + SD root), and `boot-local.scr`
+  (local SD boot script from the Yocto deploy dir)
 - `rootfs.tar.gz` (rootfs tarball)
 - `boot.bin` and `qspi_update.bin` when `mpsoc_bootbin` has been run (staged
   only; QSPI is never written automatically)
@@ -140,7 +141,11 @@ To publish manually or after rebuilding only one artifact:
 ```bash
 mpsoc_deploy <target>          # alias of mpsoc_netboot_publish
 mpsoc_netboot <target>         # publish and print board U-Boot boot steps
+mpsoc_boot_status <target>     # show which boot artifacts are ready
+mpsoc_boot <target> <mode>     # switch boot mode (local|netboot|netboot-sd|qspi)
 ```
+
+See [Boot options](boot.md) for the boot-mode overview and transition steps.
 
 The directory is `MPSOC_NETBOOT_DIR`, which defaults to `MPSOC_TFTP_DIR`
 (`/var/lib/tftpboot/Kria_KR260_yocto` on KR260). This allows sharing one

@@ -271,13 +271,20 @@ FAT boot partition and replaces `boot.scr` with the published script:
 
 ```bash
 mpsoc_sd kr260 --netboot
+mpsoc_sd kr260 --netboot-sd
 ```
 
 To refresh the boot script on an existing card without rewriting the `.wic`:
 
 ```bash
 mpsoc_sd kr260 --update-boot          # installs published NFS boot.scr
+mpsoc_sd kr260 --update-boot --netboot-sd   # TFTP + SD root
+mpsoc_sd kr260 --update-boot --local        # back to local SD boot
 ```
+
+`mpsoc_boot kr260 <local|netboot|netboot-sd|qspi>` wraps publishing and
+switching boot modes; see [Boot options](boot.md) for the full comparison and
+transition guide.
 
 ## 7. Deploy TFTP boot files and boot the board
 

@@ -1,29 +1,43 @@
 mpsoc_sd_flash() {
-  local target="${1:-}" boot_mode="wic" boot_only=0
-  shift || true
+  local target="" boot_mode="wic" boot_only=0 dev_arg=""
+  if [ -n "${1:-}" ] && [ "${1#-}" = "$1" ]; then
+    target="$1"
+    shift
+  fi
   while [ "$#" -gt 0 ]; do
     case "$1" in
+      --local|--sd) boot_mode="local" ;;
       --netboot) boot_mode="nfs" ;;
       --netboot-sd) boot_mode="sd" ;;
       --wic|--no-netboot) boot_mode="wic" ;;
       --update-boot) boot_only=1 ;;
       -h|--help)
         cat <<'EOF'
-Usage: mpsoc_sd [target] [--netboot | --netboot-sd | --wic] [--update-boot]
+Usage: mpsoc_sd [target] [device] [--local | --netboot | --netboot-sd | --wic] [--update-boot]
 
 Flash the target .wic image to an SD/USB device, or update only its boot script.
   --wic          Use the boot.scr inside the .wic (default, SD-local boot)
+  --local, --sd  Install the published local SD boot script (boot-local.scr)
   --netboot      Install the published NFS-root network boot script
   --netboot-sd   Install the published TFTP + SD-root script
   --update-boot  Do not write the .wic; mount the existing card boot partition
                  and update boot.scr only (implies --netboot unless another
                  mode is given)
+
+The device can also be set with MPSOC_SD_DEV=/dev/sdX or entered at the prompt.
 EOF
         return 0
         ;;
-      *)
+      -*)
         mpsoc_err "Unknown option: $1"
         return 2
+        ;;
+      *)
+        if [ -n "${dev_arg}" ]; then
+          mpsoc_err "Unexpected argument: $1"
+          return 2
+        fi
+        dev_arg="$1"
         ;;
     esac
     shift
@@ -46,19 +60,24 @@ EOF
       boot_script_src="${netboot_dir}/${MPSOC_BOOT_SCR_NAME}"
       alt_script_src="${netboot_dir}/${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr}"
       alt_script_name="${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr}"
-    else
+    elif [ "${boot_mode}" = "sd" ]; then
       boot_script_src="${netboot_dir}/${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr}"
       alt_script_src="${netboot_dir}/${MPSOC_BOOT_SCR_NAME}"
       alt_script_name="boot-nfs.scr"
+    else
+      boot_script_src="${netboot_dir}/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"
+      if [ ! -f "${boot_script_src}" ]; then
+        boot_script_src=$(mpsoc_try_find_deploy_file "boot.scr") || true
+      fi
     fi
-    if [ ! -f "${boot_script_src}" ]; then
-      mpsoc_err "Netboot script not found: ${boot_script_src}"
-      mpsoc_err "Run 'mpsoc_netboot ${MPSOC_TARGET}' first to publish it."
+    if [ -z "${boot_script_src}" ] || [ ! -f "${boot_script_src}" ]; then
+      mpsoc_err "Boot script not found for mode '${boot_mode}' in ${netboot_dir}"
+      mpsoc_err "Run 'mpsoc_netboot ${MPSOC_TARGET}' or 'mpsoc_deploy ${MPSOC_TARGET}' first to publish it."
       return 1
     fi
   fi
 
-  local dev="${MPSOC_SD_DEV:-}"
+  local dev="${MPSOC_SD_DEV:-${dev_arg}}"
   if [ -z "${dev}" ]; then
     if [ ! -t 0 ]; then
       mpsoc_err "Set MPSOC_SD_DEV=/dev/sdX for non-interactive SD flashing."
@@ -123,7 +142,7 @@ EOF
   fi
 
   if [ "${boot_mode}" != "wic" ]; then
-    mpsoc_log ">>> Installing netboot boot script (${boot_script_src}) on the card boot partition..."
+    mpsoc_log ">>> Installing ${boot_mode} boot script (${boot_script_src}) on the card boot partition..."
     mpsoc_sudo partprobe "${real_dev}" >/dev/null 2>&1 || \
       mpsoc_sudo blockdev --rereadpt "${real_dev}" >/dev/null 2>&1 || true
     local tries=0 boot_part=""

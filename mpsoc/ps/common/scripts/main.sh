@@ -17,12 +17,14 @@ Build:
   mpsoc_yocto [target]            Configure + build Yocto
   mpsoc_build_all [target]        PL -> deps -> repo -> Yocto -> BOOT.bin -> TFTP deploy
 
-Deploy:
+Deploy / boot:
   mpsoc_deploy [target]           Publish all netboot artifacts to TFTP/netboot dir
   mpsoc_netboot [target]          Publish netboot artifacts and print U-Boot boot steps
   mpsoc_pxe_server [target]       Prompted TFTP+NFS host setup plus artifact publish
+  mpsoc_boot_status [target]      Show which QSPI/SD/netboot artifacts are ready
+  mpsoc_boot <target> <mode>      Switch boot mode: local|netboot|netboot-sd|qspi
   mpsoc_boot_scr [target]         Generate boot.scr from the target cmd.scr
-  mpsoc_sd [target] [--netboot|--netboot-sd] [--update-boot]
+  mpsoc_sd [target] [--local|--netboot|--netboot-sd] [--update-boot]
                                   Flash .wic and/or update boot.scr on the card
   mpsoc_qspi [target] [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
   mpsoc_kr260_provision [target] [boot_dir]
@@ -67,6 +69,7 @@ mpsoc_status() {
   mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"
   mpsoc_log "TFTP dir:      ${MPSOC_TFTP_DIR}"
   mpsoc_log "Netboot dir:   $(mpsoc_netboot_dir)"
+  mpsoc_log "Local SD scr:  $(mpsoc_netboot_dir)/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"
   mpsoc_log "Host TFTP IP:  ${MPSOC_HOST_TFTP_IP}"
   mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR} (auto refresh: ${MPSOC_NFS_AUTO_REFRESH:-1})"
   mpsoc_log "Board host:    ${MPSOC_BOARD_HOST}"
@@ -111,6 +114,8 @@ mpsoc_deploy() { mpsoc_deploy_tftp "$@"; }
 mpsoc_netboot() { mpsoc_netboot_run "$@"; }
 mpsoc_pxe_server() { mpsoc_pxe_server_setup "$@"; }
 mpsoc_boot_scr() { mpsoc_build_boot_scr "$@"; }
+mpsoc_boot() { mpsoc_boot_run "$@"; }
+mpsoc_boot_status() { mpsoc_boot_status_run "$@"; }
 mpsoc_sd() { mpsoc_sd_flash "$@"; }
 mpsoc_qspi() { mpsoc_stage_qspi_update "$@"; }
 mpsoc_kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }

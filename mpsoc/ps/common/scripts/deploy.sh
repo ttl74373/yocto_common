@@ -126,6 +126,13 @@ mpsoc_nfs_refresh_export() {
   mpsoc_log ">>> NFS root refreshed: ${export_dir}"
 }
 
+mpsoc_publish_local_boot_scr() {
+  local netboot_dir="${1:-$(mpsoc_netboot_dir)}"
+  local local_src=""
+  local_src=$(mpsoc_try_find_deploy_file "boot.scr") || return 1
+  mpsoc_publish_file "${local_src}" "${netboot_dir}/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"
+}
+
 mpsoc_netboot_publish() {
   mpsoc_select_target "${1:-}" || return 1
   local deploy_dir kernel dtb bitstream bitstream_tmp="" netboot_dir rootfs="" bootbin=""
@@ -178,6 +185,14 @@ mpsoc_netboot_publish() {
   rm -f "${boot_scr}"
 
   if [ "${copy_failed}" = "0" ]; then
+    if mpsoc_publish_local_boot_scr "${netboot_dir}"; then
+      :
+    else
+      mpsoc_warn "Yocto deploy boot.scr not found in ${deploy_dir}; local SD boot script not published."
+    fi
+  fi
+
+  if [ "${copy_failed}" = "0" ]; then
     if rootfs=$(mpsoc_find_rootfs_archive); then
       mpsoc_publish_file "${rootfs}" "${netboot_dir}/${MPSOC_ROOTFS_ARCHIVE_NAME:-rootfs.tar.gz}" || copy_failed=1
     else
@@ -203,7 +218,10 @@ mpsoc_netboot_publish() {
 
   mpsoc_log ">>> Published to ${netboot_dir}:"
   mpsoc_log "    ${MPSOC_KERNEL_IMAGE_NAME}, ${MPSOC_DTB_NAME}, ${MPSOC_BITSTREAM_NAME}"
-  mpsoc_log "    ${MPSOC_BOOT_SCR_NAME} (NFS root), ${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr} (SD root fallback)"
+  mpsoc_log "    ${MPSOC_BOOT_SCR_NAME} (NFS root), ${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr} (TFTP + SD root)"
+  if [ -f "${netboot_dir}/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}" ]; then
+    mpsoc_log "    ${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr} (local SD boot)"
+  fi
   if [ -f "${netboot_dir}/${MPSOC_ROOTFS_ARCHIVE_NAME:-rootfs.tar.gz}" ]; then
     mpsoc_log "    ${MPSOC_ROOTFS_ARCHIVE_NAME:-rootfs.tar.gz}"
   fi
@@ -325,7 +343,8 @@ mpsoc_netboot_instructions() {
     TFTP/server IP:     ${MPSOC_HOST_TFTP_IP}  (override with MPSOC_HOST_TFTP_IP)
     NFS export:         ${MPSOC_NFS_EXPORT_DIR}
     Board addressing:   router DHCP (U-Boot script runs 'dhcp'; BootROM/U-Boot still comes from QSPI/SD)
-    SD root boot script: ${netboot_dir}/${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr}
+    Local SD boot script: ${netboot_dir}/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}
+    TFTP + SD root script: ${netboot_dir}/${MPSOC_BOOT_SCR_SD_NAME:-boot-sd.scr}
     NFS root boot script: ${netboot_dir}/${MPSOC_BOOT_SCR_NAME}
 
 Manual U-Boot network boot (interrupt U-Boot with Enter during boot):
