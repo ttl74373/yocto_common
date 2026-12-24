@@ -189,11 +189,14 @@ my_module@80020000 {     /* node name: type@unit-address */
 * A device-tree match table is the list of `compatible` strings a driver advertises to the kernel's platform/OF matching code. When the kernel creates/probes a device-tree node at boot, it compares the node's `compatible` property against each driver's match table; a match runs the driver's `probe()` function. For `uio_pdrv_genirq` that table is filled at module load from the `of_id` module parameter rather than being hard-coded to one built-in string; without `options uio_pdrv_genirq of_id=generic-uio` the table is empty, so the driver never matches our `compatible = ..., "generic-uio"` node and no `/dev/uioN` appears.
 * The recipe exists to ship `/etc/modprobe.d/uio_pdrv_genirq.conf` with that option and make it part of the image (it contains no kernel C code); `mpsoc-common.conf.in` then pulls in the `kernel-module-uio-pdrv-genirq` package and autoloads `uio_pdrv_genirq`.
 * Its scope is global, not per-module: once `uio_pdrv_genirq` is configured with `of_id=generic-uio`, that one recipe/option works for `my_module` and any future PL module that uses `compatible = ..., "generic-uio"` in its DT node. Each module gets its own `/dev/uioN` and is distinguished by its `linux,uio-name` property; only if a future module uses a different UIO driver (or a compatible string other than `generic-uio`) would you need a different recipe/module option.
-* Create the recipe file at `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/mpsoc-uio_1.0.bb` (recipe filename is `<package>_<version>.bb`) and the config file at `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/files/uio_pdrv_genirq.conf` containing:
+* Create **two files** under `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/`.
+* `files/uio_pdrv_genirq.conf`: the modprobe config (plain text; no BitBake syntax) containing the module option:
 
 ```text
 options uio_pdrv_genirq of_id=generic-uio
 ```
+
+* `mpsoc-uio_1.0.bb` (recipe filename is `<package>_<version>.bb`): the BitBake recipe that copies the config file into the image; its contents are:
 
 ```bitbake
 SUMMARY = "UIO configuration for my_module"
