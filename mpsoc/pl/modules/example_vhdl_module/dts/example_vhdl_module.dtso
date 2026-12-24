@@ -1,5 +1,5 @@
-/dts-v1/;
-/plugin/;
+/dts-v1/;                                             /* Device-tree source format version 1 */
+/plugin/;                                             /* Declare this file as an overlay */
 
 /*
  * Device-tree overlay for the shared example_vhdl_module AXI4-Lite block.
@@ -14,19 +14,19 @@
  * future device-tree flow does not auto-generate it. Keep xlnx,num-regs in
  * sync with the NUM_REGS constant in example_vhdl_module.vhd.
  */
-/ {
-    fragment@0 {
-        target-path = "/pl-bus";
+/ {                                                   /* Root of the overlay tree */
+    fragment@0 {                                      /* First (only) overlay fragment */
+        target-path = "/pl-bus";                      /* Apply overlay under /pl-bus in the base DTB */
 
-        __overlay__ {
-            #address-cells = <2>;
-            #size-cells = <2>;
+        __overlay__ {                                 /* Nodes and properties added to the target */
+            #address-cells = <2>;                     /* Child reg addresses use 2 cells (64-bit) */
+            #size-cells = <2>;                        /* Child reg sizes use 2 cells (64-bit) */
 
-            example_vhdl_module@80020000 {
-                compatible = "xlnx,example-vhdl-module-1.0";
-                reg = <0x00 0x80020000 0x00 0x10000>;
-                xlnx,num-regs = <8>;
-            };
-        };
-    };
-};
+            example_vhdl_module@80020000 {            /* AXI-Lite register block node at 0x80020000 */
+                compatible = "xlnx,example-vhdl-module-1.0"; /* Match design-specific tooling/driver */
+                reg = <0x00 0x80020000 0x00 0x10000>; /* Base address 0x80020000, size 64 KiB */
+                xlnx,num-regs = <8>;                  /* Register count (magic + 7 scratch regs) */
+            };                                        /* End example_vhdl_module node */
+        };                                            /* End __overlay__ */
+    };                                                /* End fragment@0 */
+};                                                    /* End overlay root */
