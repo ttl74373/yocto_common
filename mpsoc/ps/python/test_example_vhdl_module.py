@@ -51,19 +51,9 @@ def main(argv: list[str] | None = None) -> int:
         help="leave test patterns in the writable registers",
     )
     parser.add_argument(
-        "--uio-dev",
-        default=None,
-        help="explicit UIO device path (e.g. /dev/uio0); default: find by name",
-    )
-    parser.add_argument(
-        "--devmem",
-        action="store_true",
-        help="use /dev/mem instead of the UIO device (debug fallback)",
-    )
-    parser.add_argument(
         "--simulate",
         action="store_true",
-        help="use an in-memory register block instead of hardware",
+        help="use an in-memory register block instead of /dev/mem",
     )
     args = parser.parse_args(argv)
 
@@ -73,8 +63,6 @@ def main(argv: list[str] | None = None) -> int:
             dt_root=args.device_tree,
             count=args.count,
             simulate=args.simulate,
-            use_uio=not args.devmem,
-            uio_device=args.uio_dev,
         )
     except (RegisterError, ValueError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
@@ -85,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"device tree node: {info.node_path}")
         print(
             f"base={format_hex(info.base)} count={bank.count} "
-            f"backend={bank.backend_name} (reg0 magic={format_hex(MAGIC)})"
+            f"(reg0 magic={format_hex(MAGIC)})"
         )
         failures = selftest(bank, restore=not args.no_restore)
     except RegisterError as exc:
@@ -99,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAIL: {failure}", file=sys.stderr)
         print("RESULT: FAIL")
         return 1
-    print(f"PASS: AXI-Lite register block verified ({bank.count} registers, including counter)")
+    print(f"PASS: {bank.count - 1} writable AXI-Lite registers verified")
     print("RESULT: PASS")
     return 0
 

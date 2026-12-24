@@ -17,7 +17,6 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from example_vhdl_module import (
-    COUNTER_INDEX,
     DEFAULT_DT_ROOT,
     DEFAULT_REG_COUNT,
     MAGIC,
@@ -26,8 +25,6 @@ from example_vhdl_module import (
     format_hex,
     make_register_bank,
     parse_register_value,
-    register_kind,
-    register_name,
 )
 
 STATIC_DIR = Path(__file__).resolve().with_name("static")
@@ -56,8 +53,7 @@ class WebServerState:
             "offset": index * 4,
             "address": self.base + index * 4,
             "address_hex": format_hex(self.base + index * 4),
-            "name": register_name(index),
-            "kind": register_kind(index),
+            "name": "ID" if index == 0 else f"REG{index}",
             "writable": writable,
             "value": value,
             "value_hex": format_hex(value),
@@ -70,7 +66,6 @@ class WebServerState:
             "base": self.base,
             "base_hex": format_hex(self.base),
             "count": self.bank.count,
-            "counter_index": COUNTER_INDEX,
             "magic": MAGIC,
             "magic_hex": format_hex(MAGIC),
             "magic_read": magic,
@@ -222,17 +217,6 @@ class RegisterRequestHandler(BaseHTTPRequestHandler):
             return
 
         payload = self.state.register_json(index, readback)
-        if index == COUNTER_INDEX:
-            self._send_json(
-                HTTPStatus.OK,
-                {
-                    "ok": True,
-                    "loaded": value,
-                    "loaded_hex": format_hex(value),
-                    "register": payload,
-                },
-            )
-            return
         if readback != value:
             self._send_json(
                 HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -297,8 +281,6 @@ def make_server(
     dt_root: str | os.PathLike[str] = DEFAULT_DT_ROOT,
     count: int | None = None,
     simulate: bool = False,
-    use_uio: bool = True,
-    uio_device: str | os.PathLike[str] | None = None,
     static_dir: Path | None = None,
 ) -> tuple[ThreadingHTTPServer, WebServerState]:
     bank, info = make_register_bank(
@@ -306,16 +288,10 @@ def make_server(
         dt_root=dt_root,
         count=count,
         simulate=simulate,
-        use_uio=use_uio,
-        uio_device=uio_device,
     )
-    if simulate:
-        source = "simulated"
-    else:
-        dt_source = (
-            f"device-tree:{info.node_path}" if info.node_path is not None else "override"
-        )
-        source = f"{bank.backend_name} ({dt_source})"
+    source = "simulated" if simulate else (
+        f"device-tree:{info.node_path}" if info.node_path is not None else "override"
+    )
     state = WebServerState(
         bank,
         info.base,
@@ -367,19 +343,9 @@ def main(argv: list[str] | None = None) -> int:
         help=f"number of 32-bit registers (default: {DEFAULT_REG_COUNT})",
     )
     parser.add_argument(
-        "--uio-dev",
-        default=None,
-        help="explicit UIO device path (e.g. /dev/uio0); default: find by name",
-    )
-    parser.add_argument(
-        "--devmem",
-        action="store_true",
-        help="use /dev/mem instead of the UIO device (debug fallback)",
-    )
-    parser.add_argument(
         "--simulate",
         action="store_true",
-        help="use an in-memory register block instead of hardware",
+        help="use an in-memory register block instead of /dev/mem",
     )
     args = parser.parse_args(argv)
 
@@ -391,8 +357,6 @@ def main(argv: list[str] | None = None) -> int:
             dt_root=args.device_tree,
             count=args.count,
             simulate=args.simulate,
-            use_uio=not args.devmem,
-            uio_device=args.uio_dev,
         )
     except (RegisterError, OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

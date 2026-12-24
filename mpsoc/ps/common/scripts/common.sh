@@ -266,7 +266,7 @@ mpsoc_load_target() {
   : "${MPSOC_SERIAL_DEV:=/dev/ttyUSB3}"
   : "${MPSOC_BOARD_USER:=root}"
   : "${MPSOC_AXI_LITE_BASE:=0x80020000}"
-  : "${MPSOC_AXI_LITE_REG_COUNT:=9}"
+  : "${MPSOC_AXI_LITE_REG_COUNT:=8}"
   : "${MPSOC_DMA_BASE:=0x80030000}"
   : "${MPSOC_DMA_DEV:=/dev/mpsoc_dma}"
   : "${MPSOC_WEBSERVER_PORT:=8080}"

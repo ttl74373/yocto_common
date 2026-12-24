@@ -36,28 +36,21 @@ PS common:
   generation, TFTP/NFS server setup, and NFS root refresh.
 - `scripts/sdcard.sh`: safe SD-card device selection and flashing.
 - `scripts/hello.sh`: serial console, board prompts, on-target hello test.
-- `scripts/counter.sh`: host SSH helper for the `mpsoc-counter` example app.
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.
 - `scripts/main.sh`: top-level `mpsoc_*` commands and compatibility aliases.
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template.
 - `apps/mpsoc-hello/mpsoc-hello.cpp`: standard C++ hardware self-test app.
-- `apps/mpsoc-counter/mpsoc-counter.cpp`: tutorial C++ app that loads and polls
-  the `example_vhdl_module` counter register.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `python/`: `example_vhdl_module.py` (UIO device discovery/mapping plus
-  device-tree metadata and `/dev/mem` debug fallback),
+- `python/`: `example_vhdl_module.py` (device-tree discovery + `/dev/mem` access),
   `test_example_vhdl_module.py` (write/read/verify test), and
   `mpsoc_webserver.py` + `static/` (register GUI webserver).
-- `meta-mpsoc/`: Yocto layer packaging the common apps, kernel modules, and
-  UIO config plus:
-  - `recipes-kernel/mpsoc-uio/`: installs
-    `/etc/modprobe.d/uio_pdrv_genirq.conf` with `of_id=generic-uio`.
+- `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).
   - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the shared
     `example_vhdl_module.dtso` overlay and bundles it into the generated board
-    DTB (adding `xlnx,num-regs`, `generic-uio` compatible / `linux,uio-name`,
-    and providing the register node if the XSA generator does not emit it).
+    DTB (adding `xlnx,num-regs` and providing the register node if the XSA
+    generator does not emit it).
   - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
     bitstream from the XSA as `system.bit`, packages it in `/boot`, and provides
     `virtual/bitstream` (installing `download-${MACHINE}.bit` in the recipe
@@ -145,24 +138,22 @@ For KR260 the contract between PL and software is:
 | PL bitstream | `system.bit` / `boot.bin` | Extracted from the XSA; embedded in QSPI `boot.bin` and also loadable by `boot.scr` as a fallback |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `example_vhdl_module` | `0x80020000` | AXI-Lite scratch registers + loadable free-running counter at `+0x20` (DT node from the XSA + `example_vhdl_module.dtso` overlay) |
+| `example_vhdl_module` | `0x80020000` | AXI-Lite write/read/verify registers (DT node from the XSA + `example_vhdl_module.dtso` overlay) |
 | Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service`, controls the `example_vhdl_module` registers |
 | AXI DMA S_AXI_LITE | `0x80030000` | DMA control registers |
 | DMA device | `/dev/mpsoc_dma` | Kernel helper for safe DMA loopback |
 | DMA DDR path | PS `S_AXI_HP0_FPD` | DMA MM2S/S2MM memory access |
 
-`uio_pdrv_genirq` binds the `example_vhdl_module` device-tree node via
-`compatible = "generic-uio"` and exposes `/dev/uioN`; `mpsoc-hello`,
-`mpsoc-counter`, `mpsoc-webserver`, and `test-example-vhdl-module` scan
-`/sys/class/uio/uio*/name` for `example_vhdl_module`, mmap the UIO map, and
-still read `xlnx,num-regs` from the device tree. `/dev/mem` remains only as a
-`--devmem` debug fallback. The `mpsoc-dma` kernel module discovers the AXI DMA
-base from the device-tree DMA node before mapping its registers; it uses
-`dma_alloc_coherent` and polls the DMA status registers with a timeout, so no
-extra device-tree interrupt changes are required for the demo. The
-`mpsoc-counter` tutorial app uses the same UIO-based access to load and read
-the counter register. Overrides (`--reg-base`, `--reg-count`, `--base`,
-`--uio-dev`, `--devmem`, `dma_base=...`) remain available for debugging.
+`mpsoc-hello` discovers the AXI-Lite register block from the
+`example_vhdl_module` device-tree node and maps it with `/dev/mem`; the
+`mpsoc-dma` kernel module discovers the AXI DMA base from the device-tree DMA
+node before mapping its registers. The module uses `dma_alloc_coherent` and
+polls the DMA status registers with a timeout, so no extra device-tree
+interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
+`test-example-vhdl-module` script also locate the register block from the
+`example_vhdl_module` device-tree node and share the same `/dev/mem` access
+code (`mpsoc/ps/python/example_vhdl_module.py`). Overrides (`--reg-base`,
+`--reg-count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)
 

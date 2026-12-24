@@ -9,16 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, Sequence
 
-DEFAULT_REG_COUNT = 9
+DEFAULT_REG_COUNT = 8
 DEFAULT_DT_ROOT = "/proc/device-tree"
-DEFAULT_UIO_SYSFS = "/sys/class/uio"
-DEFAULT_DEV_ROOT = "/dev"
 MAGIC = 0x4D50534F
-COUNTER_INDEX = 8
-UIO_NAMES = (
-    "example_vhdl_module",
-    "mpsoc_axi_regs",
-)
 COMPATIBLE_PREFIXES = (
     "xlnx,example-vhdl-module",
     "xlnx,mpsoc-axi-regs",
@@ -52,22 +45,6 @@ class AxiLiteBackend(Protocol):
 
 def format_hex(value: int) -> str:
     return f"0x{value & 0xFFFFFFFF:08x}"
-
-
-def register_name(index: int) -> str:
-    if index == 0:
-        return "ID"
-    if index == COUNTER_INDEX:
-        return "COUNTER"
-    return f"REG{index}"
-
-
-def register_kind(index: int) -> str:
-    if index == 0:
-        return "id"
-    if index == COUNTER_INDEX:
-        return "counter"
-    return "register"
 
 
 def parse_register_value(text: str | int) -> int:
@@ -208,51 +185,10 @@ def discover_register_block(
     )
 
 
-@dataclass(frozen=True)
-class UioDevice:
-    name: str
-    path: Path
-    map_size: int | None = None
-
-
-def _read_uio_map_size(entry: Path) -> int | None:
-    try:
-        text = (entry / "maps" / "map0" / "size").read_text().strip()
-    except OSError:
-        return None
-    try:
-        value = int(text, 0)
-    except ValueError:
-        return None
-    return value if value > 0 else None
-
-
-def find_uio_device(
-    sysfs_root: str | os.PathLike[str] = DEFAULT_UIO_SYSFS,
-    dev_root: str | os.PathLike[str] = DEFAULT_DEV_ROOT,
-) -> UioDevice | None:
-    root = Path(sysfs_root)
-    if not root.is_dir():
-        return None
-    for entry in sorted(root.glob("uio*")):
-        try:
-            name = (entry / "name").read_text().strip()
-        except OSError:
-            continue
-        if not any(name == prefix or name.startswith(prefix) for prefix in UIO_NAMES):
-            continue
-        dev_path = Path(dev_root) / entry.name
-        if not dev_path.exists():
-            continue
-        return UioDevice(name=name, path=dev_path, map_size=_read_uio_map_size(entry))
-    return None
-
-
 class DevMemBackend:
     """mmap /dev/mem backend for accessing the AXI-Lite register block."""
 
     def __init__(self, base: int, size: int = 0x1000):
-        self.name = "devmem"
         self.base = base
         self.size = size
         self._fd: int | None = None
@@ -310,93 +246,24 @@ class DevMemBackend:
         self.close()
 
 
-class UioBackend:
-    """mmap a UIO device (/dev/uioN) map0 for register access."""
-
-    def __init__(self, dev_path: str | os.PathLike[str], size: int = 0x1000):
-        self.dev_path = Path(dev_path)
-        self.name = f"uio:{self.dev_path}"
-        self.size = size
-        self._fd: int | None = None
-        self._map: mmap.mmap | None = None
-
-        page_size = os.sysconf("SC_PAGE_SIZE")
-        map_size = max(size, page_size)
-        try:
-            self._fd = os.open(str(self.dev_path), os.O_RDWR | os.O_SYNC)
-            self._map = mmap.mmap(
-                self._fd,
-                map_size,
-                flags=mmap.MAP_SHARED,
-                prot=mmap.PROT_READ | mmap.PROT_WRITE,
-                offset=0,
-            )
-        except OSError as exc:
-            if self._fd is not None:
-                os.close(self._fd)
-                self._fd = None
-            raise RegisterError(
-                f"cannot map UIO device {self.dev_path}: {exc}"
-            ) from exc
-
-    def _check_offset(self, index: int) -> int:
-        offset = index * 4
-        if offset < 0 or offset + 4 > self.size:
-            raise RegisterError(f"register index {index} is out of range")
-        return offset
-
-    def read(self, index: int) -> int:
-        assert self._map is not None
-        offset = self._check_offset(index)
-        return struct.unpack_from("<I", self._map, offset)[0]
-
-    def write(self, index: int, value: int) -> None:
-        assert self._map is not None
-        offset = self._check_offset(index)
-        struct.pack_into("<I", self._map, offset, value & 0xFFFFFFFF)
-
-    def close(self) -> None:
-        if self._map is not None:
-            self._map.close()
-            self._map = None
-        if self._fd is not None:
-            os.close(self._fd)
-            self._fd = None
-
-    def __enter__(self) -> "UioBackend":
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
-
-
 class SimulatedBackend:
     """In-memory register block for host-side testing and GUI demos."""
 
     def __init__(self, count: int = DEFAULT_REG_COUNT):
         if count < 1:
             raise RegisterError("register count must be at least 1")
-        self.name = "simulated"
         self._regs = [0] * count
         self._regs[0] = MAGIC
-        self._counter = 0
 
     def read(self, index: int) -> int:
         if not 0 <= index < len(self._regs):
             raise RegisterError(f"register index {index} is out of range")
-        if index == COUNTER_INDEX:
-            value = self._counter & 0xFFFFFFFF
-            self._counter = (self._counter + 1) & 0xFFFFFFFF
-            return value
         return self._regs[index]
 
     def write(self, index: int, value: int) -> None:
         if not 0 <= index < len(self._regs):
             raise RegisterError(f"register index {index} is out of range")
         if index == 0:
-            return
-        if index == COUNTER_INDEX:
-            self._counter = value & 0xFFFFFFFF
             return
         self._regs[index] = value & 0xFFFFFFFF
 
@@ -417,7 +284,6 @@ class RegisterBank:
         self.backend = backend
         self.base = base
         self.count = count
-        self.backend_name = getattr(backend, "name", type(backend).__name__)
 
     def read(self, index: int) -> int:
         if not 0 <= index < self.count:
@@ -449,10 +315,6 @@ def make_register_bank(
     dt_root: str | os.PathLike[str] = DEFAULT_DT_ROOT,
     count: int | None = None,
     simulate: bool = False,
-    use_uio: bool = True,
-    uio_device: str | os.PathLike[str] | None = None,
-    uio_sysfs: str | os.PathLike[str] = DEFAULT_UIO_SYSFS,
-    dev_root: str | os.PathLike[str] = DEFAULT_DEV_ROOT,
 ) -> tuple[RegisterBank, DeviceTreeRegisterBlock]:
     if simulate:
         count = count or DEFAULT_REG_COUNT
@@ -463,20 +325,6 @@ def make_register_bank(
     info = discover_register_block(
         dt_root, base_override=base_override, count=count
     )
-    if use_uio:
-        uio: UioDevice | None = None
-        if uio_device is not None:
-            path = Path(uio_device)
-            if not path.exists():
-                raise RegisterError(f"UIO device not found: {path}")
-            uio = UioDevice(name=path.name, path=path)
-        else:
-            uio = find_uio_device(uio_sysfs, dev_root)
-        if uio is not None:
-            size = max(uio.map_size or 0, info.size)
-            backend = UioBackend(uio.path, size)
-            return RegisterBank(backend, info.base, info.count), info
-
     backend = DevMemBackend(info.base, info.size)
     return RegisterBank(backend, info.base, info.count), info
 
@@ -495,16 +343,10 @@ def selftest(
 
     saved: dict[int, int] = {}
     for index in range(1, bank.count):
-        if index != COUNTER_INDEX:
-            saved[index] = bank.read(index)
-    counter_saved = (
-        bank.read(COUNTER_INDEX) if bank.count > COUNTER_INDEX else None
-    )
+        saved[index] = bank.read(index)
 
     try:
         for index in range(1, bank.count):
-            if index == COUNTER_INDEX:
-                continue
             for base_pattern in patterns:
                 expected = (base_pattern ^ (index * 0x01010101)) & 0xFFFFFFFF
                 got = bank.write(index, expected)
@@ -513,8 +355,6 @@ def selftest(
                         f"reg[{index}]: wrote {format_hex(expected)}, read {format_hex(got)}"
                     )
                     break
-        if bank.count > COUNTER_INDEX:
-            failures.extend(selftest_counter(bank))
     finally:
         if restore:
             for index, value in saved.items():
@@ -522,28 +362,4 @@ def selftest(
                     bank.write(index, value)
                 except RegisterError as exc:
                     failures.append(f"restore reg[{index}] failed: {exc}")
-            if counter_saved is not None:
-                try:
-                    bank.write(COUNTER_INDEX, counter_saved)
-                except RegisterError as exc:
-                    failures.append(f"restore counter failed: {exc}")
-    return failures
-
-
-def selftest_counter(bank: RegisterBank, load_value: int = 0x10000000) -> list[str]:
-    """Load the counter and verify it reads back near the load value and increments."""
-    failures: list[str] = []
-    bank.write(COUNTER_INDEX, load_value)
-    first = bank.read(COUNTER_INDEX)
-    second = bank.read(COUNTER_INDEX)
-    delta = (first - load_value) & 0xFFFFFFFF
-    step = (second - first) & 0xFFFFFFFF
-    if delta > 0x80000000:
-        failures.append(
-            f"counter: loaded {format_hex(load_value)}, read {format_hex(first)}"
-        )
-    if step == 0 or step > 0x80000000:
-        failures.append(
-            f"counter not incrementing: {format_hex(first)} -> {format_hex(second)}"
-        )
     return failures

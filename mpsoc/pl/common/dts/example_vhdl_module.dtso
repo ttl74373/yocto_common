@@ -7,7 +7,6 @@
  * Register map (32-bit, offsets from the block base):
  *   0x00      ID / magic register (read-only, value 0x4D50534F)
  *   0x04..1C  REG1..REG7 scratch registers (read/write, readback)
- *   0x20      COUNTER: free-running counter, readable and loadable via writes
  *
  * The XSA device-tree generator normally emits this node under /pl-bus.
  * This overlay adds the register count metadata consumed by
@@ -24,10 +23,9 @@
             #size-cells = <2>;
 
             example_vhdl_module@80020000 {
-                compatible = "xlnx,example-vhdl-module-1.0", "generic-uio";
+                compatible = "xlnx,example-vhdl-module-1.0";
                 reg = <0x00 0x80020000 0x00 0x10000>;
-                xlnx,num-regs = <9>;
-                linux,uio-name = "example_vhdl_module";
+                xlnx,num-regs = <8>;
             };
         };
     };

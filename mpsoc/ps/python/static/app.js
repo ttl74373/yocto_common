@@ -10,18 +10,10 @@ const els = {
   message: document.getElementById("message"),
   refresh: document.getElementById("refresh-button"),
   autoRefresh: document.getElementById("auto-refresh"),
-  counterAddress: document.getElementById("counter-address"),
-  counterValue: document.getElementById("counter-value"),
-  counterDecimal: document.getElementById("counter-decimal"),
-  counterLoad: document.getElementById("counter-load"),
-  counterLoadButton: document.getElementById("counter-load-button"),
-  counterReadButton: document.getElementById("counter-read-button"),
-  counterMessage: document.getElementById("counter-message"),
 };
 
 const rowByIndex = new Map();
 let refreshTimer = null;
-let counterRegister = null;
 
 function setMessage(text, kind) {
   els.message.textContent = text;
@@ -169,33 +161,11 @@ function updateInfo(payload) {
   els.source.textContent = payload.source;
 }
 
-function setCounterMessage(text, kind) {
-  els.counterMessage.textContent = text;
-  els.counterMessage.className = "message-area" + (kind ? " " + kind : "");
-}
-
-function updateCounter(payload) {
-  const regs = payload.registers || [];
-  const reg = regs.find((item) => item.kind === "counter" || item.index === payload.counter_index);
-  if (!reg) {
-    counterRegister = null;
-    els.counterAddress.textContent = "-";
-    els.counterValue.textContent = "-";
-    els.counterDecimal.textContent = "-";
-    return;
-  }
-  counterRegister = reg;
-  els.counterAddress.textContent = reg.address_hex;
-  els.counterValue.textContent = reg.value_hex;
-  els.counterDecimal.textContent = String(reg.value);
-}
-
 async function refresh() {
   try {
     const payload = await apiFetch("/api/registers");
     updateInfo(payload);
     renderRegisters(payload);
-    updateCounter(payload);
     setStatus(payload.magic_ok ? "connected" : "ID mismatch", payload.magic_ok ? "ok" : "error");
     if (!payload.magic_ok) {
       setMessage(
@@ -237,42 +207,6 @@ async function writeRegister(index, input) {
   }
 }
 
-async function loadCounter() {
-  if (!counterRegister) {
-    setCounterMessage("Counter register is not available in this bitstream/device tree.", "error");
-    return;
-  }
-  let value;
-  try {
-    value = parseValue(els.counterLoad.value);
-  } catch (err) {
-    setCounterMessage("Counter: " + err.message, "error");
-    return;
-  }
-  els.counterLoadButton.disabled = true;
-  try {
-    const payload = await apiFetch("/api/registers/" + counterRegister.index, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value }),
-    });
-    const reg = payload.register;
-    counterRegister = reg;
-    updateRow(reg);
-    els.counterAddress.textContent = reg.address_hex;
-    els.counterValue.textContent = reg.value_hex;
-    els.counterDecimal.textContent = String(reg.value);
-    setCounterMessage(
-      "COUNTER loaded " + payload.loaded_hex + "; read back " + reg.value_hex,
-      "ok"
-    );
-  } catch (err) {
-    setCounterMessage("Counter: " + err.message, "error");
-  } finally {
-    els.counterLoadButton.disabled = false;
-  }
-}
-
 function configureAutoRefresh() {
   if (refreshTimer) {
     clearInterval(refreshTimer);
@@ -285,12 +219,5 @@ function configureAutoRefresh() {
 
 els.refresh.addEventListener("click", refresh);
 els.autoRefresh.addEventListener("change", configureAutoRefresh);
-els.counterLoadButton.addEventListener("click", loadCounter);
-els.counterReadButton.addEventListener("click", refresh);
-els.counterLoad.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    loadCounter();
-  }
-});
 
 refresh();

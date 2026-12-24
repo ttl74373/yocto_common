@@ -18,9 +18,8 @@ namespace {
 
 constexpr const char* kDefaultDtRoot = "/proc/device-tree";
 constexpr const char* kDefaultDmaDev = "/dev/mpsoc_dma";
-constexpr uint32_t kDefaultRegCount = 9;
+constexpr uint32_t kDefaultRegCount = 8;
 constexpr uint32_t kRegMagic = 0x4D50534Fu; // "MPSO"
-constexpr uint32_t kCounterIndex = 8;
 constexpr uint32_t kDefaultDmaBytes = 4096;
 constexpr const char* kNodeNamePrefixes[] = {
     "example_vhdl_module",
@@ -111,84 +110,6 @@ bool read_cell_property(const std::string& path, uint32_t& value)
     }
     value = read_be32(data, 0);
     return true;
-}
-
-std::string trim_text(std::string text)
-{
-    size_t start = 0;
-    while (start < text.size() &&
-           (text[start] == ' ' || text[start] == '\t' ||
-            text[start] == '\r' || text[start] == '\n')) {
-        ++start;
-    }
-    size_t end = text.size();
-    while (end > start &&
-           (text[end - 1] == ' ' || text[end - 1] == '\t' ||
-            text[end - 1] == '\r' || text[end - 1] == '\n')) {
-        --end;
-    }
-    return text.substr(start, end - start);
-}
-
-bool read_text_file(const std::string& path, std::string& text)
-{
-    std::vector<uint8_t> data;
-    std::string error;
-    if (!read_binary_file(path, data, error)) {
-        return false;
-    }
-    text.assign(reinterpret_cast<const char*>(data.data()), data.size());
-    return true;
-}
-
-bool find_uio_device(std::string& dev_path, size_t& map_size)
-{
-    const char* kSysfsRoot = "/sys/class/uio";
-    DIR* dir = ::opendir(kSysfsRoot);
-    if (dir == nullptr) {
-        return false;
-    }
-    std::vector<std::string> entries;
-    while (struct dirent* entry = ::readdir(dir)) {
-        std::string name = entry->d_name;
-        if (name.rfind("uio", 0) == 0) {
-            entries.push_back(name);
-        }
-    }
-    ::closedir(dir);
-    std::sort(entries.begin(), entries.end());
-
-    for (const std::string& entry : entries) {
-        std::string sysfs = std::string(kSysfsRoot) + "/" + entry;
-        std::string name;
-        if (!read_text_file(sysfs + "/name", name)) {
-            continue;
-        }
-        name = trim_text(name);
-        bool matches = false;
-        for (const char* prefix : kNodeNamePrefixes) {
-            if (name == prefix || name.compare(0, std::strlen(prefix), prefix) == 0) {
-                matches = true;
-                break;
-            }
-        }
-        if (!matches) {
-            continue;
-        }
-        std::string candidate = "/dev/" + entry;
-        struct stat st {};
-        if (::stat(candidate.c_str(), &st) != 0) {
-            continue;
-        }
-        dev_path = candidate;
-        map_size = 0;
-        std::string size_text;
-        if (read_text_file(sysfs + "/maps/map0/size", size_text)) {
-            map_size = static_cast<size_t>(std::strtoull(size_text.c_str(), nullptr, 0));
-        }
-        return true;
-    }
-    return false;
 }
 
 bool node_matches(const std::string& node_path, const std::string& name)
@@ -348,27 +269,7 @@ public:
         }
     }
 
-    bool open_uio(const std::string& dev_path, size_t size, std::string& error)
-    {
-        size_ = size;
-        fd_ = ::open(dev_path.c_str(), O_RDWR | O_SYNC);
-        if (fd_ < 0) {
-            error = "open " + dev_path + " failed: " + std::strerror(errno);
-            return false;
-        }
-        void* mapped = mmap(nullptr, size_, PROT_READ | PROT_WRITE, MAP_SHARED,
-                            fd_, 0);
-        if (mapped == MAP_FAILED) {
-            error = "mmap " + dev_path + " failed: " + std::strerror(errno);
-            close(fd_);
-            fd_ = -1;
-            return false;
-        }
-        regs_ = reinterpret_cast<volatile uint32_t*>(mapped);
-        return true;
-    }
-
-    bool open_devmem(uint64_t base, size_t size, std::string& error)
+    bool open(uint64_t base, size_t size, std::string& error)
     {
         long page_size = sysconf(_SC_PAGESIZE);
         if (page_size <= 0 || (base % static_cast<uint64_t>(page_size)) != 0) {
@@ -410,7 +311,7 @@ private:
 };
 
 bool test_axi_lite(uint64_t reg_base, uint64_t reg_size, uint32_t reg_count,
-                   bool use_devmem, bool& magic_ok)
+                   bool& magic_ok)
 {
     std::cout << ">>> AXI-Lite write/read/verify test\n";
     std::cout << "    base=0x" << std::hex << reg_base << std::dec
@@ -418,23 +319,8 @@ bool test_axi_lite(uint64_t reg_base, uint64_t reg_size, uint32_t reg_count,
 
     AxiLiteMap map;
     std::string error;
-    std::string uio_path;
-    size_t uio_size = 0;
-    bool opened = false;
-    if (!use_devmem && find_uio_device(uio_path, uio_size)) {
-        std::cout << "    backend: UIO " << uio_path << "\n";
-        opened = map.open_uio(
-            uio_path,
-            static_cast<size_t>(std::max<uint64_t>(reg_size, uio_size)), error);
-    } else {
-        std::cout << "    backend: /dev/mem"
-                  << (use_devmem ? " (forced)" : " (UIO device not found)")
-                  << "\n";
-        opened = map.open_devmem(
-            reg_base,
-            static_cast<size_t>(std::max<uint64_t>(reg_size, 0x1000)), error);
-    }
-    if (!opened) {
+    if (!map.open(reg_base, static_cast<size_t>(std::max<uint64_t>(reg_size, 0x1000)),
+                  error)) {
         std::cerr << "FAIL: AXI-Lite map: " << error << "\n";
         return false;
     }
@@ -451,9 +337,6 @@ bool test_axi_lite(uint64_t reg_base, uint64_t reg_size, uint32_t reg_count,
 
     const uint32_t first_patterns[] = {0xA5A50000u, 0x5A5A0000u, 0x00FF00FFu};
     for (uint32_t index = 1; index < reg_count; ++index) {
-        if (index == kCounterIndex) {
-            continue;
-        }
         for (uint32_t base_pattern : first_patterns) {
             uint32_t expected = base_pattern | index;
             map.write(index, expected);
@@ -466,29 +349,6 @@ bool test_axi_lite(uint64_t reg_base, uint64_t reg_size, uint32_t reg_count,
                 return false;
             }
         }
-    }
-
-    if (reg_count > kCounterIndex) {
-        constexpr uint32_t kLoad = 0x10000000u;
-        map.write(kCounterIndex, kLoad);
-        std::atomic_thread_fence(std::memory_order_seq_cst);
-        uint32_t first = map.read(kCounterIndex);
-        uint32_t second = map.read(kCounterIndex);
-        std::atomic_thread_fence(std::memory_order_seq_cst);
-        uint32_t delta = first - kLoad;
-        uint32_t step = second - first;
-        if (delta > 0x80000000u) {
-            std::cerr << "FAIL: counter load 0x" << std::hex << kLoad
-                      << " read 0x" << first << std::dec << "\n";
-            return false;
-        }
-        if (step == 0 || step > 0x80000000u) {
-            std::cerr << "FAIL: counter not incrementing: 0x" << std::hex << first
-                      << " -> 0x" << second << std::dec << "\n";
-            return false;
-        }
-        std::cout << "    counter: loaded 0x" << std::hex << kLoad
-                  << " read 0x" << first << " -> 0x" << second << std::dec << "\n";
     }
 
     if (!magic_ok) {
@@ -559,12 +419,11 @@ void print_usage(const char* program)
         << "Options:\n"
         << "  --device-tree <dir> Device tree root (default " << kDefaultDtRoot << ")\n"
         << "  --reg-base <addr>   AXI-Lite base override (default: from device tree)\n"
-        << "  --reg-count <n>     AXI-Lite register count override (default: DT or 9)\n"
+        << "  --reg-count <n>     AXI-Lite register count override (default: DT or 8)\n"
         << "  --dma-dev <path>    DMA helper device (default " << kDefaultDmaDev << ")\n"
         << "  --size <bytes>      DMA loopback size in bytes (default " << kDefaultDmaBytes << ")\n"
         << "  --axi-only          Run only the AXI-Lite test\n"
         << "  --dma-only          Run only the AXI-DMA loopback test\n"
-        << "  --devmem            Force /dev/mem instead of the UIO device\n"
         << "  --help              Show this help\n";
 }
 
@@ -579,7 +438,6 @@ int main(int argc, char** argv)
     uint64_t dma_bytes = kDefaultDmaBytes;
     bool run_axi = true;
     bool run_dma = true;
-    bool force_devmem = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -610,8 +468,6 @@ int main(int argc, char** argv)
             run_dma = false;
         } else if (arg == "--dma-only") {
             run_axi = false;
-        } else if (arg == "--devmem") {
-            force_devmem = true;
         } else if (arg == "selftest") {
             // Default behavior already runs the complete selftest.
         } else {
@@ -657,8 +513,7 @@ int main(int argc, char** argv)
 
         if (have_base) {
             bool magic_ok = false;
-            ok = test_axi_lite(reg_base, reg_size, reg_count, force_devmem,
-                               magic_ok) && ok;
+            ok = test_axi_lite(reg_base, reg_size, reg_count, magic_ok) && ok;
         }
     }
     if (run_dma) {

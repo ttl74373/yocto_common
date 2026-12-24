@@ -29,13 +29,9 @@ bitstream:
 
 For debugging or old DTBs, overrides still work:
 
-- `mpsoc-hello --reg-base <addr> --reg-count <n>` (AXI-Lite `/dev/mem` override)
-- `mpsoc-hello --devmem` (force `/dev/mem` instead of the UIO device)
+- `mpsoc-hello --reg-base <addr> --reg-count <n>` (AXI-Lite override)
 - `mpsoc_dma` module parameter `dma_base=0x...` (DMA override)
 - `mpsoc-hello --dma-dev <path>` (default `/dev/mpsoc_dma`)
-
-The AXI-Lite register block is accessed through `uio_pdrv_genirq` (`/dev/uioN`)
-by default; `/dev/mem` is only the debug fallback.
 
 The target profile's `MPSOC_AXI_LITE_BASE`/`MPSOC_DMA_BASE` values are no longer
 passed by the normal host helper; they remain fallback/debug defaults.
@@ -67,7 +63,7 @@ Useful options:
 ```text
 mpsoc-hello --help
 mpsoc-hello --device-tree /proc/device-tree
-mpsoc-hello --axi-only --reg-base 0x80020000 --reg-count 9   # fallback override
+mpsoc-hello --axi-only --reg-base 0x80020000 --reg-count 8   # fallback override
 mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
 ```
 
@@ -119,8 +115,8 @@ Common failures:
   (rebuild/flash the image). Check `dmesg`.
 - **AXI-Lite node not found**: the DTB is missing the `example_vhdl_module`
   node (or the overlay was not bundled). Rebuild the DTB/bitstream from the
-  same XSA, or fall back with `mpsoc-hello --axi-only --devmem --reg-base
-  0x80020000 --reg-count 9`.
+  same XSA, or fall back with `mpsoc-hello --axi-only --reg-base 0x80020000
+  --reg-count 8`.
 - **AXI-Lite magic check fails**: wrong/stale PL bitstream or DTB; rebuild the
   XSA, PL bitstream, boot firmware, and device tree from the same build.
 - **DMA node not found or DMA timeout**: verify the DT has the AXI DMA node,

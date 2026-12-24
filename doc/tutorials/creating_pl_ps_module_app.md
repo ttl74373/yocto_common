@@ -30,8 +30,8 @@ What you will end up with:
 | Webserver + GUI | `mpsoc/ps/python/mpsoc_webserver.py`, `mpsoc/ps/python/static/` |
 | Yocto image package list | `mpsoc/ps/common/conf/mpsoc-common.conf.in` |
 
-The counter implementation is already in this repository; use this guide as a
-worked example and edit the same places when you add your own register.
+Follow the steps below to add the counter implementation to your checkout; use
+the same places when you add your own register.
 
 ## 1. Start from the existing AXI-Lite module
 
@@ -166,17 +166,37 @@ Update `mpsoc/pl/common/dts/example_vhdl_module.dtso`:
 ### How the generic UIO driver is enabled
 
 `uio_pdrv_genirq` takes the compatible string to match as a module parameter.
-The common layer ships a tiny recipe in
+Create a tiny recipe in
 `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` that installs:
 
 ```text
-/etc/modprobe.d/uio_pdrv_genirq.conf:
+mpsoc-uio_1.0.bb
+files/uio_pdrv_genirq.conf:
 options uio_pdrv_genirq of_id=generic-uio
 ```
 
-`mpsoc-common.conf.in` adds the `mpsoc-uio` config package and
-`kernel-module-uio-pdrv-genirq` to the image and lists `uio_pdrv_genirq` in
-`KERNEL_MODULE_AUTOLOAD`. After boot, Linux creates:
+```bitbake
+SUMMARY = "UIO configuration for example_vhdl_module"
+DESCRIPTION = "Configures uio_pdrv_genirq to bind device-tree nodes compatible with generic-uio."
+LICENSE = "MIT"
+LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+SRC_URI = "file://uio_pdrv_genirq.conf"
+
+S = "${WORKDIR}"
+
+inherit allarch
+
+do_install() {
+    install -d ${D}${sysconfdir}/modprobe.d
+    install -m 0644 ${WORKDIR}/uio_pdrv_genirq.conf ${D}${sysconfdir}/modprobe.d/uio_pdrv_genirq.conf
+}
+```
+
+Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add the `mpsoc-uio`
+config package and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`,
+and add `uio_pdrv_genirq` to `KERNEL_MODULE_AUTOLOAD`. After boot, Linux
+creates:
 
 ```text
 /sys/class/uio/uio0/name                -> "example_vhdl_module"
@@ -203,8 +223,8 @@ mmap itself come from the UIO device selected by the kernel driver.
 ## 4. Keep the existing tests/webserver aware of the counter
 
 The scratch-register tests write a pattern and immediately expect the same
-value back. A running counter never returns the same value twice, so the repo
-special-cases index 8:
+value back. A running counter never returns the same value twice, so update
+these existing files to special-case index 8:
 
 - `mpsoc/ps/python/example_vhdl_module.py`: `COUNTER_INDEX = 8`, register names
   (`ID`, `REGn`, `COUNTER`), the simulated backend increments on reads, and
@@ -220,7 +240,7 @@ so the tests do not treat it as a plain scratch register.
 
 ## 5. Add a small C++ app that uses the counter
 
-The new app lives at
+Create the new app at
 `mpsoc/ps/common/apps/mpsoc-counter/mpsoc-counter.cpp`. It does four things:
 
 1. Scans `/sys/class/uio/uio*/name` for the entry named `example_vhdl_module`
@@ -285,13 +305,22 @@ Options:
 
 ## 6. Package the app in Yocto
 
-The recipe is
+Create the recipe at
 `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-counter/mpsoc-counter_1.0.bb`.
 It compiles `mpsoc-counter.cpp` with the Yocto C++ compiler and installs
 `/usr/bin/mpsoc-counter`, following the same pattern as `mpsoc-hello`:
 
 ```bitbake
+SUMMARY = "MPSOC PL/PS counter register example application"
+DESCRIPTION = "Small C++ application that locates the example_vhdl_module AXI-Lite register block via the Linux device tree, loads the 32-bit counter register, and prints counter reads in a loop."
+LICENSE = "MIT"
+LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../../apps/mpsoc-counter:"
 SRC_URI = "file://mpsoc-counter.cpp"
+
+S = "${WORKDIR}"
+B = "${WORKDIR}/build"
 
 do_compile() {
     install -d ${B}
@@ -305,13 +334,13 @@ do_install() {
 }
 ```
 
-The common Yocto fragment `mpsoc/ps/common/conf/mpsoc-common.conf.in` adds
-`mpsoc-counter`, `mpsoc-uio`, and `kernel-module-uio-pdrv-genirq` to the image,
-and autoloads `uio_pdrv_genirq`. The `mpsoc-uio` recipe only installs the
-modprobe option file that tells the generic UIO driver to bind nodes with
-`compatible = "generic-uio"`. When you add a new app of your own, copy the
-recipe directory, change the name and source file, and add the package to
-`IMAGE_INSTALL`.
+Update `mpsoc/ps/common/conf/mpsoc-common.conf.in` to add `mpsoc-counter`,
+`mpsoc-uio`, and `kernel-module-uio-pdrv-genirq` to `IMAGE_INSTALL:append`, and
+autoload `uio_pdrv_genirq` in `KERNEL_MODULE_AUTOLOAD`. The `mpsoc-uio` recipe
+only installs the modprobe option file that tells the generic UIO driver to
+bind nodes with `compatible = "generic-uio"`. When you add a new app of your
+own, copy the recipe directory, change the name and source file, and add the
+package to `IMAGE_INSTALL`.
 
 ## 7. Build and verify on the board
 
