@@ -208,8 +208,9 @@ mpsoc_build_image() {
     return 1
   fi
   mpsoc_log ">>> Yocto build complete. Images: ${deploy_dir}"
+  mpsoc_netboot_publish "${MPSOC_TARGET}" || return 1
+  mpsoc_log ">>> Netboot artifacts published: $(mpsoc_netboot_dir)"
 }
-
 
 mpsoc_build_bootbin() {
   mpsoc_select_target "${1:-}" || return 1

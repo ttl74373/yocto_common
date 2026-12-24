@@ -1,17 +1,23 @@
-# U-Boot script: load PL bitstream + kernel + DTB over TFTP and mount root filesystem over NFS.
-setenv ipaddr @MPSOC_UBOOT_IPADDR@
+# U-Boot script: DHCP from the router, then load PL bitstream + kernel + DTB
+# over TFTP and mount the root filesystem over NFS.
 setenv serverip @MPSOC_UBOOT_SERVERIP@
-setenv bootargs "root=/dev/nfs rw nfsroot=${serverip}:@MPSOC_NFS_EXPORT_DIR@ ip=dhcp console=ttyPS1,115200 earlycon"
+if dhcp; then
+	setenv serverip @MPSOC_UBOOT_SERVERIP@
+else
+	echo "WARNING: DHCP failed; falling back to static ipaddr @MPSOC_UBOOT_IPADDR@"
+	setenv ipaddr @MPSOC_UBOOT_IPADDR@
+fi
+setenv bootargs "root=/dev/nfs rw rootfstype=nfs nfsroot=${serverip}:@MPSOC_NFS_EXPORT_DIR@,vers=3,nolock,proto=tcp ip=dhcp console=ttyPS1,115200 earlycon"
 setenv bitstream_addr @MPSOC_BITSTREAM_ADDR@
-if tftpboot ${bitstream_addr} @MPSOC_BITSTREAM_NAME@; then
+if tftpboot ${bitstream_addr} @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@; then
 	if fpga loadb 0 ${bitstream_addr} ${filesize}; then
-		echo "Programmed PL bitstream @MPSOC_BITSTREAM_NAME@"
+		echo "Programmed PL bitstream @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@"
 	else
-		echo "WARNING: failed to program PL bitstream @MPSOC_BITSTREAM_NAME@ (continuing; it may already be configured by BOOT.bin)"
+		echo "WARNING: failed to program PL bitstream @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@ (continuing; it may already be configured by BOOT.bin)"
 	fi
 else
-	echo "WARNING: failed to fetch PL bitstream @MPSOC_BITSTREAM_NAME@"
+	echo "WARNING: failed to fetch PL bitstream @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@"
 fi
-tftpboot ${kernel_addr_r} Image
-tftpboot ${fdt_addr_r} system.dtb
+tftpboot ${kernel_addr_r} @MPSOC_TFTP_PATH_PREFIX@@MPSOC_KERNEL_IMAGE_NAME@
+tftpboot ${fdt_addr_r} @MPSOC_TFTP_PATH_PREFIX@@MPSOC_DTB_NAME@
 booti ${kernel_addr_r} - ${fdt_addr_r}

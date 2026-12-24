@@ -8,7 +8,7 @@ mpsoc/
     <target>/                 Target Vivado scripts (builds XSA)
   ps/
     common/                   Shared scripts, config templates, Yocto layer + apps
-      scripts/                Build/deploy/SD/NFS/serial/hello helpers
+      scripts/                Build/netboot/SD/NFS/serial/hello/webserver helpers
       conf/                   Common local.conf fragment template
       apps/                   mpsoc-hello C++ app and mpsoc-dma kernel module
       meta-mpsoc/             Yocto layer: app/module/webserver, bitstream, boot.scr, BOOT.bin

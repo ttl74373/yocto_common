@@ -263,6 +263,20 @@ Non-interactive equivalent (be very careful with the device name):
 MPSOC_SD_DEV=/dev/sdX MPSOC_ASSUME_YES=1 mpsoc_sd kr260
 ```
 
+To seed the card for network boot in the same command, pass `--netboot` (NFS
+root) or `--netboot-sd` (TFTP + SD root). It writes the `.wic`, then mounts the
+FAT boot partition and replaces `boot.scr` with the published script:
+
+```bash
+mpsoc_sd kr260 --netboot
+```
+
+To refresh the boot script on an existing card without rewriting the `.wic`:
+
+```bash
+mpsoc_sd kr260 --update-boot          # installs published NFS boot.scr
+```
+
 ## 7. Deploy TFTP boot files and boot the board
 
 Optional if you are booting kernel/DTB from SD only; the TFTP flow serves
@@ -272,12 +286,23 @@ Optional if you are booting kernel/DTB from SD only; the TFTP flow serves
 mpsoc_deploy kr260
 ```
 
-This builds `boot.scr` from `mpsoc/ps/kr260/boot/cmd.scr` with `mkimage` and
-copies it plus `Image`, `system.dtb`, and `system.bit` into
-`/var/lib/tftpboot/Kria_KR260_yocto` (override with `MPSOC_TFTP_DIR`). If that
-directory is not writable by your user, the script will use `sudo`; to keep the
-flow non-interactive, point `MPSOC_TFTP_DIR` at a user-writable directory that
-your TFTP server serves.
+This renders both U-Boot scripts with `mkimage` and publishes all netboot
+artifacts into `/var/lib/tftpboot/Kria_KR260_yocto` (override with
+`MPSOC_NETBOOT_DIR` or `MPSOC_TFTP_DIR`):
+
+- `boot.scr` — from `mpsoc/ps/kr260/boot/cmd-nfs.scr` (DHCP + TFTP + NFS root)
+- `boot-sd.scr` — from `mpsoc/ps/kr260/boot/cmd.scr` (TFTP + SD root fallback)
+- `Image`, `system.dtb`, `system.bit`
+- `rootfs.tar.gz`, plus `boot.bin`/`qspi_update.bin` when available (staged,
+  never auto-flashed)
+
+If that directory is not writable by your user, the script will use `sudo`; to
+keep the flow non-interactive, point `MPSOC_NETBOOT_DIR` at a user-writable
+directory that your TFTP server serves. A successful `mpsoc_yocto_build` also
+publishes these artifacts automatically; `mpsoc_deploy` is useful for a manual
+refresh. The file `boot.scr` in the SD `.wic` boot partition remains the
+board-specific `cmd.scr` script built by Yocto; network boot uses the published
+`boot.scr`/`boot-sd.scr`.
 
 Board bring-up (after provisioning; see step 5):
 
@@ -402,19 +427,58 @@ For local GUI testing on the host without hardware:
 python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
 ```
 
-## 9. Optional: NFS root filesystem
+## 9. Optional: NFS root filesystem and network boot
 
-For faster development you can mount the root filesystem over NFS instead of SD:
+For fast development, boot the kernel/DTB/bitstream over TFTP and mount the
+root filesystem over NFS. The host uses a stable Ethernet IP and the board gets
+its address from the existing router DHCP.
+
+One-time host setup (prompted; installs/configures `tftpd-hpa` and
+`nfs-kernel-server` if needed, writes `/etc/exports`, and publishes artifacts):
 
 ```bash
-mpsoc_nfs kr260
+export MPSOC_HOST_TFTP_IP=192.168.1.219   # use your host's stable IP
+mpsoc_pxe_server kr260
 ```
 
-This installs `nfs-kernel-server` if needed, unpacks the rootfs tarball into
-`/srv/nfs/kr260_rootfs` (override with `MPSOC_NFS_EXPORT_DIR`), adds an
-`/etc/exports` entry for the board subnet, restarts the service, and installs
-the NFS variant of `boot.scr` (from `mpsoc/ps/kr260/boot/cmd-nfs.scr`) into the
-TFTP directory.
+If you prefer to configure services manually, do the TFTP/NFS parts with
+`mpsoc_nfs kr260` (NFS export only) and keep `tftpd-hpa` rooted at the shared
+TFTP root (`/var/lib/tftpboot`); KR260 artifacts live under
+`MPSOC_NETBOOT_DIR` (`/var/lib/tftpboot/Kria_KR260_yocto`) and the boot script
+uses `MPSOC_TFTP_PATH_PREFIX` (`Kria_KR260_yocto/`) in TFTP paths. This lets
+other devices use the same TFTP server/root without file collisions. If your
+TFTP root is the KR260 directory itself, set `MPSOC_TFTP_PATH_PREFIX=""`. For
+NFS, `mpsoc_nfs` appends a separate `/etc/exports` line and does not remove
+other devices' exports. See the target README and `mpsoc_netboot` output for
+board-specific details.
+
+After setup, every successful Yocto image build automatically refreshes the
+published artifacts, and if the NFS export directory already exists it asks to
+refresh the NFS root contents from the new rootfs tarball. Set
+`MPSOC_NFS_AUTO_REFRESH=0` to skip the NFS refresh prompt, or
+`MPSOC_ASSUME_YES=1` to automate it.
+
+Boot the board over the network:
+
+- **Manual U-Boot network boot**: interrupt U-Boot with Enter and run:
+
+  ```text
+  setenv serverip 192.168.1.219
+  dhcp
+  setenv serverip 192.168.1.219
+  tftpboot 0x20000000 boot.scr
+  source 0x20000000
+  ```
+
+- **SD/USB seed boot**: copy the netboot `boot.scr` (NFS root) or `boot-sd.scr`
+  (SD root) to the FAT boot partition and power-cycle. No QSPI/SD reflash is
+  needed for later PL/kernel/DTB/rootfs changes; just rebuild and power-cycle.
+
+`mpsoc_netboot kr260` publishes artifacts and prints the current board boot
+instructions and paths. The board U-Boot script runs `dhcp` to get its address
+from the router, then fetches `system.bit`, `Image`, and `system.dtb` from the
+host TFTP server (`MPSOC_HOST_TFTP_IP`) and mounts
+`MPSOC_NFS_EXPORT_DIR` over NFS. `boot-sd.scr` uses the SD root instead.
 
 ## 10. One-shot flow
 
@@ -424,9 +488,9 @@ mpsoc_build_all kr260
 ```
 
 This runs: PL build -> host dependencies -> repo sync -> Yocto configure/build
--> QSPI `BOOT.bin` build -> TFTP deploy (kernel, DTB, `system.bit`, `boot.scr`).
-It does not flash the SD card, provision QSPI, or touch the board; after it
-finishes:
+(auto-publishes netboot artifacts) -> QSPI `BOOT.bin` build (and stages
+`boot.bin`/`qspi_update.bin` in the netboot directory). It does not flash the SD
+card, provision QSPI, or touch the board; after it finishes:
 
 ```bash
 mpsoc_sd kr260                 # write the .wic to the card

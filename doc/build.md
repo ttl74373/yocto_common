@@ -124,25 +124,68 @@ If a build hits a stale `linux-libc-headers` or pseudo state issue, use:
 MPSOC_CLEAN_HEADERS=1 mpsoc_yocto_build <target>
 ```
 
-### 6. Prepare boot files (optional TFTP)
+### 6. Publish boot files (TFTP / netboot)
+
+A successful `mpsoc_yocto_build` automatically publishes the build artifacts to
+the target's network-boot directory:
+
+- `Image`, `system.dtb`, `system.bit`
+- `boot.scr` (NFS root) and `boot-sd.scr` (SD root fallback)
+- `rootfs.tar.gz` (rootfs tarball)
+- `boot.bin` and `qspi_update.bin` when `mpsoc_bootbin` has been run (staged
+  only; QSPI is never written automatically)
+
+To publish manually or after rebuilding only one artifact:
 
 ```bash
-mpsoc_deploy <target>
+mpsoc_deploy <target>          # alias of mpsoc_netboot_publish
+mpsoc_netboot <target>         # publish and print board U-Boot boot steps
 ```
 
-This generates `boot.scr` from the target's U-Boot script template and copies
-the kernel, DTB, PL bitstream (`system.bit`), and `boot.scr` into the target's
-TFTP directory. The exact target/boot filenames are defined in the target
-profile and README. `boot.scr` attempts to program the bitstream with
-`fpga loadb` before booting Linux, but treats that as best-effort when the
-bitstream was already programmed by the QSPI `BOOT.bin`.
+The directory is `MPSOC_NETBOOT_DIR`, which defaults to `MPSOC_TFTP_DIR`
+(`/var/lib/tftpboot/Kria_KR260_yocto` on KR260). This allows sharing one
+`tftpd-hpa` server with other boards/devices: keep `TFTP_DIRECTORY` at the
+shared root (`/var/lib/tftpboot`) and use `MPSOC_TFTP_PATH_PREFIX`
+(KR260 default `Kria_KR260_yocto/`) in the U-Boot TFTP paths. If your tftpd
+root already points directly at `MPSOC_NETBOOT_DIR`, set
+`MPSOC_TFTP_PATH_PREFIX=""`. The NFS setup only appends a separate export line,
+so existing exports for other devices remain intact.
 
-Optional NFS root setup (prompt-driven, modifies `/etc/exports` and restarts
-the NFS service):
+For the one-time host TFTP + NFS server setup (prompt-driven; uses the existing
+router DHCP, configures `tftpd-hpa`, sets up `nfs-kernel-server`, and publishes
+artifacts):
 
 ```bash
-mpsoc_nfs <target>
+MPSOC_HOST_TFTP_IP=<host-static-ip> mpsoc_pxe_server <target>
 ```
+
+If the NFS export directory already exists, later builds refresh it
+automatically after a confirmation prompt. Set `MPSOC_NFS_AUTO_REFRESH=0` to
+skip that prompt/refresh, or `MPSOC_ASSUME_YES=1` to automate it. NFS export
+alone can also be set up with `mpsoc_nfs <target>`.
+
+The target network-boot directory can be overridden with `MPSOC_NETBOOT_DIR`;
+`MPSOC_HOST_TFTP_IP` must be the host's stable address (static or router DHCP
+reservation) because the board gets its own address from the router via
+`dhcp`. The generated `boot.scr` runs `dhcp`, loads `system.bit`, `Image`, and
+`system.dtb` over TFTP, and mounts the NFS root. `boot-sd.scr` keeps the SD
+root filesystem.
+
+Network boot on the board (after initial QSPI/SD bring-up):
+
+- **Manual U-Boot network boot** — interrupt U-Boot with Enter and run:
+
+  ```text
+  setenv serverip <host-static-ip>
+  dhcp
+  setenv serverip <host-static-ip>
+  tftpboot 0x20000000 boot.scr
+  source 0x20000000
+  ```
+
+- **SD/USB seed boot** — copy `boot.scr` (or `boot-sd.scr`) onto the boot
+  partition and power-cycle. The bitstream/kernel/DTB/rootfs then come from the
+  network, so subsequent builds need no QSPI or SD reflash (only a power-cycle).
 
 ### 7. Flash the SD card
 
@@ -162,6 +205,26 @@ For non-interactive use (be very careful with the device name):
 
 ```bash
 MPSOC_SD_DEV=/dev/sdX MPSOC_ASSUME_YES=1 mpsoc_sd <target>
+```
+
+If you are setting up a card for network boot, have `mpsoc_sd` install the
+published netboot script on the card's boot partition instead of the `.wic`
+default:
+
+```bash
+mpsoc_sd <target> --netboot      # NFS root boot.scr (+ boot-sd.scr fallback)
+mpsoc_sd <target> --netboot-sd   # TFTP + SD root boot.scr
+```
+
+This writes the `.wic` as usual, then mounts the card's FAT boot partition and
+copies the selected script as `boot.scr`. The default (no flag) keeps the
+`.wic` local-SD boot script.
+
+To update only the boot script on an already-flashed card (no `.wic` rewrite):
+
+```bash
+mpsoc_sd <target> --update-boot          # implies --netboot
+mpsoc_sd <target> --update-boot --netboot-sd
 ```
 
 ### 8. Load and boot on the target board

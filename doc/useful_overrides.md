@@ -3,7 +3,7 @@
 | Variable | Purpose |
 | --- | --- |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
-| `MPSOC_BOARD_IP` | Board IP used by `mpsoc_hello`/host helpers (profile default `192.168.0.50`; use DHCP address if applicable) |
+| `MPSOC_BOARD_IP` | Board IP used by host helpers (profile default `192.168.0.50`; use DHCP address if applicable) |
 | `MPSOC_BOARD_USER` | SSH user for board helpers (default `root`, blank password) |
 | `MPSOC_XSA_FILE` | Reuse an existing XSA instead of building PL |
 | `MPSOC_BITSTREAM_NAME` | Bitstream filename deployed to boot partition/TFTP (default `system.bit`) |
@@ -18,6 +18,11 @@
 | `MPSOC_MTD_UTILS_DIR` | Override directory containing `flash_unlock`/`flashcp` for rescue staging |
 | `MPSOC_RECOVER_STAGE_ONLY=1` | Stage rescue files only, without the serial/power-cycle flow (testing) |
 | `MPSOC_TFTP_DIR` | Host TFTP output directory (use a writable path to avoid `sudo`) |
+| `MPSOC_NETBOOT_DIR` | Network-boot artifact directory (defaults to `MPSOC_TFTP_DIR`) |
+| `MPSOC_TFTP_PATH_PREFIX` | Subdirectory prefix used in U-Boot TFTP paths (KR260 default `Kria_KR260_yocto/`); set empty if tftpd root is `MPSOC_NETBOOT_DIR` directly |
+| `MPSOC_HOST_TFTP_IP` | Host TFTP/NFS server IP used by the U-Boot network boot scripts |
+| `MPSOC_NFS_AUTO_REFRESH` | Set `0` to skip prompted NFS root refresh during artifact publish (default `1`) |
+| `MPSOC_NFS_EXPORT_SUBNET` | NFS `/etc/exports` client subnet (default derived from `MPSOC_HOST_TFTP_IP`) |
 | `MPSOC_NFS_EXPORT_DIR` | Host NFS root directory |
 | `MPSOC_SD_DEV=/dev/sdX` | Non-interactive SD target (still requires `MPSOC_ASSUME_YES=1`) |
 | `MPSOC_NONINTERACTIVE=1` | Prefer defaults/no prompts |

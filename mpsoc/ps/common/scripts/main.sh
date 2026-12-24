@@ -18,9 +18,12 @@ Build:
   mpsoc_build_all [target]        PL -> deps -> repo -> Yocto -> BOOT.bin -> TFTP deploy
 
 Deploy:
-  mpsoc_deploy [target]           Deploy kernel/DTB/boot.scr to TFTP dir
+  mpsoc_deploy [target]           Publish all netboot artifacts to TFTP/netboot dir
+  mpsoc_netboot [target]          Publish netboot artifacts and print U-Boot boot steps
+  mpsoc_pxe_server [target]       Prompted TFTP+NFS host setup plus artifact publish
   mpsoc_boot_scr [target]         Generate boot.scr from the target cmd.scr
-  mpsoc_sd [target]               Prompt for an SD device and flash the .wic
+  mpsoc_sd [target] [--netboot|--netboot-sd] [--update-boot]
+                                  Flash .wic and/or update boot.scr on the card
   mpsoc_qspi [target] [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
   mpsoc_kr260_provision [target] [boot_dir]
                                   One-time prompted KR260 provisioning/recovery flow
@@ -63,7 +66,9 @@ mpsoc_status() {
   mpsoc_log "Boot firmware: $(mpsoc_deploy_dir)/boot.bin"
   mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"
   mpsoc_log "TFTP dir:      ${MPSOC_TFTP_DIR}"
-  mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR}"
+  mpsoc_log "Netboot dir:   $(mpsoc_netboot_dir)"
+  mpsoc_log "Host TFTP IP:  ${MPSOC_HOST_TFTP_IP}"
+  mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR} (auto refresh: ${MPSOC_NFS_AUTO_REFRESH:-1})"
   mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
   mpsoc_log "Serial device: ${MPSOC_SERIAL_DEV}"
   mpsoc_log "AXI-Lite base: ${MPSOC_AXI_LITE_BASE}"
@@ -86,7 +91,8 @@ mpsoc_build_all() {
   mpsoc_install_dependencies || return 1
   mpsoc_repo_init_sync "${MPSOC_TARGET}" || return 1
   mpsoc_build_yocto "${MPSOC_TARGET}" || return 1
-  mpsoc_deploy_tftp "${MPSOC_TARGET}" || return 1
+  mpsoc_build_bootbin "${MPSOC_TARGET}" || return 1
+  MPSOC_NFS_AUTO_REFRESH=0 mpsoc_deploy_tftp "${MPSOC_TARGET}" || return 1
   mpsoc_log ">>> Build complete for ${MPSOC_TARGET}."
   mpsoc_log "    Images: $(mpsoc_deploy_dir)"
   mpsoc_log "    Next:   mpsoc_sd ${MPSOC_TARGET}"
@@ -101,6 +107,8 @@ mpsoc_yocto_build() { mpsoc_build_image "$@"; }
 mpsoc_bootbin() { mpsoc_build_bootbin "$@"; }
 mpsoc_yocto() { mpsoc_build_yocto "$@"; }
 mpsoc_deploy() { mpsoc_deploy_tftp "$@"; }
+mpsoc_netboot() { mpsoc_netboot_run "$@"; }
+mpsoc_pxe_server() { mpsoc_pxe_server_setup "$@"; }
 mpsoc_boot_scr() { mpsoc_build_boot_scr "$@"; }
 mpsoc_sd() { mpsoc_sd_flash "$@"; }
 mpsoc_qspi() { mpsoc_stage_qspi_update "$@"; }
