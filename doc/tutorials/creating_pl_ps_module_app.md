@@ -136,10 +136,20 @@ multiple register blocks. We use the in-tree **`uio_pdrv_genirq`** driver via th
 module for a simple register block.
 
 **What is a node?** A device-tree node is one hardware object in that tree,
-written as a named block with braces (for example `example_vhdl_module@80020000`).
+written as a named block with braces:
+
+```dts
+example_vhdl_module@80020000 {     /* node name: type@unit-address */
+    compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"; /* string list */
+    reg = <0x00 0x80020000 0x00 0x10000>;                      /* integer cells */
+    xlnx,num-regs = <9>;                                       /* custom property */
+    status = "okay";                                           /* string property */
+};
+```
+
 The name before `@` identifies the device type and the part after `@` is its
-unit address (`0x80020000`). Inside a node, properties are key/value pairs such
-as `compatible` (which driver matches it), `reg` (address and size of its
+unit address (`0x80020000`). Inside the braces, properties are key/value pairs:
+`compatible` (which driver matches it), `reg` (address and size of its
 registers), `status` (`"okay"`/`"disabled"`), and our custom `xlnx,num-regs`.
 Nodes can contain child nodes for buses and sub-devices, and at runtime Linux
 exposes the tree under `/proc/device-tree` as directories (nodes) and files
