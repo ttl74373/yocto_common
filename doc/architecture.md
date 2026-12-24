@@ -31,7 +31,8 @@ PS common:
   template rendering, Yocto environment execution.
 - `scripts/pl.sh`: build plugin for the PL.
 - `scripts/yocto.sh`: dependencies, repo init/sync, config generation, bitbake.
-- `scripts/deploy.sh`: TFTP deploy, `boot.scr` generation, optional NFS setup.
+- `scripts/deploy.sh`: netboot/TFTP artifact publish, `boot.scr`/`boot-sd.scr`
+  generation, TFTP/NFS server setup, and NFS root refresh.
 - `scripts/sdcard.sh`: safe SD-card device selection and flashing.
 - `scripts/hello.sh`: serial console, board prompts, on-target hello test.
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.

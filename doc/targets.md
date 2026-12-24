@@ -17,7 +17,8 @@
 | XSA wiring | `MPSOC_XSA_PATH` + `meta-mpsoc` `external-hdf` override, `mpsoc-bitstream` recipe (`system.bit` + `virtual/bitstream`) |
 | Boot script | `meta-mpsoc` overrides `u-boot-xlnx-scr` to attempt `fpga loadb` before `booti` (best-effort if `boot.bin` already configured PL) |
 | Initramfs | Disabled (`INITRAMFS_IMAGE = ""`) for the SD-rootfs + TFTP boot flow |
-| TFTP dir | `/var/lib/tftpboot/Kria_KR260_yocto` |
+| TFTP/netboot dir | `/var/lib/tftpboot/Kria_KR260_yocto` (`MPSOC_NETBOOT_DIR`; auto-published after builds) |
+| Netboot host | `mpsoc_pxe_server kr260` (TFTP + NFS); router DHCP; set `MPSOC_HOST_TFTP_IP` |
 | NFS export | `/srv/nfs/kr260_rootfs` |
 | Board IP (U-Boot) | `192.168.0.50`; Linux may get DHCP (observed `192.168.1.179`), override with `MPSOC_BOARD_IP` |
 | Host/TFTP IP | `192.168.0.100` |

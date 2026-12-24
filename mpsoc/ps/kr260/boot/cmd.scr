@@ -4,15 +4,15 @@ setenv ipaddr @MPSOC_UBOOT_IPADDR@
 setenv serverip @MPSOC_UBOOT_SERVERIP@
 setenv bootargs "@MPSOC_UBOOT_BOOTARGS@"
 setenv bitstream_addr @MPSOC_BITSTREAM_ADDR@
-if tftpboot ${bitstream_addr} @MPSOC_BITSTREAM_NAME@; then
+if tftpboot ${bitstream_addr} @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@; then
 	if fpga loadb 0 ${bitstream_addr} ${filesize}; then
-		echo "Programmed PL bitstream @MPSOC_BITSTREAM_NAME@"
+		echo "Programmed PL bitstream @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@"
 	else
-		echo "WARNING: failed to program PL bitstream @MPSOC_BITSTREAM_NAME@ (continuing; it may already be configured by BOOT.bin)"
+		echo "WARNING: failed to program PL bitstream @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@ (continuing; it may already be configured by BOOT.bin)"
 	fi
 else
-	echo "WARNING: failed to fetch PL bitstream @MPSOC_BITSTREAM_NAME@"
+	echo "WARNING: failed to fetch PL bitstream @MPSOC_TFTP_PATH_PREFIX@@MPSOC_BITSTREAM_NAME@"
 fi
-tftpboot ${kernel_addr_r} Image
-tftpboot ${fdt_addr_r} system.dtb
+tftpboot ${kernel_addr_r} @MPSOC_TFTP_PATH_PREFIX@@MPSOC_KERNEL_IMAGE_NAME@
+tftpboot ${fdt_addr_r} @MPSOC_TFTP_PATH_PREFIX@@MPSOC_DTB_NAME@
 booti ${kernel_addr_r} - ${fdt_addr_r}

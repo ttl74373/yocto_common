@@ -1,11 +1,6 @@
 # Shared helpers for the MPSOC setup/build scripts.
 # This file is sourced by setupProj.sh and by the other mpsoc/ps/common scripts.
 
-if [ -n "${_MPSOC_COMMON_SH:-}" ]; then
-  return 0
-fi
-_MPSOC_COMMON_SH=1
-
 mpsoc_log() {
   printf '%s\n' "$*"
 }
@@ -97,7 +92,7 @@ mpsoc_render_template() {
              MPSOC_KERNEL_IMAGE_NAME MPSOC_DTB_NAME MPSOC_BITSTREAM_NAME \
              MPSOC_BITSTREAM_ADDR MPSOC_QSPI_UPDATE_NAME \
              MPSOC_QSPI_ERASE_SIZE MPSOC_QSPI_FLASH_SIZE \
-             MPSOC_QSPI_UPDATE_OFFSET; do
+             MPSOC_QSPI_UPDATE_OFFSET MPSOC_TFTP_PATH_PREFIX; do
     value="${!var:-}"
     escaped=$(mpsoc_sed_escape "${value}")
     content="${content//@${var}@/${escaped}}"
@@ -201,7 +196,9 @@ mpsoc_load_target() {
     case "${_v}" in
       MPSOC_ASSUME_YES|MPSOC_NONINTERACTIVE|MPSOC_VERBOSE|\
       MPSOC_CLEAN_HEADERS|MPSOC_SD_DEV|MPSOC_TAR_BIN|\
-      MPSOC_TFTP_DIR|MPSOC_NFS_EXPORT_DIR|MPSOC_BOARD_IP|\
+      MPSOC_TFTP_DIR|MPSOC_TFTP_PATH_PREFIX|MPSOC_NETBOOT_DIR|MPSOC_NFS_EXPORT_DIR|MPSOC_NFS_EXPORT_SUBNET|\
+      MPSOC_NFS_AUTO_REFRESH|MPSOC_BOOT_SCR_SD_NAME|MPSOC_ROOTFS_ARCHIVE_NAME|\
+      MPSOC_BOOTBIN_NAME|MPSOC_BOARD_IP|\
       MPSOC_HOST_TFTP_IP|MPSOC_SERIAL_DEV|MPSOC_BOARD_USER|\
       MPSOC_YOCTO_DIR|MPSOC_XSA_FILE|MPSOC_DMA_BASE|MPSOC_DMA_DEV|\
       MPSOC_AXI_LITE_BASE|MPSOC_AXI_LITE_SIZE|MPSOC_AXI_LITE_REG_COUNT|\
@@ -239,8 +236,19 @@ mpsoc_load_target() {
     fi
   done
 
+  if [ -n "${MPSOC_TFTP_PATH_PREFIX:-}" ]; then
+    MPSOC_TFTP_PATH_PREFIX="${MPSOC_TFTP_PATH_PREFIX#/}"
+    case "${MPSOC_TFTP_PATH_PREFIX}" in
+      */) ;;
+      *) MPSOC_TFTP_PATH_PREFIX="${MPSOC_TFTP_PATH_PREFIX}/" ;;
+    esac
+  fi
+
   : "${MPSOC_SD_IMAGE_GLOB:=${MPSOC_IMAGE_NAME}-${MPSOC_MACHINE}*.wic}"
   : "${MPSOC_BOOT_SCR_NAME:=boot.scr}"
+  : "${MPSOC_BOOT_SCR_SD_NAME:=boot-sd.scr}"
+  : "${MPSOC_ROOTFS_ARCHIVE_NAME:=rootfs.tar.gz}"
+  : "${MPSOC_BOOTBIN_NAME:=boot.bin}"
   : "${MPSOC_BITSTREAM_NAME:=system.bit}"
   : "${MPSOC_BITSTREAM_ADDR:=0x04000000}"
   : "${MPSOC_QSPI_UPDATE_NAME:=qspi_update.bin}"
@@ -248,7 +256,9 @@ mpsoc_load_target() {
   : "${MPSOC_QSPI_FLASH_SIZE:=0x4000000}"
   : "${MPSOC_QSPI_UPDATE_OFFSET:=0x200000}"
   : "${MPSOC_TFTP_DIR:=/var/lib/tftpboot/${MPSOC_TARGET_NAME:-${target}}_yocto}"
+  : "${MPSOC_NETBOOT_DIR:=${MPSOC_TFTP_DIR}}"
   : "${MPSOC_NFS_EXPORT_DIR:=/srv/nfs/${MPSOC_TARGET_NAME:-${target}}_rootfs}"
+  : "${MPSOC_NFS_AUTO_REFRESH:=1}"
   : "${MPSOC_BOARD_IP:=192.168.0.50}"
   : "${MPSOC_HOST_TFTP_IP:=192.168.0.100}"
   : "${MPSOC_SERIAL_DEV:=/dev/ttyUSB3}"
@@ -293,6 +303,15 @@ mpsoc_require_xsa() {
 
 mpsoc_deploy_dir() {
   printf '%s\n' "${MPSOC_YOCTO_DIR}/build/tmp/deploy/images/${MPSOC_MACHINE}"
+}
+
+mpsoc_netboot_dir() {
+  printf '%s\n' "${MPSOC_NETBOOT_DIR:-${MPSOC_TFTP_DIR:-/var/lib/tftpboot/${MPSOC_TARGET_NAME:-${MPSOC_TARGET}}_yocto}}"
+}
+
+mpsoc_nfs_export_subnet() {
+  local server_ip="${MPSOC_HOST_TFTP_IP:-${MPSOC_BOARD_IP}}"
+  printf '%s.0/24\n' "${server_ip%.*}"
 }
 
 # Run a command in a subshell with the Yocto SDK environment loaded.

@@ -16,8 +16,15 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
   `boot/cmd-nfs.scr` (NFS root). The Yocto boot partition's `boot.scr` is also
   overridden by `meta-mpsoc` to attempt loading `system.bit` with `fpga loadb`
   before booting Linux (best-effort if `boot.bin` already configured PL).
-- TFTP directory: `/var/lib/tftpboot/Kria_KR260_yocto`
+- TFTP/netboot directory: `/var/lib/tftpboot/Kria_KR260_yocto`
+  (`MPSOC_NETBOOT_DIR`; rebuilt artifacts are published automatically). The
+  shared TFTP root stays `/var/lib/tftpboot`; KR260 U-Boot paths use the
+  `MPSOC_TFTP_PATH_PREFIX` default `Kria_KR260_yocto/`, so other devices can use
+  the same `tftpd-hpa` server. Set `MPSOC_TFTP_PATH_PREFIX=""` only if tftpd is
+  rooted directly at `/var/lib/tftpboot/Kria_KR260_yocto`.
 - NFS directory: `/srv/nfs/kr260_rootfs`
+- Netboot host setup: `MPSOC_HOST_TFTP_IP=<host-ip> mpsoc_pxe_server kr260`
+  (router DHCP for the board; TFTP + NFS services)
 - Board IP: profile default `192.168.0.50`; the Linux image may get a DHCP
   address instead (observed in testing: `192.168.1.179`). Override with
   `MPSOC_BOARD_IP=<ip>` when running host helpers.
@@ -50,6 +57,8 @@ mpsoc_board kr260
 MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello kr260
 MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
 MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver_test kr260
+mpsoc_pxe_server kr260                      # one-time host TFTP+NFS setup
+mpsoc_netboot kr260                         # publish + print U-Boot boot steps
 ```
 
 ## Yocto configuration notes
@@ -83,12 +92,16 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    ```
 
    This builds the PL/XSA, the Yocto image, and `boot.bin` (QSPI boot firmware),
-   then deploys kernel/DTB/bitstream/`boot.scr` to the TFTP directory.
+   then publishes netboot artifacts (kernel, DTB, bitstream, `boot.scr` for NFS
+   root, `boot-sd.scr`, rootfs tarball, and staged `boot.bin`/`qspi_update.bin`)
+   to the netboot/TFTP directory.
 
 2. Write the SD/USB `.wic` image (boot files + ext4 rootfs):
 
    ```bash
-   mpsoc_sd kr260
+   mpsoc_sd kr260                 # SD-local boot from the .wic
+   mpsoc_sd kr260 --netboot       # seed the card to network boot (NFS root)
+   mpsoc_sd kr260 --update-boot   # update boot.scr only on an existing card
    ```
 
 3. Provision the board once with the prompted rescue flow (old/locked QSPI
@@ -130,6 +143,40 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    mpsoc_bootbin kr260
    mpsoc_qspi kr260 /media/$USER/boot
    ```
+
+## Network boot development flow
+
+To iterate without flashing QSPI or the SD rootfs every time:
+
+```bash
+export MPSOC_HOST_TFTP_IP=192.168.1.219   # your host's stable IP
+mpsoc_pxe_server kr260                    # prompt-driven tftpd-hpa + NFS setup
+mpsoc_netboot kr260                       # publish artifacts + print boot steps
+```
+
+The board obtains its IP from the router DHCP; the generated `boot.scr` runs
+`dhcp`, fetches `Kria_KR260_yocto/system.bit`, `Kria_KR260_yocto/Image`, and
+`Kria_KR260_yocto/system.dtb` from `MPSOC_HOST_TFTP_IP` via TFTP, programs the
+PL, and mounts `/srv/nfs/kr260_rootfs` over NFS. `boot-sd.scr` is the SD-root
+fallback. Existing `/etc/exports` and other files under `/var/lib/tftpboot`
+are left intact so another TFTP-booting device can share the server.
+
+Interrupt U-Boot with Enter for manual network boot:
+
+```text
+setenv serverip 192.168.1.219
+dhcp
+setenv serverip 192.168.1.219
+tftpboot 0x20000000 Kria_KR260_yocto/boot.scr
+source 0x20000000
+```
+
+Or copy the published `boot.scr` (or `boot-sd.scr`) to the FAT boot partition
+and power-cycle. After that, rebuild with `mpsoc_yocto_build kr260` (or
+`mpsoc_build_all kr260`) and power-cycle; no image reflash is needed. Existing
+NFS exports are refreshed from the new rootfs tarball after confirmation
+(`MPSOC_NFS_AUTO_REFRESH=0` skips the refresh; `MPSOC_ASSUME_YES=1` automates
+it). QSPI/SD recovery remains unchanged.
 
 ## QSPI boot firmware update
 
