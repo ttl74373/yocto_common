@@ -131,6 +131,16 @@ driver. We use the in-tree **`uio_pdrv_genirq`** driver via the
 `"generic-uio"` compatible string, so we do not have to write a custom kernel
 module for a simple register block.
 
+**Device tree vs. device-tree overlay:** the device tree (compiled to a `.dtb`)
+is the complete hardware description Linux receives at boot, including the PS,
+clocks, memory, and the PL nodes generated from the XSA. A device-tree overlay
+(a `.dtso` compiled to a `.dtbo`) is a small fragment applied on top of that
+base DTB to add or modify nodes and properties without editing the generated
+base tree. Here the XSA generator emits the base `example_vhdl_module` node and
+the overlay enriches it with `xlnx,num-regs`, the `generic-uio` compatible
+string, and `linux,uio-name` (and can also provide the node itself if a future
+flow does not generate it).
+
 The overlay adds:
 
 - `compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"` — the first
