@@ -48,3 +48,89 @@ mpsoc_load_system() {
   : "${MPSOC_MODULES:=${MPSOC_SYSTEM_MODULES:-}}"
   export MPSOC_SYSTEM MPSOC_SYSTEMS_DIR
 }
+
+mpsoc_validate_system() {
+  local name="${1:-${MPSOC_SYSTEM:-}}"
+  if [ -z "${name}" ]; then
+    mpsoc_err "No system specified (set MPSOC_SYSTEM or pass a system name)."
+    return 1
+  fi
+  local sys_dir conf
+  sys_dir=$(mpsoc_system_dir "${name}")
+  conf="${sys_dir}/system.conf"
+  if [ ! -f "${conf}" ]; then
+    mpsoc_err "Missing system config: ${conf}"
+    return 1
+  fi
+  if [ ! -f "${sys_dir}/README.md" ]; then
+    mpsoc_err "Missing system README: ${sys_dir}/README.md"
+    return 1
+  fi
+  if [ -z "${MPSOC_SYSTEM_OWNER:-}" ]; then
+    mpsoc_err "System ${name} must define MPSOC_SYSTEM_OWNER"
+    return 1
+  fi
+  local module overlay mod file req module_dir
+  for module in ${MPSOC_SYSTEM_MODULES:-}; do
+    module_dir=$(mpsoc_module_dir "${module}")
+    if [ ! -d "${module_dir}" ]; then
+      mpsoc_err "System ${name} references missing module '${module}' (${module_dir})"
+      return 1
+    fi
+    if [ ! -f "${module_dir}/module.json" ]; then
+      mpsoc_err "System ${name} module '${module}' is missing module.json"
+      return 1
+    fi
+    if [ ! -f "${module_dir}/${module}.dtso" ]; then
+      mpsoc_err "System ${name} module '${module}' is missing ${module}.dtso"
+      return 1
+    fi
+  done
+  for overlay in ${MPSOC_SYSTEM_DT_OVERLAYS:-}; do
+    mod="${overlay%%/*}"
+    file="${overlay#*/}"
+    if [ "${mod}" = "${overlay}" ]; then
+      mpsoc_err "Invalid overlay entry '${overlay}' (expected <module>/<file>.dtso)"
+      return 1
+    fi
+    if [ ! -f "$(mpsoc_module_dir "${mod}")/${file}" ]; then
+      mpsoc_err "System ${name} overlay missing: $(mpsoc_module_dir "${mod}")/${file}"
+      return 1
+    fi
+  done
+  for req in ${MPSOC_SYSTEM_MODULE_REQUIREMENTS:-}; do
+    if ! python3 - "${req}" "${DIR_MPSOC:-${PWD}/mpsoc}" "${MPSOC_MODULES_DIR:-}" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+req = sys.argv[1]
+mpsoc_dir = Path(sys.argv[2])
+modules_dir = Path(sys.argv[3]) if sys.argv[3] else mpsoc_dir / "modules"
+m = re.match(r"^([A-Za-z0-9_]+)(>=|==|<=|>|<)?(.*)$", req)
+if not m:
+    raise SystemExit(f"invalid module requirement: {req}")
+name, op, wanted = m.group(1), m.group(2), m.group(3)
+meta_path = modules_dir / name / "module.json"
+if not meta_path.is_file():
+    raise SystemExit(f"requirement references missing module: {name}")
+version = json.loads(meta_path.read_text()).get("version", "0")
+def parse(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v)) or (0,)
+if op and parse(version)[:len(parse(wanted))] != parse(wanted) and not (
+    (op == ">=" and parse(version) >= parse(wanted))
+    or (op == ">" and parse(version) > parse(wanted))
+    or (op == "<=" and parse(version) <= parse(wanted))
+    or (op == "<" and parse(version) < parse(wanted))
+    or (op == "==" and parse(version) == parse(wanted))
+):
+    raise SystemExit(f"{name} version {version} does not satisfy {req}")
+PY
+    then
+      mpsoc_err "System ${name} module requirement failed: ${req}"
+      return 1
+    fi
+  done
+  return 0
+}

@@ -16,19 +16,24 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from my_module import (
-    COUNTER_INDEX,
-    DEFAULT_DT_ROOT,
-    DEFAULT_REG_COUNT,
-    MAGIC,
-    RegisterBank,
-    RegisterError,
-    format_hex,
-    make_register_bank,
-    parse_register_value,
-    register_kind,
-    register_name,
-)
+import importlib
+
+from module_registry import select_module_descriptor
+
+_MODULE_DESCRIPTOR = select_module_descriptor()
+MODULE_NAME = _MODULE_DESCRIPTOR["name"]
+_module_adapter = importlib.import_module(MODULE_NAME)
+COUNTER_INDEX = _module_adapter.COUNTER_INDEX
+DEFAULT_DT_ROOT = _module_adapter.DEFAULT_DT_ROOT
+DEFAULT_REG_COUNT = _module_adapter.DEFAULT_REG_COUNT
+MAGIC = _module_adapter.MAGIC
+RegisterBank = _module_adapter.RegisterBank
+RegisterError = _module_adapter.RegisterError
+format_hex = _module_adapter.format_hex
+make_register_bank = _module_adapter.make_register_bank
+parse_register_value = _module_adapter.parse_register_value
+register_kind = _module_adapter.register_kind
+register_name = _module_adapter.register_name
 
 STATIC_DIR = Path(__file__).resolve().with_name("static")
 MAX_BODY_BYTES = 64 * 1024
@@ -66,7 +71,7 @@ class WebServerState:
     def info_json(self) -> dict[str, Any]:
         magic = self.bank.read(0)
         return {
-            "module": "my_module",
+            "module": MODULE_NAME,
             "base": self.base,
             "base_hex": format_hex(self.base),
             "count": self.bank.count,
@@ -400,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
 
     host, port = server.server_address[:2]
     print(
-        f"my_module webserver on http://{host}:{port}/ "
+        f"{MODULE_NAME} webserver on http://{host}:{port}/ "
         f"(base={format_hex(state.base)}, count={state.bank.count}, "
         f"source={state.source})",
         flush=True,

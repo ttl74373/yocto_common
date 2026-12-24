@@ -7,7 +7,9 @@ The webserver provides a browser GUI and JSON API to read and write the
 
 | Component | Location | Installed as |
 | --- | --- | --- |
+| Module descriptor | `mpsoc/modules/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
 | Register library | `mpsoc/modules/my_module/sw/my_module.py` | `/usr/lib/mpsoc-python/` |
+| Shared module registry | `mpsoc/ps/python/module_registry.py` | `/usr/lib/mpsoc-python/` |
 | Webserver + API | `mpsoc/ps/python/mpsoc_webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
 | CLI register test | `mpsoc/modules/my_module/sw/test_my_module.py` | `/usr/bin/test-my-module` |

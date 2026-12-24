@@ -11,15 +11,18 @@ this repo. It demonstrates:
 - Python register helpers, tests, and a webserver counter debug section.
 
 `my_module` is the reference PL/PS module you can copy and modify for a new
-module. Each module is a single product directory under `mpsoc/modules/<name>/`
-with its PL and PS parts side by side.
+module. Each module is a single product directory under `mpsoc/modules/<name>/`.
+`module.json` is the single source of truth for the module's register map and
+logical interface; physical base address/clock come from the system/board
+configuration.
 
 ## Directory structure
 
 ```text
 mpsoc/modules/my_module/
   README.md                    this module overview
-  my_module.dtso               device-tree overlay (UIO binding + metadata)
+  module.json                  descriptor: register map + logical interface metadata
+  my_module.dtso               generated DT overlay (UIO binding + metadata)
   rtl/my_module.vhd            VHDL AXI4-Lite module
   sim/tb_my_module.vhd         GHDL testbench
   sim/run_ghdl.sh              simulation runner (add --wave for VCD)
@@ -43,6 +46,7 @@ Shared PS packaging and build wiring:
 | Module registry helpers | `mpsoc/ps/common/scripts/modules.sh` |
 | System composition | `mpsoc/systems/mpsoc_demo/system.conf` |
 | System registry helpers | `mpsoc/ps/common/scripts/systems.sh` |
+| Metadata generator/validator | `mpsoc/ps/common/scripts/module_meta.py` |
 
 ## Register map
 
@@ -55,7 +59,7 @@ address space. All registers are 32-bit.
 | 1..7 | `0x04`..`0x1C` | read/write | Scratch registers with byte strobes and readback |
 | 8 | `0x20` | read/write | Free-running counter; write loads a new value |
 
-Counter details from `src/my_module.vhd`:
+Counter details from `rtl/my_module.vhd`:
 
 - `counter` increments on every `s_axi_aclk` rising edge.
 - A write to index 8 overrides the increment for that cycle and loads the
@@ -68,35 +72,39 @@ Counter details from `src/my_module.vhd`:
 
 ### VHDL module
 
-`src/my_module.vhd` is a standard AXI4-Lite slave. The key interface signals are
+`rtl/my_module.vhd` is a standard AXI4-Lite slave. The key interface signals are
 the usual `s_axi_*` AXI4-Lite channels plus `s_axi_aclk`/`s_axi_aresetn`. The
 Xilinx interface attributes declare `FREQ_HZ 99999000` to match the KR260
 `pl_clk0` clock.
 
-Steps to add a new register:
+When adding a new register:
 
-1. Update `NUM_REGS` and, for special registers, add an index constant.
-2. Add storage/behavior in the clocked `p_axi_lite` process.
-3. Handle writes with byte strobes and reads in the AXI read branch.
-4. Update the device-tree overlay in `my_module.dtso`:
-   - Set `xlnx,num-regs = <N>` to the new `NUM_REGS` value; this is the register
-     count read by userspace (`my_module.py` and the C++ apps) and must match
-     the VHDL constant.
-   - Update the header comment register map with the new register index/offset
-     and access behavior so the overlay stays self-documenting.
-   - If the block's base address or AXI aperture changes, update the node name
-     (`my_module@<base>`), the `reg` property (`<base>` and `<size>`), and the
-     matching `assign_bd_address` in the board PL script (plus
-     `MPSOC_AXI_LITE_BASE`/`MPSOC_AXI_LITE_SIZE`/`MPSOC_AXI_LITE_REG_COUNT` in
-     the target profile). `linux,uio-name` should remain the UIO name scanned
-     by software.
-   - If the module is renamed, update the node name, `compatible`
-     (`xlnx,<name>-1.0`, `"generic-uio"`), `linux,uio-name`, and the
-     device-tree bbappend `EXTRA_DT_FILES`/overlay filename.
-5. Keep software register metadata and fallbacks in sync (`DEFAULT_REG_COUNT`
-   and `register_name`/`register_kind` in `sw/my_module.py`, plus
-   `kDefaultRegCount`/special-index handling in the C++ apps and webserver)
-   and extend the GHDL testbench for any new special read/write behavior.
+1. Add the register to `module.json` (`index`, `name`, `offset`, `access`,
+   `kind`, `description`, and `reset` for the ID/magic register) and bump
+   `interface.register_count` if needed.
+2. Update `NUM_REGS` and, for special registers, add an index constant in the
+   VHDL. `module_meta.py validate` checks VHDL constants and `FREQ_HZ` against
+   the descriptor and board clock.
+3. Add storage/behavior in the clocked `p_axi_lite` process.
+4. Handle writes with byte strobes and reads in the AXI read branch.
+5. Regenerate the device-tree overlay from the descriptor and board mapping:
+
+   ```bash
+   python3 mpsoc/ps/common/scripts/module_meta.py render-dt my_module \
+     --base 0x80020000 --size 0x10000 \
+     --output mpsoc/modules/my_module/my_module.dtso
+   ```
+
+   This updates `xlnx,num-regs`, the header register map, and the node/reg
+   properties. The physical base/size come from the board profile
+   (`MPSOC_AXI_LITE_BASE`/`MPSOC_AXI_LITE_SIZE`), not the module descriptor.
+   If the address changes, also update `assign_bd_address` in the board PL
+   script and the profile values.
+6. The Python helper consumes `module.json` at runtime; C++ constants are
+   validated against `module.json` by `module_meta.py`. Extend the GHDL
+   testbench for any new special read/write behavior.
+7. Run `mpsoc_module_test my_module` (metadata + GHDL + SW tests + C++ compile)
+   and `mpsoc_validate kr260` (contracts + system composition).
 
 ### Build script and overlay wiring
 
@@ -303,11 +311,10 @@ RESULT: PASS
 Host-side checks that do not need the board:
 
 ```bash
-bash -n setupProj.sh mpsoc/ps/common/scripts/*.sh
-python3 -m unittest discover -s mpsoc/ps/python/tests -v
-python3 mpsoc/modules/my_module/sw/test_my_module.py --simulate
-g++ -std=c++17 -O2 -Wall -Wextra mpsoc/modules/my_module/sw/my_module.cpp -o /tmp/my_module
-g++ -std=c++17 -O2 -Wall -Wextra mpsoc/systems/mpsoc_demo/sw/app/mpsoc-hello.cpp -o /tmp/mpsoc-hello
+source setupProj.sh
+mpsoc_module_test my_module     # metadata + GHDL + module SW tests + C++ compile
+mpsoc_validate kr260            # module contracts + system composition checks
+mpsoc_ci kr260                  # all host-side CI checks
 ```
 
 ## Modifying this example for a new module

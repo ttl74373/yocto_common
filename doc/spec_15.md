@@ -632,3 +632,36 @@ shared contract instead of duplicated knowledge:
 **Highest-leverage next step:** module metadata/register-map source of truth plus
 a `mpsoc_module_test` command; that directly enforces the unified ownership model
 and prevents PS/PL drift.
+
+
+### Implementation status: unified PS + PL recommendations
+
+Implemented the recommendations above:
+
+1. **Metadata source of truth**: added `mpsoc/modules/my_module/module.json`;
+   `mpsoc/ps/common/scripts/module_meta.py` validates VHDL/Python/C++/DT
+   agreement and renders the DT overlay from descriptor + board base/size.
+   `my_module.py` now loads register metadata from `module.json`.
+2. **Logical vs physical mapping**: module descriptor has no base address or
+   clock; base/size come from board profile (`MPSOC_AXI_LITE_BASE/SIZE`) and
+   clock from `MPSOC_PL_CLOCK_HZ`; `my_module.dtso` is generated and marked
+   generated.
+3. **Unified commands**: added `mpsoc_module_test`, `mpsoc_system_build`,
+   `mpsoc_system_test`, `mpsoc_validate`, and `mpsoc_ci`.
+4. **system.conf driven**: `mpsoc_demo/system.conf` now carries modules,
+   version requirements, DT overlays, packages, test commands, and owner.
+   `mpsoc-common.conf.in` renders `@MPSOC_SYSTEM_PACKAGES@` into
+   `IMAGE_INSTALL`; device-tree bbappend iterates `MPSOC_SYSTEM_MODULES`.
+5. **Contract tests**: module_meta validation cross-checks RTL, Python, C++,
+   and DT overlay; CI runs it across modules/systems.
+6. **Generic shared runtime**: added `ps/python/module_registry.py`; shared
+   webserver selects the module descriptor/adapter dynamically; module Python
+   adapter is metadata-driven.
+7. **Ownership**: `owner` in `module.json` and `MPSOC_SYSTEM_OWNER` in
+   `system.conf` (validated); one README per module/system; board-leakage check
+   in `mpsoc_validate`.
+8. **Host CI**: `mpsoc_ci` runs bash syntax, Python tests, GHDL module tests,
+   C++ compile checks, metadata/system validation, and board-leakage checks.
+9. **Test layers**: module unit tests via `mpsoc_module_test`; system tests
+   via `mpsoc_system_test`; board checks remain `mpsoc_hello`/module/webserver
+   commands; documented in `doc/modules.md`.

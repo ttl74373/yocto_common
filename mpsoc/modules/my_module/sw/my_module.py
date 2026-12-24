@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import mmap
 import os
 import struct
@@ -9,22 +10,49 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, Sequence
 
-DEFAULT_REG_COUNT = 9
 DEFAULT_DT_ROOT = "/proc/device-tree"
 DEFAULT_UIO_SYSFS = "/sys/class/uio"
 DEFAULT_DEV_ROOT = "/dev"
-MAGIC = 0x4D50534F
-COUNTER_INDEX = 8
+
+
+def load_module_descriptor() -> dict:
+    """Load the module.json descriptor from the source tree or installed path."""
+    module_name = Path(__file__).stem
+    candidates = [
+        Path(os.environ["MPSOC_MODULE_DESCRIPTOR"]) if os.environ.get("MPSOC_MODULE_DESCRIPTOR") else None,
+        Path(__file__).resolve().parent.parent / "module.json",
+        Path(__file__).resolve().with_name("module.json"),
+        Path("/usr/share/mpsoc/modules") / module_name / "module.json",
+    ]
+    if os.environ.get("MPSOC_MODULES_DIR"):
+        candidates.insert(1, Path(os.environ["MPSOC_MODULES_DIR"]) / module_name / "module.json")
+    for candidate in candidates:
+        if candidate is not None and candidate.is_file():
+            return json.loads(candidate.read_text())
+    raise RuntimeError(f"module descriptor not found for {module_name}")
+
+
+MODULE_DESCRIPTOR = load_module_descriptor()
+MODULE_NAME = MODULE_DESCRIPTOR["name"]
+MODULE_VERSION = MODULE_DESCRIPTOR.get("version", "")
+_INTERFACE = MODULE_DESCRIPTOR["interface"]
+_REGISTERS = {reg["index"]: reg for reg in MODULE_DESCRIPTOR["registers"]}
+DEFAULT_REG_COUNT = int(_INTERFACE["register_count"])
+_ID_REG = next((reg for reg in MODULE_DESCRIPTOR["registers"] if reg.get("kind") == "id"), None)
+MAGIC = int(_ID_REG.get("reset", "0"), 0) if _ID_REG else 0
+_COUNTER_REG = next((reg for reg in MODULE_DESCRIPTOR["registers"] if reg.get("kind") == "counter"), None)
+COUNTER_INDEX = _COUNTER_REG["index"] if _COUNTER_REG else None
+_COMPATIBLE_PREFIX = _INTERFACE["compatible"].rsplit("-", 1)[0]
 UIO_NAMES = (
-    "my_module",
+    _INTERFACE["uio_name"],
     "mpsoc_axi_regs",
 )
 COMPATIBLE_PREFIXES = (
-    "xlnx,my-module",
+    _COMPATIBLE_PREFIX,
     "xlnx,mpsoc-axi-regs",
 )
 NODE_NAME_PREFIXES = (
-    "my_module",
+    _INTERFACE["uio_name"],
     "mpsoc_axi_regs",
 )
 
@@ -55,19 +83,17 @@ def format_hex(value: int) -> str:
 
 
 def register_name(index: int) -> str:
-    if index == 0:
-        return "ID"
-    if index == COUNTER_INDEX:
-        return "COUNTER"
-    return f"REG{index}"
+    reg = _REGISTERS.get(index)
+    if reg is not None:
+        return reg["name"]
+    return "ID" if index == 0 else f"REG{index}"
 
 
 def register_kind(index: int) -> str:
-    if index == 0:
-        return "id"
-    if index == COUNTER_INDEX:
-        return "counter"
-    return "register"
+    reg = _REGISTERS.get(index)
+    if reg is not None:
+        return reg["kind"]
+    return "id" if index == 0 else "register"
 
 
 def parse_register_value(text: str | int) -> int:
@@ -384,7 +410,7 @@ class SimulatedBackend:
     def read(self, index: int) -> int:
         if not 0 <= index < len(self._regs):
             raise RegisterError(f"register index {index} is out of range")
-        if index == COUNTER_INDEX:
+        if COUNTER_INDEX is not None and index == COUNTER_INDEX:
             value = self._counter & 0xFFFFFFFF
             self._counter = (self._counter + 1) & 0xFFFFFFFF
             return value
@@ -395,7 +421,7 @@ class SimulatedBackend:
             raise RegisterError(f"register index {index} is out of range")
         if index == 0:
             return
-        if index == COUNTER_INDEX:
+        if COUNTER_INDEX is not None and index == COUNTER_INDEX:
             self._counter = value & 0xFFFFFFFF
             return
         self._regs[index] = value & 0xFFFFFFFF
@@ -495,15 +521,17 @@ def selftest(
 
     saved: dict[int, int] = {}
     for index in range(1, bank.count):
-        if index != COUNTER_INDEX:
+        if COUNTER_INDEX is None or index != COUNTER_INDEX:
             saved[index] = bank.read(index)
     counter_saved = (
-        bank.read(COUNTER_INDEX) if bank.count > COUNTER_INDEX else None
+        bank.read(COUNTER_INDEX)
+        if COUNTER_INDEX is not None and bank.count > COUNTER_INDEX
+        else None
     )
 
     try:
         for index in range(1, bank.count):
-            if index == COUNTER_INDEX:
+            if COUNTER_INDEX is not None and index == COUNTER_INDEX:
                 continue
             for base_pattern in patterns:
                 expected = (base_pattern ^ (index * 0x01010101)) & 0xFFFFFFFF
@@ -513,7 +541,7 @@ def selftest(
                         f"reg[{index}]: wrote {format_hex(expected)}, read {format_hex(got)}"
                     )
                     break
-        if bank.count > COUNTER_INDEX:
+        if COUNTER_INDEX is not None and bank.count > COUNTER_INDEX:
             failures.extend(selftest_counter(bank))
     finally:
         if restore:
@@ -522,7 +550,7 @@ def selftest(
                     bank.write(index, value)
                 except RegisterError as exc:
                     failures.append(f"restore reg[{index}] failed: {exc}")
-            if counter_saved is not None:
+            if COUNTER_INDEX is not None and counter_saved is not None:
                 try:
                     bank.write(COUNTER_INDEX, counter_saved)
                 except RegisterError as exc:
@@ -533,6 +561,8 @@ def selftest(
 def selftest_counter(bank: RegisterBank, load_value: int = 0x10000000) -> list[str]:
     """Load the counter and verify it reads back near the load value and increments."""
     failures: list[str] = []
+    if COUNTER_INDEX is None:
+        return failures
     bank.write(COUNTER_INDEX, load_value)
     first = bank.read(COUNTER_INDEX)
     second = bank.read(COUNTER_INDEX)

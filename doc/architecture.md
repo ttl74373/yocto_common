@@ -10,15 +10,16 @@ mpsoc/
   modules/         # Reusable HW + unit-SW products (one per RTL module)
     <module>/
       README.md    # Single module overview and copy/modify instructions
-      <module>.dtso # PL<->PS device-tree overlay metadata
+      module.json  # Register/interface/owner descriptor (single source of truth)
+      <module>.dtso # Generated PL<->PS device-tree overlay metadata
       rtl/         # RTL
       sim/         # GHDL unit simulation
-      sw/          # Unit SW: register helpers, unit tests, optional demo app
+      sw/          # Unit SW: metadata-driven helpers, tests, optional demo app
       scripts/     # Host helper scripts
   systems/         # Integration products composing modules
     <system>/
       README.md    # System overview
-      system.conf  # Explicit module/overlay/package composition
+      system.conf  # Modules, version requirements, overlays, packages, tests, owner
       sw/app/      # Integration app/service sources
       sw/tests/    # System tests (optional)
       rtl/ dt/ scripts/  # Optional system-level PL wiring/DT/helpers
@@ -39,11 +40,14 @@ mpsoc/
 Unified modules (`mpsoc/modules/<module>/`):
 
 - A module is one reusable HW + unit-SW product owned end-to-end by the same
-  person/team. Convention: `rtl/<module>.vhd`, `<module>.dtso`, `sim/`, `sw/`,
-  `scripts/`, and one root `README.md`.
+  person/team. Convention: `module.json`, `rtl/<module>.vhd`, `<module>.dtso`,
+  `sim/`, `sw/`, `scripts/`, and one root `README.md`. `module.json` holds the
+  logical register map/interface; physical base/size and clock live in board
+  profile settings (`MPSOC_AXI_LITE_BASE/SIZE`, `MPSOC_PL_CLOCK_HZ`).
 - A system (`mpsoc/systems/<system>/`) composes modules into an integration
-  product: `system.conf` lists modules/overlays/packages, and `sw/app/` holds
-  the integration app/service/tests. Systems should be board-agnostic.
+  product: `system.conf` lists modules/version requirements/overlays/packages/
+  test commands/owner, and `sw/app/` holds the integration app/service/tests.
+  Systems should be board-agnostic.
 - Targets select a system via `MPSOC_SYSTEM` in their profile;
   `ps/common/scripts/systems.sh` loads `system.conf`, which enables modules
   through `MPSOC_MODULES`. `modules.sh` resolves module paths and loads enabled
@@ -64,13 +68,19 @@ PS common:
 - `scripts/hello.sh`: serial console, board prompts, on-target hello test.
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.
 - `scripts/main.sh`: top-level `mpsoc_*` commands and compatibility aliases.
-- `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template.
+- `scripts/module_meta.py`: module metadata validation and DT overlay generation.
+- `scripts/systems.sh`: system.conf discovery/loading/validation.
+- `scripts/quality.sh`: `mpsoc_module_test`, `mpsoc_validate`, `mpsoc_ci`,
+  `mpsoc_system_build`, and `mpsoc_system_test`.
+- `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template
+  (renders `@MPSOC_SYSTEM_PACKAGES@` from the selected system).
 - `systems/<system>/sw/app/`: system integration apps/services (for example `mpsoc-hello`).
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver)
-  and host tests. Module-specific register helpers live in the module's `sw/`
-  tree (for example `modules/my_module/sw/my_module.py` with device-tree
-  discovery, UIO mapping, and `test_my_module.py`).
+- `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver),
+  `module_registry.py` (descriptor discovery), and host tests.
+  Module-specific helpers/adapters live in the module's `sw/` tree (for example
+  `modules/my_module/sw/my_module.py`, which reads `module.json` for register
+  metadata, device-tree discovery, UIO mapping, and `test_my_module.py`).
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).

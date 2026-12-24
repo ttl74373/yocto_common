@@ -16,6 +16,8 @@ Build:
   mpsoc_bootbin [target]          Build QSPI boot firmware (BOOT.bin) from the XSA
   mpsoc_yocto [target]            Configure + build Yocto
   mpsoc_build_all [target]        PL -> deps -> repo -> Yocto -> BOOT.bin -> TFTP deploy
+  mpsoc_system_build <system> [target]
+                                  Build a composed system end-to-end
 
 Deploy / boot:
   mpsoc_deploy [target]           Publish all netboot artifacts to TFTP/netboot dir
@@ -30,6 +32,13 @@ Deploy / boot:
   mpsoc_kr260_provision [target] [boot_dir]
                                   One-time prompted KR260 provisioning/recovery flow
   mpsoc_nfs [target]              Optional prompt-driven NFS root setup
+
+Product tests / CI:
+  mpsoc_module_test <module>      Validate metadata + GHDL + SW unit tests + C++ compile
+  mpsoc_validate [target]         Validate module contracts, system composition, no board leakage
+  mpsoc_ci [target]               Run all host-side CI checks
+  mpsoc_system_test <system> [target]
+                                  Run the system's configured on-board test commands
 
 Hardware / test:
   mpsoc_serial [target]           Open minicom on the target serial port
@@ -133,6 +142,11 @@ mpsoc_my_module() { mpsoc_my_module_run "$@"; }
 mpsoc_webserver() { mpsoc_webserver_run "$@"; }
 mpsoc_webserver_restart() { mpsoc_webserver_restart_run "$@"; }
 mpsoc_webserver_test() { mpsoc_webserver_test_run "$@"; }
+mpsoc_module_test() { mpsoc_module_test_run "$@"; }
+mpsoc_validate() { mpsoc_validate_run "$@"; }
+mpsoc_ci() { mpsoc_ci_run "$@"; }
+mpsoc_system_build() { mpsoc_system_build_run "$@"; }
+mpsoc_system_test() { mpsoc_system_test_run "$@"; }
 
 # Backward-compatible command aliases from the earlier setupProj.sh flow.
 build_kria_kr260_boardaware3() { mpsoc_pl_build "${1:-kr260}"; }
