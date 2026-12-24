@@ -141,6 +141,14 @@ the overlay enriches it with `xlnx,num-regs`, the `generic-uio` compatible
 string, and `linux,uio-name` (and can also provide the node itself if a future
 flow does not generate it).
 
+**Advantage of using an overlay:** the base DTB is regenerated automatically
+from the XSA on every PL build, so hand edits to it would be overwritten. The
+overlay is a separate source-controlled file that is applied after the base DTB
+is generated; it keeps our software-specific properties (`xlnx,num-regs`,
+`generic-uio`, `linux,uio-name`) in this repo, survives XSA regeneration, makes
+the hardware/software contract easy to review, and can be reused or compiled for
+multiple boards without modifying the Xilinx-generated device tree.
+
 The overlay adds:
 
 - `compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"` — the first
