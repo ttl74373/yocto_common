@@ -1,0 +1,34 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * Device-tree overlay for the shared example_vhdl_module AXI4-Lite block.
+ *
+ * Register map (32-bit, offsets from the block base):
+ *   0x00      ID / magic register (read-only, value 0x4D50534F)
+ *   0x04..1C  REG1..REG7 scratch registers (read/write, readback)
+ *   0x20      COUNTER: free-running counter, readable and loadable via writes
+ *
+ * The XSA device-tree generator normally emits this node under /pl-bus.
+ * This overlay adds the register count metadata consumed by
+ * mpsoc/ps/python/example_vhdl_module.py and provides the node itself if a
+ * future device-tree flow does not auto-generate it. Keep xlnx,num-regs in
+ * sync with the NUM_REGS constant in example_vhdl_module.vhd.
+ */
+/ {
+    fragment@0 {
+        target-path = "/pl-bus";
+
+        __overlay__ {
+            #address-cells = <2>;
+            #size-cells = <2>;
+
+            example_vhdl_module@80020000 {
+                compatible = "xlnx,example-vhdl-module-1.0", "generic-uio";
+                reg = <0x00 0x80020000 0x00 0x10000>;
+                xlnx,num-regs = <9>;
+                linux,uio-name = "example_vhdl_module";
+            };
+        };
+    };
+};
