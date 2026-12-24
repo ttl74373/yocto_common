@@ -143,26 +143,23 @@ The overlay adds:
 Update `mpsoc/pl/common/dts/example_vhdl_module.dtso`:
 
 ```dts
-/dts-v1/;
-/plugin/;
-
-/ {
-    fragment@0 {
-        target-path = "/pl-bus";
-
-        __overlay__ {
-            #address-cells = <2>;
-            #size-cells = <2>;
-
-            example_vhdl_module@80020000 {
-                compatible = "xlnx,example-vhdl-module-1.0", "generic-uio";
-                reg = <0x00 0x80020000 0x00 0x10000>;
-                xlnx,num-regs = <9>;
-                linux,uio-name = "example_vhdl_module";
-            };
-        };
-    };
-};
+/dts-v1/;                                                /* Device-tree source version 1 */
+/plugin/;                                                /* This file is an overlay, not a full DTB */
+/ {                                                      /* Root of the overlay */
+    fragment@0 {                                         /* First overlay fragment */
+        target-path = "/pl-bus";                         /* Apply the overlay under /pl-bus */
+        __overlay__ {                                    /* Nodes and properties added to the target */
+            #address-cells = <2>;                        /* Child reg addresses use 2 cells (64-bit) */
+            #size-cells = <2>;                           /* Child reg sizes use 2 cells (64-bit) */
+            example_vhdl_module@80020000 {               /* AXI-Lite register block node at 0x80020000 */
+                compatible = "xlnx,example-vhdl-module-1.0", "generic-uio"; /* Design identity + UIO driver match */
+                reg = <0x00 0x80020000 0x00 0x10000>;    /* Base address 0x80020000, size 64 KiB */
+                xlnx,num-regs = <9>;                     /* 9 registers: ID, 7 scratch, counter */
+                linux,uio-name = "example_vhdl_module";  /* Name exposed at /sys/class/uio/uioN/name */
+            };                                           /* End example_vhdl_module node */
+        };                                               /* End __overlay__ */
+    };                                                   /* End fragment@0 */
+};                                                       /* End overlay root */
 ```
 
 ### How the generic UIO driver is enabled
