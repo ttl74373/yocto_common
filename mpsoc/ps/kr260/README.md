@@ -89,11 +89,14 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    ```
 
 3. Provision the board once with the prompted rescue flow (old/locked QSPI
-   firmware or first bring-up). This stages a PL-disabled rescue DTB, the normal
+   firmware or first bring-up). KR260 factory QSPI has locked Image Selector/
+   Golden/Catch/Recovery sectors and writable Image A/B slots. This stages a
+   PL-disabled rescue DTB that keeps the QSPI partition table, the normal
    `boot.scr`/`Image`/`system.dtb`/`system.bit`, `boot.bin`, and
    `flash_unlock`/`flashcp` on the boot partition; prompts you to move the card
-   to the KR260 and power-cycle; then drives the serial console to unlock
-   `/dev/mtd0`, write `boot.bin`, restore the new DTB, reboot, and verify the PL
+   to the KR260 and power-cycle; then drives the serial console to write
+   `boot.bin` to the Image A partition (`/dev/mtd5`), restore the new DTB,
+   reset (power-cycle if the old firmware hangs at reboot), and verify the PL
    device tree.
 
    ```bash
@@ -145,11 +148,14 @@ mpsoc_qspi kr260 /media/$USER/boot    # boot partition mounted; path can be omit
 
 This copies `Image`, `system.dtb`, `system.bit`, the current `boot.scr`, stages
 `boot.bin` as `qspi_update.bin` on the boot partition, syncs, and offers to
-unmount it. Power-cycle the board: `boot.scr` unlocks the flash (`sf protect unlock 0 0x4000000`), writes
-`qspi_update.bin` to QSPI (`sf erase 0 0x1000000` then `sf write`), deletes the
-marker with `fatrm`, and resets. The second boot uses
-the new 2024.2 firmware and boots Linux normally. Do not interrupt the QSPI
-write. Subsequent boots skip the update because the marker is gone.
+unmount it. On KR260 factory QSPI only the Image A/B slots are writable; the
+Image Selector/Golden/Catch and Recovery sectors are locked by the flash's
+nonvolatile sector lock bits. Power-cycle the board: `boot.scr` writes
+`qspi_update.bin` to the Image A slot (`sf erase 0x200000 0xd00000` then
+`sf write 0x10000000 0x200000`), deletes the marker with `fatrm`, and resets.
+The second boot uses the new 2024.2 firmware and boots Linux normally. Do not
+interrupt the QSPI write. Subsequent boots skip the update because the marker
+is gone.
 
 **If `sf erase` fails with `Attempted to modify a protected sector`** (old
 2022.1 firmware / locked QSPI flash), run the prompted rescue flow instead:
@@ -158,17 +164,21 @@ write. Subsequent boots skip the update because the marker is gone.
 mpsoc_kr260_provision kr260
 ```
 
-It stages a PL-disabled rescue DTB, `boot.bin`, and `flash_unlock`/`flashcp` on
-the card, prompts you to move the card to the KR260 and power-cycle, then drives
-the serial console to run:
+It stages a PL-disabled rescue DTB (keeping the Kria QSPI partition table),
+`boot.bin`, and `flash_unlock`/`flashcp` on the card, prompts you to move the
+card to the KR260 and power-cycle, then drives the serial console to write
+`boot.bin` to the writable Image A slot:
 
 ```text
-flash_unlock -u /dev/mtd0
-flashcp -v /mnt/boot.bin /dev/mtd0
+MTD=$(sed -n 's/^\(mtd[0-9]*\):.*"Image A (FSBL, PMU, ATF, U-Boot)".*/\1/p' /proc/mtd | head -n1)
+flash_unlock -u /dev/$MTD
+flashcp -v /mnt/boot.bin /dev/$MTD
 ```
 
-It restores the new DTB, reboots, and verifies that Linux comes up with the PL
-device tree. `mtd-utils` is included in the image, and the binaries are also
+It restores the new DTB, resets (power-cycle if the old 2022.1 firmware hangs at
+`reboot`), and verifies that Linux comes up with the PL device tree. Do not try
+to erase whole `/dev/mtd0` or offset 0: those sectors are protected by the
+flash's nonvolatile sector lock bits. `mtd-utils` is included in the image, and the binaries are also
 staged onto the boot partition so older rootfs images work.
 
 **Manual U-Boot alternative:**
@@ -178,8 +188,8 @@ usb start
 fatload usb 0:1 0x10000000 qspi_update.bin
 sf probe 0 0 0
 sf protect unlock 0 0x4000000
-sf erase 0 0x1000000
-sf write 0x10000000 0 ${filesize}
+sf erase 0x200000 0xd00000
+sf write 0x10000000 0x200000 ${filesize}
 fatrm usb 0:1 qspi_update.bin
 reset
 ```

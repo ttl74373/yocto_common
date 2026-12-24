@@ -10,8 +10,9 @@
 | `MPSOC_BITSTREAM_ADDR` | U-Boot load address for the bitstream (default `0x04000000`) |
 | `MPSOC_BOOT_MOUNT` | Mount point of the FAT boot partition for `mpsoc_qspi` auto-detection |
 | `MPSOC_QSPI_UPDATE_NAME` | Marker filename the boot script watches for (default `qspi_update.bin`) |
-| `MPSOC_QSPI_ERASE_SIZE` | QSPI bytes erased/written for `boot.bin` (default `0x1000000`) |
-| `MPSOC_QSPI_FLASH_SIZE` | QSPI flash size used for `sf protect unlock` (default `0x4000000`, 64 MiB) |
+| `MPSOC_QSPI_ERASE_SIZE` | QSPI bytes erased/written for `boot.bin` in the Image A slot (default `0xd00000`, 13 MiB) |
+| `MPSOC_QSPI_UPDATE_OFFSET` | QSPI offset of the writable Image A slot (default `0x200000`) |
+| `MPSOC_QSPI_FLASH_SIZE` | QSPI flash size used for `sf protect unlock` (default `0x4000000`, 64 MiB; does not unlock nonvolatile sector locks) |
 | `MPSOC_QSPI_RECOVER_LOG` | Serial transcript path for `mpsoc_kr260_provision` (default `/tmp/mpsoc_kr260_provision.log`) |
 | `MPSOC_RECOVER_TIMEOUT` | Serial login/flash timeout in seconds for `mpsoc_kr260_provision` (default `240`) |
 | `MPSOC_MTD_UTILS_DIR` | Override directory containing `flash_unlock`/`flashcp` for rescue staging |

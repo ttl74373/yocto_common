@@ -7,6 +7,7 @@ MPSOC_BITSTREAM_NAME = "@MPSOC_BITSTREAM_NAME@"
 MPSOC_QSPI_UPDATE_NAME = "@MPSOC_QSPI_UPDATE_NAME@"
 MPSOC_QSPI_ERASE_SIZE = "@MPSOC_QSPI_ERASE_SIZE@"
 MPSOC_QSPI_FLASH_SIZE = "@MPSOC_QSPI_FLASH_SIZE@"
+MPSOC_QSPI_UPDATE_OFFSET = "@MPSOC_QSPI_UPDATE_OFFSET@"
 
 # This flow boots the root filesystem from the SD .wic image and loads
 # Image/DTB/bitstream/boot.scr from the boot partition (or TFTP). Do not build

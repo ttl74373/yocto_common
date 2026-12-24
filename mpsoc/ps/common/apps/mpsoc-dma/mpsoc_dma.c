@@ -27,11 +27,13 @@
 #define S2MM_LENGTH      0x58
 
 #define DMACR_RS         0x00000001u
-#define DMACR_IOC_IRQ    0x00001000u
+#define DMACR_RESET      0x00000004u
+#define DMASR_HALTED     0x00000001u
 #define DMASR_IOC_IRQ    0x00001000u
-#define DMASR_ERR_MASK   0x000001F8u
+#define DMASR_ERR_MASK   0x00008FF0u
 
 #define MPSOC_DMA_MAX_BYTES (1u << 20)
+#define MPSOC_DMA_MAX_XFER ((1u << 14) - 8u)
 
 struct mpsoc_dma_loopback_req {
     __u64 buf;
@@ -56,16 +58,63 @@ MODULE_PARM_DESC(dma_base, "Physical base address of AXI DMA registers");
 static void __iomem *dma_regs;
 static struct device *dma_device;
 
+static int dma_reset_channel(void __iomem *base, u32 cr_off, u32 sr_off)
+{
+    int i;
+
+    writel(0, dma_regs + cr_off);
+    for (i = 0; i < 1000; ++i) {
+        if (readl(dma_regs + sr_off) & DMASR_HALTED)
+            break;
+        udelay(10);
+    }
+    writel(DMACR_RESET, dma_regs + cr_off);
+    for (i = 0; i < 1000; ++i) {
+        if (!(readl(dma_regs + cr_off) & DMACR_RESET))
+            break;
+        udelay(10);
+    }
+    writel(DMASR_IOC_IRQ | DMASR_ERR_MASK, dma_regs + sr_off);
+    if (i == 1000)
+        return -EIO;
+    return 0;
+}
+
+static int dma_start_channel(void __iomem *base, u32 cr_off, u32 sr_off,
+                             u32 addr_off, u32 addr_msb_off, u32 len_off,
+                             dma_addr_t addr, u32 len)
+{
+    int i;
+
+    writel(DMACR_RS, dma_regs + cr_off);
+    for (i = 0; i < 1000; ++i) {
+        if (!(readl(dma_regs + sr_off) & DMASR_HALTED))
+            break;
+        udelay(10);
+    }
+    if (i == 1000)
+        return -EIO;
+
+    writel(lower_32_bits(addr), dma_regs + addr_off);
+    writel(upper_32_bits(addr), dma_regs + addr_msb_off);
+    writel(len, dma_regs + len_off);
+    return 0;
+}
+
 static long mpsoc_dma_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
     struct mpsoc_dma_loopback_req req;
     void __user *ubuf;
-    void *kbuf;
-    dma_addr_t dma_addr;
+    void *src;
+    void *dst;
+    dma_addr_t src_dma;
+    dma_addr_t dst_dma;
     unsigned long timeout;
+    u32 off;
+    u32 chunk;
     u32 mm2s_status;
     u32 s2mm_status;
-    bool done = false;
+    bool done;
     int rc = 0;
 
     if (cmd != MPSOC_DMA_IOC_LOOPBACK) {
@@ -83,73 +132,91 @@ static long mpsoc_dma_ioctl(struct file *file, unsigned int cmd, unsigned long a
         return -EFAULT;
     }
 
-    kbuf = dma_alloc_coherent(dma_device, req.len, &dma_addr, GFP_KERNEL);
-    if (!kbuf) {
+    src = dma_alloc_coherent(dma_device, req.len, &src_dma, GFP_KERNEL);
+    if (!src) {
         return -ENOMEM;
     }
-    if (copy_from_user(kbuf, ubuf, req.len)) {
+    dst = dma_alloc_coherent(dma_device, req.len, &dst_dma, GFP_KERNEL);
+    if (!dst) {
+        dma_free_coherent(dma_device, req.len, src, src_dma);
+        return -ENOMEM;
+    }
+    if (copy_from_user(src, ubuf, req.len)) {
         rc = -EFAULT;
         goto out_free;
     }
+    memset(dst, 0, req.len);
 
-    req.status = MPSOC_DMA_ERR_STATE;
+    for (off = 0; off < req.len; off += chunk) {
+        chunk = min_t(u32, req.len - off, MPSOC_DMA_MAX_XFER);
+        rc = dma_reset_channel(dma_regs, MM2S_DMACR, MM2S_DMASR);
+        if (rc)
+            goto out_stop;
+        rc = dma_reset_channel(dma_regs, S2MM_DMACR, S2MM_DMASR);
+        if (rc)
+            goto out_stop;
 
-    writel(0, dma_regs + MM2S_DMACR);
-    writel(0, dma_regs + S2MM_DMACR);
-    writel(~0u, dma_regs + MM2S_DMASR);
-    writel(~0u, dma_regs + S2MM_DMASR);
+        rc = dma_start_channel(dma_regs, S2MM_DMACR, S2MM_DMASR,
+                               S2MM_DA, S2MM_DA_MSB, S2MM_LENGTH,
+                               dst_dma + off, chunk);
+        if (rc)
+            goto out_stop;
 
-    writel(lower_32_bits(dma_addr), dma_regs + S2MM_DA);
-    writel(upper_32_bits(dma_addr), dma_regs + S2MM_DA_MSB);
-    writel(DMACR_RS | DMACR_IOC_IRQ, dma_regs + S2MM_DMACR);
-    writel(req.len, dma_regs + S2MM_LENGTH);
+        rc = dma_start_channel(dma_regs, MM2S_DMACR, MM2S_DMASR,
+                               MM2S_SA, MM2S_SA_MSB, MM2S_LENGTH,
+                               src_dma + off, chunk);
+        if (rc)
+            goto out_stop;
 
-    writel(lower_32_bits(dma_addr), dma_regs + MM2S_SA);
-    writel(upper_32_bits(dma_addr), dma_regs + MM2S_SA_MSB);
-    writel(DMACR_RS | DMACR_IOC_IRQ, dma_regs + MM2S_DMACR);
-    writel(req.len, dma_regs + MM2S_LENGTH);
-
-    timeout = jiffies + msecs_to_jiffies(2000);
-    while (time_before(jiffies, timeout)) {
-        mm2s_status = readl(dma_regs + MM2S_DMASR);
-        s2mm_status = readl(dma_regs + S2MM_DMASR);
-        if ((mm2s_status & DMASR_ERR_MASK) || (s2mm_status & DMASR_ERR_MASK)) {
-            req.status = MPSOC_DMA_ERR_HW;
-            rc = -EIO;
-            done = true;
-            break;
+        done = false;
+        timeout = jiffies + msecs_to_jiffies(2000);
+        while (time_before(jiffies, timeout)) {
+            mm2s_status = readl(dma_regs + MM2S_DMASR);
+            s2mm_status = readl(dma_regs + S2MM_DMASR);
+            if ((mm2s_status & DMASR_ERR_MASK) || (s2mm_status & DMASR_ERR_MASK)) {
+                pr_info("mpsoc_dma: DMA error off=%u MM2S_DMASR=0x%08x S2MM_DMASR=0x%08x\n",
+                        off, mm2s_status, s2mm_status);
+                req.status = MPSOC_DMA_ERR_HW;
+                rc = -EIO;
+                done = true;
+                break;
+            }
+            if ((mm2s_status & DMASR_IOC_IRQ) && (s2mm_status & DMASR_IOC_IRQ)) {
+                done = true;
+                break;
+            }
+            usleep_range(100, 200);
         }
-        if ((mm2s_status & DMASR_IOC_IRQ) && (s2mm_status & DMASR_IOC_IRQ)) {
-            req.status = MPSOC_DMA_OK;
-            done = true;
-            break;
+
+        if (!done) {
+            mm2s_status = readl(dma_regs + MM2S_DMASR);
+            s2mm_status = readl(dma_regs + S2MM_DMASR);
+            pr_info("mpsoc_dma: timeout off=%u src=0x%llx dst=0x%llx len=%u MM2S_DMASR=0x%08x S2MM_DMASR=0x%08x\n",
+                    off, (unsigned long long)src_dma, (unsigned long long)dst_dma,
+                    req.len, mm2s_status, s2mm_status);
+            req.status = MPSOC_DMA_ERR_TIMEOUT;
+            rc = -ETIMEDOUT;
+            goto out_stop;
         }
-        usleep_range(100, 200);
     }
+    req.status = MPSOC_DMA_OK;
 
+out_stop:
     writel(0, dma_regs + MM2S_DMACR);
     writel(0, dma_regs + S2MM_DMACR);
     writel(DMASR_IOC_IRQ | DMASR_ERR_MASK, dma_regs + MM2S_DMASR);
     writel(DMASR_IOC_IRQ | DMASR_ERR_MASK, dma_regs + S2MM_DMASR);
 
-    if (!done) {
-        req.status = MPSOC_DMA_ERR_TIMEOUT;
-        rc = -ETIMEDOUT;
-        goto out_copy_req;
-    }
-    if (rc != 0) {
-        goto out_copy_req;
-    }
-    if (copy_to_user(ubuf, kbuf, req.len)) {
+    if (rc == 0 && copy_to_user(ubuf, dst, req.len)) {
         rc = -EFAULT;
     }
 
-out_copy_req:
+out_free:
     if (copy_to_user((void __user *)arg, &req, sizeof(req)) && rc == 0) {
         rc = -EFAULT;
     }
-out_free:
-    dma_free_coherent(dma_device, req.len, kbuf, dma_addr);
+    dma_free_coherent(dma_device, req.len, dst, dst_dma);
+    dma_free_coherent(dma_device, req.len, src, src_dma);
     return rc;
 }
 
@@ -181,6 +248,7 @@ static int __init mpsoc_dma_init(void)
         iounmap(dma_regs);
         return rc;
     }
+    dma_device->dma_mask = &dma_device->coherent_dma_mask;
     rc = dma_set_mask_and_coherent(dma_device, DMA_BIT_MASK(32));
     if (rc) {
         pr_err("mpsoc_dma: dma_set_mask_and_coherent failed: %d\n", rc);

@@ -181,14 +181,15 @@ source setupProj.sh
 mpsoc_kr260_provision kr260              # or: mpsoc_kr260_provision kr260 /media/$USER/boot
 ```
 
-It stages a PL-disabled rescue DTB, `boot.bin`, and `flash_unlock`/`flashcp` on
-the boot partition (plus the normal `boot.scr`/`Image`/`system.dtb`/
-`system.bit`), then prompts you to:
+It stages a PL-disabled rescue DTB that keeps the Kria QSPI partition table,
+`boot.bin`, and `flash_unlock`/`flashcp` on the boot partition (plus the normal
+`boot.scr`/`Image`/`system.dtb`/`system.bit`), then prompts you to:
 
 1. Move the card to the KR260, connect serial, and power-cycle the board.
-2. Let it drive the serial console: boot rescue Linux with PL disabled, unlock
-   `/dev/mtd0`, write `boot.bin` with `flashcp`, restore the normal DTB, and
-   reboot.
+2. Let it drive the serial console: boot rescue Linux with PL disabled, write
+   `boot.bin` to the writable Image A partition (`/dev/mtd5`) with `flashcp`,
+   restore the normal DTB, and reset (power-cycle if the old firmware hangs at
+   reboot).
 3. Wait for the new firmware to boot Linux and verify the PL device tree is
    present.
 
@@ -219,17 +220,19 @@ usb start
 fatload usb 0:1 0x10000000 qspi_update.bin
 sf probe 0 0 0
 sf protect unlock 0 0x4000000
-sf erase 0 0x1000000
-sf write 0x10000000 0 ${filesize}
+sf erase 0x200000 0xd00000
+sf write 0x10000000 0x200000 ${filesize}
 fatrm usb 0:1 qspi_update.bin
 reset
 ```
 
-`0x1000000` (16 MiB) is the default erase size and covers the current 9.6 MB
-image; `sf protect unlock 0 0x4000000` clears the flash block-protect bits
-seen on some KR260 QSPI parts (Micron mt25qu512a reports
-`Attempted to modify a protected sector` without it). Make sure the erase size
-is at least `${filesize}` and do not interrupt the write.
+`0xd00000` (13 MiB) is the writable Image A slot size at offset `0x200000` and
+covers the current 9.6 MB image; `sf protect unlock 0 0x4000000` clears the
+status-register block-protect bits some parts set, but does **not** clear the
+nonvolatile per-sector locks on the KR260 Image Selector/Golden/Catch/Recovery
+regions. Those regions report `Attempted to modify a protected sector` if you
+start an erase at offset 0; only the Image A/B slots are writable. Make sure
+`boot.bin` fits `${MPSOC_QSPI_ERASE_SIZE}` and do not interrupt the write.
 `usb 0:1` is the FAT partition of the USB stick/card reader; use `mmc 1:1`
 instead if booting from the SD slot. After `reset`, the new 2024.2 FSBL
 configures the PS clocks and PL, and the new U-Boot scans the USB devices
@@ -486,9 +489,10 @@ step 5). If U-Boot reports `Attempted to modify a protected sector` (and
 mpsoc_kr260_provision kr260
 ```
 
-It automatically swaps the card to the rescue DTB, runs `flash_unlock -u
-/dev/mtd0` and `flashcp` from Linux, restores the new DTB, reboots into the new
-firmware, and verifies the PL device tree appears. If the board still runs the
+It automatically swaps the card to the rescue DTB (with QSPI partitions kept),
+writes `boot.bin` to the Image A partition with `flashcp` from Linux, restores
+the new DTB, resets into the new firmware (power-cycle if old firmware hangs at
+reboot), and verifies the PL device tree appears. If the board still runs the
 old 2022.1 U-Boot after that, the QSPI update did not complete.
 
 The preceding PL bitstream failure looks different: the kernel prints nothing
@@ -532,5 +536,6 @@ Check that the boot flow programmed the bitstream:
   `dmesg | grep mpsoc_dma` shows the module loaded and its base address.
 - Check the PL includes AXI DMA at `0x80030000` and the PS `S_AXI_HP0_FPD` DDR
   address mapping is assigned (check the Vivado address editor / warnings).
-- Confirm the DMA buffer size is a multiple of 8 bytes (default 4096).
+- Confirm the DMA buffer size is a multiple of 8 bytes (default 4096; the
+  module splits larger sizes into 16376-byte hardware chunks up to 1 MiB).
 - Check that no other process is using the DMA channels.

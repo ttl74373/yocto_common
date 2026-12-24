@@ -62,8 +62,9 @@ Boot chain for the KR260:
    first writes it to QSPI, deletes the marker, and resets, so the next boot
    uses the matching firmware. For boards whose old QSPI firmware is locked or
    mismatched, `mpsoc_kr260_provision` stages a PL-disabled rescue DTB plus
-   `flash_unlock`/`flashcp`, boots rescue Linux, writes QSPI from Linux MTD,
-   restores the normal DTB, and reboots.
+   `flash_unlock`/`flashcp`, boots rescue Linux with the QSPI partition table
+   intact, writes `boot.bin` to the writable Image A slot from Linux MTD,
+   restores the normal DTB, and resets (power-cycle if old firmware hangs).
 3. Linux boots with a DTB generated from the same XSA, so the PL AXI nodes are
    present and accessible.
 

@@ -95,15 +95,21 @@ it to QSPI (see `doc/setup.md` step 5) whenever the XSA or these components
 change. The FSBL from this image configures the PS clocks and PS-PL AXI
 interface that match the new XSA/bitstream/DTB; an old QSPI firmware (such as a
 2022.1 factory image) causes a Linux `SError` in `xintc_read` on the first PL
-access. The current `boot.bin` is about 9.6 MB (9,611,608 bytes / `0x92A958`); the boot
-script erases `MPSOC_QSPI_ERASE_SIZE` (default `0x1000000`, 16 MiB) and writes
-the staged image. Deploy-dir artifacts are symlinks, so copy them with `cp -L`
+access. The current `boot.bin` is about 9.6 MB (9,611,608 bytes / `0x92A958`). KR260
+factory QSPI uses the Kria A/B layout: the Image Selector/Golden/Catch and
+Recovery sectors are nonvolatile-locked, while the Image A/B slots are writable.
+The boot script writes the staged image to the Image A slot at
+`MPSOC_QSPI_UPDATE_OFFSET` (default `0x200000`) with size
+`MPSOC_QSPI_ERASE_SIZE` (default `0xd00000`, 13 MiB), leaving the locked
+regions untouched. Deploy-dir artifacts are symlinks, so copy them with `cp -L`
 (or let `mpsoc_qspi <target> [boot_dir]` copy everything, stage
 `qspi_update.bin` for the one-touch QSPI auto-update, sync, and offer to
-unmount the partition). If the QSPI flash is write-protected/old firmware
-causes `sf erase` to fail, use `mpsoc_kr260_provision <target> [boot_dir]`, which
-stages a PL-disabled rescue DTB plus mtd-utils, drives the serial console to
-unlock and program QSPI from Linux, restores the new DTB, and reboots.
+unmount the partition). If the old QSPI firmware causes `sf erase` to fail, use
+`mpsoc_kr260_provision <target> [boot_dir]`: it stages a PL-disabled rescue DTB
+that keeps the QSPI partition table plus mtd-utils, drives the serial console
+to write `boot.bin` to the Image A partition (`/dev/mtd5`) from Linux, restores
+the new DTB, and power-cycles (software reboot on the old 2022.1 firmware can
+hang).
 
 On Ubuntu hosts with a patched `tar` package that uses newer `*at()` syscalls
 (`1.34+dfsg-1ubuntu0.1.22.04.4+` or `1.35+dfsg-3ubuntu0.2+`), pseudo 1.9.0 in
@@ -199,9 +205,12 @@ From the host, once the board is booted and reachable over SSH:
 
 ```bash
 mpsoc_hello <target>
+# or, if the board is at a non-default/DHCP address:
+MPSOC_BOARD_IP=192.168.1.179 mpsoc_hello <target>
 ```
 
-This runs the installed `/usr/bin/mpsoc-hello` self-test on the board with the
+This SSHes to `root@<MPSOC_BOARD_IP>` (profile default `192.168.0.50`) and
+runs the installed `/usr/bin/mpsoc-hello` self-test on the board with the
 target's AXI-Lite and DMA settings. The app checks:
 
 - AXI-Lite register write/read/verify.
@@ -209,9 +218,22 @@ target's AXI-Lite and DMA settings. The app checks:
 
 Expected final line: `RESULT: PASS`.
 
-You can also run it directly on the board:
+To SSH in and run it locally on the board:
+
+```bash
+ssh root@<board-ip>          # e.g. ssh root@192.168.0.50; blank password, press Enter
+```
+
+Then, from the board console:
+
+```bash
+mpsoc-hello selftest --reg-base 0x80020000 --dma-dev /dev/mpsoc_dma
+```
+
+Useful local options:
 
 ```bash
 mpsoc-hello --help
-mpsoc-hello selftest --reg-base <axi-lite-base> --dma-dev /dev/mpsoc_dma
+mpsoc-hello --axi-only --reg-base 0x80020000
+mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
 ```

@@ -22,10 +22,10 @@
 | Board IP (U-Boot) | `192.168.0.50`; Linux may get DHCP (observed `192.168.1.179`), override with `MPSOC_BOARD_IP` |
 | Host/TFTP IP | `192.168.0.100` |
 | SSH login | `root`, blank password (Dropbear `-B`; press Enter) |
-| First-time provisioning | `mpsoc_kr260_provision kr260` (PL-disabled rescue Linux unlocks/writes QSPI, restores DTB, reboots) |
+| First-time provisioning | `mpsoc_kr260_provision kr260` (PL-disabled rescue Linux writes `boot.bin` to the writable Image A QSPI slot, restores DTB, resets/power-cycles) |
 | Serial | `/dev/ttyUSB1` |
 | Ethernet port quirk | Use the lower-right port; upper port did not work in testing |
-| Boot media quirk | New U-Boot scans USB (`usb0`..`usb4`) on KR260 for `boot.scr`; update QSPI `boot.bin` from the same XSA (`mpsoc_qspi kr260` stages a one-touch `qspi_update.bin`) or Linux panics with SError in `xintc_read` |
+| Boot media quirk | New U-Boot scans USB (`usb0`..`usb4`) on KR260 for `boot.scr`; update QSPI `boot.bin` from the same XSA (`mpsoc_qspi kr260` stages a one-touch `qspi_update.bin` written to the Image A slot) or Linux panics with SError in `xintc_read` |
 | AXI-Lite regs | `0x80020000` (`mpsoc_axi_regs`) |
 | AXI DMA control | `0x80030000` |
 | DMA device | `/dev/mpsoc_dma` |
