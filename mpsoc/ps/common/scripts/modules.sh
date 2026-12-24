@@ -2,14 +2,14 @@
 #
 # Module layout convention:
 #   mpsoc/modules/<name>/README.md
-#   mpsoc/modules/<name>/pl/src/...        PL RTL
-#   mpsoc/modules/<name>/pl/dts/...        device-tree overlays
-#   mpsoc/modules/<name>/pl/sim/...        GHDL testbench and runner
-#   mpsoc/modules/<name>/ps/app/...        userspace app sources
-#   mpsoc/modules/<name>/ps/python/...     module Python helpers/tests
-#   mpsoc/modules/<name>/ps/scripts/...    host helper scripts (sourced when enabled)
+#   mpsoc/modules/<name>/<name>.dtso       module device-tree overlay (PL<->PS)
+#   mpsoc/modules/<name>/rtl/...           PL RTL
+#   mpsoc/modules/<name>/sim/...           GHDL testbench and runner
+#   mpsoc/modules/<name>/sw/...            unit SW: app/demo, register helpers, unit tests
+#   mpsoc/modules/<name>/scripts/...       host helper scripts (sourced when enabled)
 #
-# Targets enable modules explicitly via MPSOC_MODULES in their profile.
+# Systems compose modules via mpsoc/systems/<name>/system.conf; targets select
+# a system with MPSOC_SYSTEM. MPSOC_MODULES still explicitly enables modules.
 
 mpsoc_modules_dir() {
   printf '%s\n' "${MPSOC_MODULES_DIR:-${DIR_MPSOC}/modules}"
@@ -18,16 +18,6 @@ mpsoc_modules_dir() {
 mpsoc_module_dir() {
   local name="${1:?module name required}"
   printf '%s\n' "$(mpsoc_modules_dir)/${name}"
-}
-
-mpsoc_module_pl_dir() {
-  local name="${1:?module name required}"
-  printf '%s\n' "$(mpsoc_module_dir "${name}")/pl"
-}
-
-mpsoc_module_ps_dir() {
-  local name="${1:?module name required}"
-  printf '%s\n' "$(mpsoc_module_dir "${name}")/ps"
 }
 
 mpsoc_module_enabled() {
@@ -52,7 +42,7 @@ mpsoc_list_modules() {
 mpsoc_load_module_scripts() {
   local module script
   for module in ${MPSOC_MODULES:-}; do
-    for script in "$(mpsoc_module_ps_dir "${module}")"/scripts/*.sh; do
+    for script in "$(mpsoc_module_dir "${module}")"/scripts/*.sh; do
       [ -f "${script}" ] || continue
       # shellcheck disable=SC1090
       source "${script}" || {

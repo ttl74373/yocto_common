@@ -4,7 +4,7 @@ Verifies an AXI-Lite register block and an AXI-DMA stream loopback."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../apps/mpsoc-hello:"
+FILESEXTRAPATHS:prepend := "${MPSOC_SYSTEMS_DIR}/mpsoc_demo/sw/app:"
 SRC_URI = "file://mpsoc-hello.cpp"
 
 S = "${WORKDIR}"

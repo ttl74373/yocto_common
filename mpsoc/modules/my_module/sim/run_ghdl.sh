@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODULE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-RTL="${MODULE_DIR}/src/my_module.vhd"
+RTL="${MODULE_DIR}/rtl/my_module.vhd"
 TB="${SCRIPT_DIR}/tb_my_module.vhd"
 WAVE=0
 

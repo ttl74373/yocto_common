@@ -4,7 +4,7 @@ AXI4-Lite register block discovered from the Linux device tree."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/files:${MPSOC_MODULES_DIR}/my_module/ps/python:${THISDIR}/../../../../python:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:${MPSOC_MODULES_DIR}/my_module/sw:${THISDIR}/../../../../python:"
 SRC_URI = " \
     file://my_module.py \
     file://mpsoc_webserver.py \

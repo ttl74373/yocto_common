@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 
 PYTHON_DIR = Path(__file__).resolve().parents[1]
-MODULE_PYTHON_DIR = PYTHON_DIR.parents[1] / "modules" / "my_module" / "ps" / "python"
+MODULE_PYTHON_DIR = PYTHON_DIR.parents[1] / "modules" / "my_module" / "sw"
 sys.path.insert(0, str(PYTHON_DIR))
 sys.path.insert(0, str(MODULE_PYTHON_DIR))
 

@@ -66,6 +66,7 @@ mpsoc_status() {
   mpsoc_log "Yocto image:   ${MPSOC_IMAGE_NAME}"
   mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
   mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
+  mpsoc_log "System:        ${MPSOC_SYSTEM:-}"
   mpsoc_log "Modules:       ${MPSOC_MODULES:-}"
   mpsoc_log "Modules dir:   $(mpsoc_modules_dir)"
   mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"

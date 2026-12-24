@@ -7,11 +7,11 @@ The webserver provides a browser GUI and JSON API to read and write the
 
 | Component | Location | Installed as |
 | --- | --- | --- |
-| Register library | `mpsoc/modules/my_module/ps/python/my_module.py` | `/usr/lib/mpsoc-python/` |
+| Register library | `mpsoc/modules/my_module/sw/my_module.py` | `/usr/lib/mpsoc-python/` |
 | Webserver + API | `mpsoc/ps/python/mpsoc_webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
-| CLI register test | `mpsoc/modules/my_module/ps/python/test_my_module.py` | `/usr/bin/test-my-module` |
-| DT overlay | `mpsoc/modules/my_module/pl/dts/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
+| CLI register test | `mpsoc/modules/my_module/sw/test_my_module.py` | `/usr/bin/test-my-module` |
+| DT overlay | `mpsoc/modules/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 
 The image enables and starts `mpsoc-webserver.service` automatically on TCP
@@ -27,7 +27,7 @@ The Python helpers locate the block by scanning
 - Compatible strings `xlnx,my-module*` or `xlnx,mpsoc-axi-regs*`.
 
 The XSA device-tree generator creates the node; the module overlay
-`mpsoc/modules/my_module/pl/dts/my_module.dtso` adds the register metadata
+`mpsoc/modules/my_module/my_module.dtso` adds the register metadata
 (`xlnx,num-regs = <9>`) and is bundled into the final board DTB by the
 `meta-mpsoc` `device-tree` bbappend. The base address and size come from the
 node's `reg` property. Register count defaults to 9 (the VHDL `NUM_REGS`
@@ -118,8 +118,8 @@ register back and report a mismatch as an error.
 The server supports an in-memory simulated register block:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/ps/python python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
-python3 mpsoc/modules/my_module/ps/python/test_my_module.py --simulate
+PYTHONPATH=mpsoc/modules/my_module/sw python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
+python3 mpsoc/modules/my_module/sw/test_my_module.py --simulate
 ```
 
 ## Debugging

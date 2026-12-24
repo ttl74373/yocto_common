@@ -7,11 +7,21 @@ board, so adding a board does not copy/paste the whole flow.
 
 ```text
 mpsoc/
-  modules/         # Unified products: one directory per module, PL + PS together
+  modules/         # Reusable HW + unit-SW products (one per RTL module)
     <module>/
       README.md    # Single module overview and copy/modify instructions
-      pl/          # RTL, device-tree overlay, GHDL simulation
-      ps/          # App sources, Python helpers/tests, host scripts
+      <module>.dtso # PL<->PS device-tree overlay metadata
+      rtl/         # RTL
+      sim/         # GHDL unit simulation
+      sw/          # Unit SW: register helpers, unit tests, optional demo app
+      scripts/     # Host helper scripts
+  systems/         # Integration products composing modules
+    <system>/
+      README.md    # System overview
+      system.conf  # Explicit module/overlay/package composition
+      sw/app/      # Integration app/service sources
+      sw/tests/    # System tests (optional)
+      rtl/ dt/ scripts/  # Optional system-level PL wiring/DT/helpers
   pl/
     common/        # Shared PL docs and Tcl/build conventions
     <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
@@ -28,15 +38,19 @@ mpsoc/
 
 Unified modules (`mpsoc/modules/<module>/`):
 
-- A module is one product owned end-to-end by the same person/team. Convention:
-  `pl/src/<module>.vhd`, `pl/dts/<module>.dtso`, `pl/sim/`, `ps/app/`,
-  `ps/python/`, `ps/scripts/`, and one root `README.md`.
-- Modules are explicitly enabled per target with `MPSOC_MODULES` in the target
-  profile; `ps/common/scripts/modules.sh` resolves module paths and loads
-  enabled host scripts. No module manifest is required for the standard layout.
+- A module is one reusable HW + unit-SW product owned end-to-end by the same
+  person/team. Convention: `rtl/<module>.vhd`, `<module>.dtso`, `sim/`, `sw/`,
+  `scripts/`, and one root `README.md`.
+- A system (`mpsoc/systems/<system>/`) composes modules into an integration
+  product: `system.conf` lists modules/overlays/packages, and `sw/app/` holds
+  the integration app/service/tests. Systems should be board-agnostic.
+- Targets select a system via `MPSOC_SYSTEM` in their profile;
+  `ps/common/scripts/systems.sh` loads `system.conf`, which enables modules
+  through `MPSOC_MODULES`. `modules.sh` resolves module paths and loads enabled
+  host scripts. No per-module manifest is required for the standard layout.
 - Yocto recipes stay in the `meta-mpsoc` layer as thin packaging wrappers that
-  reference `${MPSOC_MODULES_DIR}/<module>/...` for module sources.
-- No board-specific part numbers, XDC files, or board IP config.
+  reference `${MPSOC_MODULES_DIR}/<module>/...` or `${MPSOC_SYSTEMS_DIR}/...`.
+- No board-specific part numbers, XDC files, or board IP config in modules.
 
 PS common:
 
@@ -51,18 +65,18 @@ PS common:
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.
 - `scripts/main.sh`: top-level `mpsoc_*` commands and compatibility aliases.
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template.
-- `apps/mpsoc-hello/mpsoc-hello.cpp`: standard C++ hardware self-test app.
+- `systems/<system>/sw/app/`: system integration apps/services (for example `mpsoc-hello`).
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
 - `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver)
-  and host tests. Module-specific register helpers live in the module's
-  `ps/python/` tree (for example `modules/my_module/ps/python/my_module.py`
-  with device-tree discovery, UIO mapping, and `test_my_module.py`).
+  and host tests. Module-specific register helpers live in the module's `sw/`
+  tree (for example `modules/my_module/sw/my_module.py` with device-tree
+  discovery, UIO mapping, and `test_my_module.py`).
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).
   - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the enabled
     module overlay (currently `my_module.dtso` from
-    `${MPSOC_MODULES_DIR}/my_module/pl/dts`) and bundles it into the generated
+    `${MPSOC_MODULES_DIR}/my_module`) and bundles it into the generated
     board DTB (adding `xlnx,num-regs` and providing the register node if the
     XSA generator does not emit it).
   - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
@@ -166,7 +180,7 @@ polls the DMA status registers with a timeout, so no extra device-tree
 interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
 `test-my-module` script also locate the register block from the `my_module`
 device-tree node and share the module's register access code
-(`mpsoc/modules/my_module/ps/python/my_module.py`). Overrides (`--base`,
+(`mpsoc/modules/my_module/sw/my_module.py`). Overrides (`--base`,
 `--count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)

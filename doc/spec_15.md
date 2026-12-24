@@ -2,7 +2,7 @@
 * we now have a working tutorial on adding a new module called my_module
 * however now we would like to add all of its sources to git (already done)
 and create a description doc for it in
-/home/randy/projects/yocto_common/mpsoc/pl/modules/my_module/README.md
+/home/randy/projects/yocto_common/mpsoc/modules/my_module/README.md
 using info from
 /home/randy/projects/yocto_common/doc/tutorials/creating_pl_ps_module_app.md
 to describe all of the relevant portions to creating the module
@@ -38,32 +38,31 @@ to realize it, under one top-level `mpsoc/modules/<module>/` directory.
 ```text
 mpsoc/
   modules/
-    example_vhdl_module/
+    legacy_module/
       README.md                  # single module overview (PL + PS + test flow)
-      pl/
-        src/example_vhdl_module.vhd
-        dts/example_vhdl_module.dtso
-        sim/tb_example_vhdl_module.vhd
-        sim/run_ghdl.sh
-        sim/README.md
-      ps/
-        app/example_vhdl_module.py
-        test_example_vhdl_module.py
-        recipes/example-vhdl-module_1.0.bb
+      legacy_module.dtso
+      rtl/legacy_module.vhd
+      sim/tb_legacy_module.vhd
+      sim/run_ghdl.sh
+      sim/README.md
+      sw/legacy_module.py
+      scripts/legacy-module.sh
+      recipes/legacy-module_1.0.bb
     my_module/
       README.md
-      pl/
-        src/my_module.vhd
-        dts/my_module.dtso
-        sim/tb_my_module.vhd
-        sim/run_ghdl.sh
-        sim/README.md
-      ps/
-        app/my_module.cpp
-        recipes/my-module_1.0.bb
-        scripts/my_module.sh        # host helper / mpsoc command
-        python/example_vhdl_module.py
-        webserver/                  # module-specific GUI/API pieces if separated
+      my_module.dtso
+      rtl/my_module.vhd
+      sim/tb_my_module.vhd
+      sim/run_ghdl.sh
+      sim/README.md
+      sw/my_module.cpp
+      sw/legacy_module.py
+      scripts/my_module.sh        # host helper / mpsoc command
+  systems/
+    mpsoc_demo/
+      README.md
+      system.conf                # explicit module/overlay composition
+      sw/app/mpsoc-hello.cpp     # integration app
   pl/<board>/                       # board-specific PL integration (unchanged in phase 1)
   ps/<board>/                       # board-specific PS profile/boot/conf (unchanged in phase 1)
   ps/common/                        # shared infrastructure only (no module code)
@@ -80,8 +79,8 @@ move. Moving board folders can be a later phase if still desired.
   entrypoint live together.
 * Shared infrastructure stays shared: build scripts, Yocto layer, common apps
   (`mpsoc-hello`, `mpsoc-dma`, webserver core), UIO config, board profiles/boot.
-* Tooling should discover modules by convention (`mpsoc/modules/<name>/pl`,
-  `.../ps`) rather than hardcoding `pl/modules/...` and `ps/common/apps/...`.
+* Tooling should discover modules by convention (`mpsoc/modules/<name>/...`)
+  rather than hardcoding split PL/PS paths.
 * Existing repo conventions remain: target profiles are board-only, common code
   never hardcodes a board name, and no board-specific artifacts are placed in a
   module directory.
@@ -103,10 +102,10 @@ move. Moving board folders can be a later phase if still desired.
   python/webserver hooks, and default register metadata. Prefer convention first
   with an optional manifest only if discovery gets ambiguous.
 * Choose and document a single discovery API for scripts/Tcl/BitBake, for example:
-  * Bash: `mpsoc_module_dir <name>`, `mpsoc_module_pl_dir`, `mpsoc_module_ps_dir`
-    in `ps/common/scripts/common.sh` (or a new `modules.sh`).
-  * Tcl: `pl_modules_dir` pointing at `mpsoc/modules`, with module PL paths
-    derived from `<name>/pl`.
+  * Bash: `mpsoc_modules_dir`, `mpsoc_module_dir`, `mpsoc_list_modules`,
+    `mpsoc_module_enabled` in `ps/common/scripts/modules.sh`.
+  * Tcl: `modules_dir` pointing at `mpsoc/modules`, with module RTL paths
+    derived from `<name>/rtl`.
   * BitBake: `MPSOC_MODULES_DIR` plus per-module `FILESEXTRAPATHS`/recipe paths
     relative to the module directory, or a generated staging directory populated
     by the build scripts.
@@ -114,52 +113,43 @@ move. Moving board folders can be a later phase if still desired.
 #### Phase 2 - Create unified tree and migrate existing modules
 
 * Create `mpsoc/modules/` (initially empty or with git moves).
-* Migrate `example_vhdl_module`:
-  * `mpsoc/pl/modules/example_vhdl_module/{src,dts,sim}` ->
-    `mpsoc/modules/example_vhdl_module/pl/{src,dts,sim}`.
-  * Move its PS-side helper/test/recipe references into
-    `mpsoc/modules/example_vhdl_module/ps/` where they are module-owned; leave
-    shared webserver/app files under `ps/common` if still shared, and link or
-    hook them from the module.
-  * Move or write its single `README.md` at the module root.
-* Migrate `my_module` the same way:
-  * PL `src/`, `dts/`, `sim/` -> `mpsoc/modules/my_module/pl/...`.
-  * `ps/common/apps/my_module/my_module.cpp` ->
-    `mpsoc/modules/my_module/ps/app/my_module.cpp`.
-  * `ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` ->
-    `mpsoc/modules/my_module/ps/recipes/my-module_1.0.bb` (or keep the layer
-    recipe as a thin stub pointing at the unified module path; pick one and
-    document it).
-  * `ps/common/scripts/my_module.sh` -> `mpsoc/modules/my_module/ps/scripts/`
-    with a loader in `setupProj.sh` or a module registry.
-  * Move its root `README.md` to `mpsoc/modules/my_module/README.md` and update
-    all paths inside it.
-* Remove the old `mpsoc/pl/modules/` tree once no path references remain, or
-  leave a compatibility symlink for one release if needed.
+* Migrate modules into the flattened product layout:
+  * RTL -> `mpsoc/modules/<name>/rtl/<name>.vhd`.
+  * GHDL testbench/runner -> `mpsoc/modules/<name>/sim/`.
+  * DT overlay -> `mpsoc/modules/<name>/<name>.dtso` at the module root
+    (PL<->PS contract).
+  * Unit SW (app/demo, register helpers, unit tests) ->
+    `mpsoc/modules/<name>/sw/`.
+  * Host helper script -> `mpsoc/modules/<name>/scripts/`.
+  * Single `README.md` at the module root.
+  * Integration products and apps -> `mpsoc/systems/<name>/` with an explicit
+    `system.conf` and `sw/app/`.
+* Keep Yocto recipes in `mpsoc/ps/common/meta-mpsoc` as thin wrappers pointing
+  at the unified module paths; keep shared webserver/infra under `ps/common`.
 
 #### Phase 3 - Update build/tooling wiring
 
 * `mpsoc/pl/kr260/scripts/syn_par.tcl` (and any other board Tcl):
   * Set `pl_modules_dir` to `mpsoc/modules` (or a resolved `MPSOC_MODULES_DIR`).
-  * Point RTL at `$pl_modules_dir/<module>/pl/src/<module>.vhd`.
+  * Point RTL at `$modules_dir/<module>/rtl/<module>.vhd`.
   * Prefer reading the module name from board config/profile where reasonable;
     at minimum keep a single clearly named module variable instead of scattered
     paths.
 * `mpsoc/ps/common/scripts/`:
   * Update `yocto.sh`/`pl.sh`/`deploy.sh`/`qspi.sh` for new paths
     (`ps/common` references that move; module app/script discovery).
-  * In `mpsoc/ps/common/scripts/qspi.sh` update any `example_vhdl_module` DT
+  * In `mpsoc/ps/common/scripts/qspi.sh` update any `legacy_module` DT
     expectations if generated/checked paths change.
   * Add a registry/loader for module host helpers (replace hardcoded
     `my_module.sh` sourcing in `setupProj.sh` if modules become discoverable).
   * Update `ps/common/scripts/main.sh` help/compat wrappers as needed.
 * Yocto layer:
   * `recipes-bsp/device-tree/device-tree.bbappend`: update
-    `FILESEXTRAPATHS`/overlay search from `pl/modules/<name>/dts` to
-    `modules/<name>/pl/dts`; consider supporting multiple module overlays via a
-    module list instead of editing bbappend per module.
+    `FILESEXTRAPATHS`/overlay search to
+    `${MPSOC_MODULES_DIR}/<name>/<name>.dtso`; consider supporting multiple
+    module overlays via a module list instead of editing bbappend per module.
   * Module recipes: adjust `FILESEXTRAPATHS` and `SRC_URI` to the unified paths
-    (for example `${THISDIR}/.../modules/my_module/ps/app`), or stage app
+    (for example `${THISDIR}/.../modules/my_module/sw`), or stage app
     sources into `WORKDIR` via a common helper.
   * Keep shared recipes (`mpsoc-uio`, `mpsoc-dma`, `mpsoc-webserver`,
     `mpsoc-hello`, `mpsoc-bitstream`, `external-hdf`, `u-boot`) under
@@ -167,10 +157,10 @@ move. Moving board folders can be a later phase if still desired.
   * Update `ps/common/conf/mpsoc-common.conf.in` only for shared packages; move
     module-specific packages to a documented per-board/module selection step.
 * Python/webserver:
-  * Decide whether `example_vhdl_module.py` and webserver hooks remain shared
-    common code parameterized by module name/register map, or move to module
-    `ps/` and get imported/registered by the webserver. Avoid breaking the
-    existing `test-example-vhdl-module` command; preserve aliases until phase 5.
+  * Module-specific Python helpers/tests live in module `python/`; the
+    shared webserver stays in `ps/python/` and imports the enabled module helper.
+    Avoid breaking the existing `test-my-module` command; preserve aliases
+    until phase 5.
 * Board profiles:
   * Keep `ps/<board>/profile.sh` as-is except any module path/name variables.
   * Verify no board-specific paths leak into module directories.
@@ -179,35 +169,33 @@ move. Moving board folders can be a later phase if still desired.
 
 * Update `doc/repository_layout.md` and `doc/architecture.md` with the unified
   layout and the module contract.
-* Update `doc/tutorials/creating_pl_ps_module_app.md` to teach adding a module
-  in `mpsoc/modules/<name>/{pl,ps}` with a single root README, including:
-  * copying `example_vhdl_module` into `modules/`,
-  * adding PL RTL/DT/sim under `pl/`,
-  * adding PS app/recipe/script under `ps/`,
+* Document the flattened module layout in `doc/modules.md` and
+  `mpsoc/modules/my_module/README.md`, including:
+  * copying `my_module` into `modules/<name>/`,
+  * adding `rtl/`, `sim/`, `<name>.dtso`, `app/`, `python/`, `scripts/`,
   * registering the module with the build/tooling,
   * test sequence (GHDL, host Python/C++ compile, PL build, Yocto build, boot,
     host helper, webserver).
 * Update `mpsoc/modules/my_module/README.md` paths and the "modifying this
-  example" checklist; update any docs under `doc/` that reference
-  `mpsoc/pl/modules/` or `mpsoc/ps/common/apps/my_module`.
-* Update `doc/build.md`, `setup.md`, `modules.md` (currently empty), and
-  `more_documentation.md` where paths/examples change.
+  example" checklist to the flattened module layout.
+* Update `doc/build.md`, `setup.md`, `modules.md`, `architecture.md`,
+  `repository_layout.md`, and `more_documentation.md` where paths/examples
+  change.
 
 #### Phase 5 - Compatibility cleanup and validation
 
 * Remove temporary compatibility symlinks/aliases after all scripts, recipes,
-  tutorials, and READMEs use `mpsoc/modules/<name>/...`.
+  and READMEs use the flattened `mpsoc/modules/<name>/...` layout.
 * Search for stale references:
-  * `grep -R "pl/modules" .`
-  * `grep -R "apps/my_module\|apps/example_vhdl_module" .`
-  * `grep -R "ps/common/meta-mpsoc/recipes-apps/my_module" .`
-  * `grep -R "pl_modules_dir" .`
+  * `grep -R "modules/.*/pl\|modules/.*/ps" .`
+  * `grep -R "ps/src\|ps/python\|pl/src\|pl/sim" .`
+  * `grep -R "my_module/dts" .`
 * Verification checklist (host, no board required first):
   * `bash -n setupProj.sh mpsoc/ps/common/scripts/*.sh`
   * `python3 -m unittest discover -s mpsoc/ps/python/tests -v`
-  * `python3 mpsoc/modules/my_module/ps/.../test_...py --simulate` (path per final
+  * `python3 mpsoc/modules/my_module/sw/test_...py --simulate` (path per final
     layout)
-  * GHDL: `(cd mpsoc/modules/my_module/pl/sim && ./run_ghdl.sh)`
+  * GHDL: `(cd mpsoc/modules/my_module/sim && ./run_ghdl.sh)`
   * Compile C++ app from its new module path with
     `g++ -std=c++17 -O2 -Wall -Wextra ...`.
   * `source setupProj.sh && mpsoc_status kr260`
@@ -226,7 +214,7 @@ move. Moving board folders can be a later phase if still desired.
 * BitBake recipe/layer paths are sensitive to `THISDIR` depth; changing module
   placement requires updating every `FILESEXTRAPATHS` and `SRC_URI` carefully.
 * `syn_par.tcl` currently hardcodes module RTL paths and a module reference
-  (`my_module`) while keeping the instance name `example_vhdl_module_0`; keep
+  (`my_module`) while keeping the instance name `legacy_module_0`; keep
   instance/address wiring stable during migration to avoid breaking the
   block design and DT node expectations.
 * `my_module` is currently partially integrated into shared apps
@@ -323,7 +311,7 @@ module layout stabilizes.
 
 **Recommendation:** keep the Yocto layer as the packaging home, but make recipes
 thin and path-driven from a `MPSOC_MODULES_DIR`/module registry; allow module
-sources to live in `modules/<name>/ps/`.
+sources to live in `modules/<name>/`.
 
 ### 3. Module manifest vs pure directory convention?
 
@@ -337,15 +325,15 @@ sources to live in `modules/<name>/ps/`.
 
 **Cons (manifest):**
 * Another file/schema to maintain and version; can drift from actual files.
-* Boilerplate for simple modules like `example_vhdl_module`.
+* Boilerplate for simple modules like `legacy_module`.
 * Tooling must implement and parse the manifest in Bash, Tcl, Python, and
   BitBake (or generate intermediates), adding complexity.
 * Two sources of truth if filenames also follow convention.
 
 **Pros (pure convention):**
 * Zero boilerplate; copying a module directory is enough.
-* Simple to understand and teach: fixed names (`pl/src`, `pl/dts`, `pl/sim`,
-  `ps/app`, `ps/recipes`, `ps/scripts`).
+* Simple to understand and teach: fixed names (`rtl`, `sim`, `<name>.dtso`,
+  `app`, `python`, `scripts`).
 * No parser/schema needed; globbing by convention works everywhere.
 * Less documentation and no schema migration.
 
@@ -396,7 +384,7 @@ what convention auto-discovers.
 
 **Recommendation:** keep module enablement explicit per target through the
 profile/manifest, while making discovery/registration boilerplate-free (for
-example `MPSOC_MODULES="example_vhdl_module my_module"` in the target profile
+example `MPSOC_MODULES="legacy_module my_module"` in the target profile
 and a common resolver that maps module name to paths, recipes, overlays, and
 host scripts).
 
@@ -405,11 +393,11 @@ host scripts).
 A compatibility period is a transitional window during a migration where both
 the old and new layouts/interfaces remain supported at the same time.
 
-* Old paths/commands (`mpsoc/pl/modules/<name>`, `mpsoc_ps/common/apps/<name>`,
-  existing `mpsoc_<name>` commands, old doc paths) continue to work, usually via
-  symlinks, path-resolver fallbacks in scripts, and alias commands.
-* New paths (`mpsoc/modules/<name>/{pl,ps}`) are introduced and become the
-  documented default.
+* Old paths/commands (existing `mpsoc_<name>` commands, old doc paths, old Yocto
+  recipe source paths) continue to work, usually via symlinks, path-resolver
+  fallbacks in scripts, and alias commands.
+* New paths (`mpsoc/modules/<name>/{rtl,sim,app,python,scripts}` plus
+  `<name>.dtso`) are introduced and become the documented default.
 * During the window, changes are kept in sync or the old paths are thin
   forwarders so nothing silently drifts; all new work and docs use the new
   layout.
@@ -423,7 +411,7 @@ the old and new layouts/interfaces remain supported at the same time.
 
 ### Feedback
 * Follow your recommendation for 1-5
-* Also get rid of the tutorial .md, and example_vhdl_module,
+* Also get rid of the tutorial .md, and legacy_module,
 since it's been functionally and philosophically replaced by my_module
 ---
 
@@ -432,14 +420,215 @@ since it's been functionally and philosophically replaced by my_module
 Implemented per the recommendations above:
 
 * Boards stay split under `mpsoc/pl/<board>` and `mpsoc/ps/<board>`.
-* Modules moved to unified `mpsoc/modules/<module>/{pl,ps}` layout; `my_module`
-  is the sole reference module.
+* Modules use the flattened `mpsoc/modules/<module>/` layout (`rtl/`, `sim/`,
+  `<module>.dtso`, `sw/`, `scripts/`); `my_module` is the sole reference
+  module. Integration product source lives in `mpsoc/systems/mpsoc_demo/`
+  (`system.conf` + `sw/app/mpsoc-hello.cpp`), selected by `MPSOC_SYSTEM`
+  (KR260 profile selects `mpsoc_demo`; `systems.sh` loads it).
 * Yocto recipes stay in `meta-mpsoc` as thin wrappers driven by
   `MPSOC_MODULES_DIR` (set in `meta-mpsoc/conf/layer.conf`).
 * Directory convention is used (no manifest yet); targets explicitly enable
   modules via `MPSOC_MODULES=my_module` in `mpsoc/ps/kr260/profile.sh`, with
   `mpsoc/ps/common/scripts/modules.sh` providing discovery/helper loading.
-* Removed `doc/tutorials/` (including `creating_pl_ps_module_app.md`) and
-  `mpsoc/pl/modules/example_vhdl_module`; renamed the Python helper/test and
-  CLI wrapper from `example_vhdl_module` to `my_module`/`test-my-module` and
-  updated docs/scripts/recipes accordingly.
+* Removed the tutorial docs and legacy example module; renamed the Python
+  helper/test and CLI wrapper to `my_module`/`test-my-module` and updated
+  docs/scripts/recipes accordingly.
+
+### Tasks
+* update When adding a new register: section in
+/home/randy/projects/yocto_common/mpsoc/modules/my_module/README.md
+with details on what to update in the DT overlay
+
+
+### Question
+* Is the current modules concept, which pairs sw + rtl at an rtl-module level,
+extensible to a larter system with many rtl modules and test sw for each for unit test,
+as well as a larger sw entity that integrates many modules?
+* what is a recommended dir hierarch strategy for this?
+
+
+---
+
+## Extensibility: modules vs systems
+
+### Question
+
+* Is the current modules concept, which pairs SW + RTL at an RTL-module level,
+  extensible to a larger system with many RTL modules and unit-test SW for each,
+  as well as a larger SW entity that integrates many modules?
+* What is a recommended directory hierarchy strategy for this?
+
+### Answer
+
+Yes—the concept scales up to the **unit level**: one module directory works well
+for one reusable RTL block plus its unit SW/tests. A larger product needs a
+second entity level: a **system** that composes many modules and owns the
+integration SW. Putting the integration app inside one module breaks ownership
+and module reuse.
+
+Recommended hierarchy: `modules/` for units and `systems/` for integration.
+
+```text
+mpsoc/
+  modules/                       # reusable HW + unit-SW products
+    my_module/
+      README.md
+      my_module.dtso             # module DT fragment/metadata
+      rtl/my_module.vhd
+      sim/tb_my_module.vhd
+      sim/run_ghdl.sh
+      sw/
+        my_module.py             # register map / library / driver helper
+        test_my_module.py        # unit test (host/sim/target)
+        my_module.cpp            # optional module demo
+      scripts/                   # host helper commands
+  systems/                       # integration products combining modules
+    my_system/
+      README.md
+      system.conf                # enabled modules, addresses, package/test list
+      rtl/                       # top-level wrappers/interconnect if any
+      dt/                        # system overlay applying/combining module nodes
+      sw/
+        app/                     # integration app/service (uses module libs)
+        tests/                   # system/integration tests
+      scripts/
+  pl/<board>/                    # board-specific Vivado scripts/build wiring
+  ps/<board>/                    # board profile/conf/boot
+  ps/common/                     # shared infra, webserver, Yocto layer
+```
+
+Rules that make this scale:
+
+* **Module owns unit contract**: RTL, unit testbench, register map/helper
+  library, unit test SW, module docs. Keep module SW small and importable—no
+  large app or system-specific policy.
+* **System owns composition**: which modules are included, address map, combined
+  DT overlay, integration app/tests, and cross-module configuration.
+* **Board owns physical build**: Vivado target scripts, Xilinx part/clocking,
+  boot/profile config. Systems should be board-agnostic; board + system
+  selection happens via profile/manifest.
+* **Explicit composition manifests at system level** (`system.conf`/YAML)
+  listing modules, overlays, SW packages, and tests. Convention is enough for
+  modules; composition needs an explicit list once there are many.
+* **Avoid deep nesting inside modules**; add a named subdir only for real
+  multiplicity (e.g. `rtl/subblocks/`, `sw/kernel/`, `sw/lib/`), not per-file.
+* **DT ownership**: module can own its node properties/register metadata, but
+  base addresses are system/board-specific. Put final address assignment/overlay
+  composition in `systems/<name>/dt/` (or generate from `system.conf`), rather
+  than duplicating per-module overlays with hardcoded addresses.
+
+Migration from today: keep `mpsoc/modules/my_module/` mostly as-is (optionally
+introduce `sw/`), and add `mpsoc/systems/` when the first multi-module product
+appears; move the large integrating C++/Python app and system tests into
+`systems/<name>/sw/`.
+
+### Feedback
+* This seems similar to images/modules concept in ~/projects/axcelis
+* Would images be a suitable name instead of systems?
+### Feedback: is `images/` a suitable name instead of `systems/`?
+
+* This seems similar to the `images/` + `modules/` concept in
+  `~/projects/axcelis`.
+* Would `images` be a suitable name instead of `systems`?
+
+**Assessment:** the analogy is reasonable, but `images/` is less suitable in
+this repo than `systems/`.
+
+* In Axcelis, `images/` means "a complete FPGA/board implementation composed
+  from `modules/`", and is board/revision-specific
+  (`images/<design>/<pcb_rev>/...`).
+* In this repo, "image" already means generated build artifacts: Yocto `.wic`
+  images, kernel `Image`, boot images, and bitstream images. A source directory
+  called `images/` would be confusing alongside `mpsoc_yocto_build`,
+  `IMAGE_INSTALL`, and `MPSOC_IMAGE_NAME`.
+* The proposed concept is broader than an FPGA image: it owns PL composition,
+  DT overlay composition, and the integrating PS software/tests. `systems/`
+  communicates that best.
+
+**Recommendation:** keep `systems/` for this repo. If an alternative to
+`systems` is desired, `designs/` or `products/` fit better than `images/`; keep
+`images/` for Axcelis where "FPGA image project" is the established domain
+term.
+
+### Feedback
+* ok let's use systems, and go with your approach
+
+### Feedback: use `systems` and adopt the hierarchy
+
+* Decision: use `systems/` (not `images/`) and implement the module/system
+  hierarchy.
+* Implemented:
+  * `mpsoc/modules/my_module/` now holds `rtl/`, `sim/`, `sw/`, `scripts/`, and
+    root `my_module.dtso`.
+  * `mpsoc/systems/mpsoc_demo/` contains `system.conf`, `README.md`, and
+    `sw/app/mpsoc-hello.cpp` (moved from `ps/common/apps`).
+  * `mpsoc/ps/common/scripts/systems.sh` resolves/loads `system.conf`;
+    `ps/kr260/profile.sh` selects `MPSOC_SYSTEM=mpsoc_demo`.
+  * Yocto layer defines `MPSOC_SYSTEMS_DIR`; recipes point at system/module
+    paths via those variables.
+
+### Additional recommendations for unified PS + PL development
+
+Beyond the directory layout, the biggest wins are making the PS/PL boundary a
+shared contract instead of duplicated knowledge:
+
+1. **Single source of truth for register/interface metadata.**
+   Define each module's register map, offsets, access, compatible, UIO name, and
+   reset defaults once (for example `module.yaml`/`register_map.yaml`). Generate
+   or validate VHDL constants, DT overlay metadata, Python helpers, C++ constants,
+   docs, and unit tests. This removes multi-place sync (`NUM_REGS`,
+   `xlnx,num-regs`, `DEFAULT_REG_COUNT`, `kDefaultRegCount`, README tables).
+
+2. **Separate module logical interface from system physical mapping.**
+   Modules should describe logical registers/offsets/IRQs, not board base
+   addresses or clock frequencies. Move `0x80020000`, node unit-address, and
+   `FREQ_HZ 99999000` into system/board config or block-design wiring so a module
+   can be reused on another board/system.
+
+3. **Unified commands per product.**
+   Add commands such as:
+   * `mpsoc_module_test <module>` — GHDL sim + host Python/C++ tests + metadata
+     consistency checks.
+   * `mpsoc_system_build <system> <target>` — PL build, DT/Yocto generation,
+     deploy.
+   * `mpsoc_system_test <system> <target>` — on-board integration tests.
+   Users should not need to know which step is PS vs PL; tooling can still
+   invoke Vivado/Yocto underneath.
+
+4. **Make `system.conf` drive more than module names.**
+   Generate Yocto `IMAGE_INSTALL` fragments, DT overlay lists, PL module lists,
+   and test lists from the system manifest rather than editing multiple files.
+   Include module dependencies/version constraints in the manifest when modules
+   start depending on each other.
+
+5. **Contract tests across the boundary.**
+   Use the same register metadata to drive the RTL GHDL testbench, Python/software
+   simulated backend, and on-board UIO/devmem selftest. Add a lightweight host
+   check that verifies DT overlay fields, VHDL constants, Python metadata, and
+   C++ metadata agree.
+
+6. **Generic shared runtime, module-owned adapters.**
+   Keep the webserver, `mpsoc-hello`, and build scripts generic/parameterized.
+   Have modules contribute descriptors (register map, kind, selftest hooks)
+   instead of hardcoding `my_module` conditionals in shared apps.
+
+7. **Ownership and documentation at product level.**
+   One README per module/system, clear ownership (`CODEOWNERS` or owner field),
+   and a consistent "what is a module vs system" glossary. Add a module/system
+   validation command that checks naming, required files, no board-specific
+   leakage, and no missing overlay/recipe references.
+
+8. **Host-side CI checks.**
+   Run shell syntax checks, Python unit tests, C++ compile checks, GHDL unit
+   sims, metadata validation, and "no board names in `modules/`/`systems/`"
+   checks without needing Vivado or a board. Reserve Vivado/Yocto runs for
+   targeted build validation.
+
+9. **Consistent test layering.**
+   Unit tests (RTL sim + module SW tests), system tests (composed PL+PS
+   behavior), and board tests (electrical/clock/boot checks). Keep these tiers
+   named consistently so a failure points to the right layer.
+
+**Highest-leverage next step:** module metadata/register-map source of truth plus
+a `mpsoc_module_test` command; that directly enforces the unified ownership model
+and prevents PS/PL drift.

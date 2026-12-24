@@ -19,15 +19,15 @@ with its PL and PS parts side by side.
 ```text
 mpsoc/modules/my_module/
   README.md                    this module overview
-  pl/src/my_module.vhd         VHDL AXI4-Lite module
-  pl/dts/my_module.dtso        device-tree overlay (UIO binding + metadata)
-  pl/sim/tb_my_module.vhd      GHDL testbench
-  pl/sim/run_ghdl.sh           simulation runner (add --wave for VCD)
-  pl/sim/README.md             simulation notes
-  ps/app/my_module.cpp         C++ example app
-  ps/python/my_module.py       register helpers / UIO discovery
-  ps/python/test_my_module.py  CLI register test (--simulate on host)
-  ps/scripts/my_module.sh      host SSH helper and mpsoc command
+  my_module.dtso               device-tree overlay (UIO binding + metadata)
+  rtl/my_module.vhd            VHDL AXI4-Lite module
+  sim/tb_my_module.vhd         GHDL testbench
+  sim/run_ghdl.sh              simulation runner (add --wave for VCD)
+  sim/README.md                simulation notes
+  sw/my_module.cpp             C++ example app
+  sw/my_module.py              register helpers / UIO discovery
+  sw/test_my_module.py         CLI register test (--simulate on host)
+  scripts/my_module.sh         host SSH helper and mpsoc command
 ```
 
 Shared PS packaging and build wiring:
@@ -41,6 +41,8 @@ Shared PS packaging and build wiring:
 | DT overlay wiring | `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend` |
 | Image package list | `mpsoc/ps/common/conf/mpsoc-common.conf.in` |
 | Module registry helpers | `mpsoc/ps/common/scripts/modules.sh` |
+| System composition | `mpsoc/systems/mpsoc_demo/system.conf` |
+| System registry helpers | `mpsoc/ps/common/scripts/systems.sh` |
 
 ## Register map
 
@@ -71,24 +73,43 @@ the usual `s_axi_*` AXI4-Lite channels plus `s_axi_aclk`/`s_axi_aresetn`. The
 Xilinx interface attributes declare `FREQ_HZ 99999000` to match the KR260
 `pl_clk0` clock.
 
-When adding a new register:
+Steps to add a new register:
 
 1. Update `NUM_REGS` and, for special registers, add an index constant.
 2. Add storage/behavior in the clocked `p_axi_lite` process.
 3. Handle writes with byte strobes and reads in the AXI read branch.
-4. Keep the register map in the DT overlay and software metadata in sync.
+4. Update the device-tree overlay in `my_module.dtso`:
+   - Set `xlnx,num-regs = <N>` to the new `NUM_REGS` value; this is the register
+     count read by userspace (`my_module.py` and the C++ apps) and must match
+     the VHDL constant.
+   - Update the header comment register map with the new register index/offset
+     and access behavior so the overlay stays self-documenting.
+   - If the block's base address or AXI aperture changes, update the node name
+     (`my_module@<base>`), the `reg` property (`<base>` and `<size>`), and the
+     matching `assign_bd_address` in the board PL script (plus
+     `MPSOC_AXI_LITE_BASE`/`MPSOC_AXI_LITE_SIZE`/`MPSOC_AXI_LITE_REG_COUNT` in
+     the target profile). `linux,uio-name` should remain the UIO name scanned
+     by software.
+   - If the module is renamed, update the node name, `compatible`
+     (`xlnx,<name>-1.0`, `"generic-uio"`), `linux,uio-name`, and the
+     device-tree bbappend `EXTRA_DT_FILES`/overlay filename.
+5. Keep software register metadata and fallbacks in sync (`DEFAULT_REG_COUNT`
+   and `register_name`/`register_kind` in `sw/my_module.py`, plus
+   `kDefaultRegCount`/special-index handling in the C++ apps and webserver)
+   and extend the GHDL testbench for any new special read/write behavior.
 
 ### Build script and overlay wiring
 
-The KR260 target enables `my_module` explicitly via `MPSOC_MODULES` in
-`mpsoc/ps/kr260/profile.sh`:
+The KR260 target selects the `mpsoc_demo` system in
+`mpsoc/ps/kr260/profile.sh`; `mpsoc/systems/mpsoc_demo/system.conf` enables
+`my_module` via `MPSOC_SYSTEM_MODULES`:
 
 - `mpsoc/pl/kr260/scripts/syn_par.tcl` resolves the module directory from
   `DIR_MPSOC/modules` (or `MPSOC_MODULES_DIR`), adds
-  `<modules_dir>/<module>/pl/src/<module>.vhd`, and creates the block-design
+  `<modules_dir>/<module>/rtl/<module>.vhd`, and creates the block-design
   cell with `-reference my_module` as instance `my_module_0`.
 - `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend`
-  searches `${MPSOC_MODULES_DIR}/my_module/pl/dts`, compiles `my_module.dtso`,
+  searches `${MPSOC_MODULES_DIR}/my_module`, compiles `my_module.dtso`,
   and applies `my_module.dtbo` to the generated board DTBs.
 
 ### GHDL simulation
@@ -96,7 +117,7 @@ The KR260 target enables `my_module` explicitly via `MPSOC_MODULES` in
 Run the testbench from the module directory:
 
 ```bash
-cd mpsoc/modules/my_module/pl/sim
+cd mpsoc/modules/my_module/sim
 ./run_ghdl.sh          # assertions only
 ./run_ghdl.sh --wave   # also write tb_my_module.vcd
 ```
@@ -108,7 +129,7 @@ you add new register behavior.
 
 ## Device tree and UIO binding
 
-`dts/my_module.dtso` overlays `/pl-bus` and defines:
+`my_module.dtso` overlays `/pl-bus` and defines:
 
 ```dts
 my_module@80020000 {
@@ -154,7 +175,7 @@ After boot, Linux exposes:
 
 ## PS software
 
-### Python helpers (`mpsoc/modules/my_module/ps/python/my_module.py`)
+### Python helpers (`mpsoc/modules/my_module/sw/my_module.py`)
 
 `my_module.py` lives in the module PS tree and is installed alongside the
 shared webserver in `/usr/lib/mpsoc-python/`.
@@ -176,7 +197,7 @@ test-my-module --devmem --base 0x80020000 --count 9
 
 ### C++ app (`my_module`)
 
-`mpsoc/modules/my_module/ps/app/my_module.cpp` is the small standalone example
+`mpsoc/modules/my_module/sw/my_module.cpp` is the small standalone example
 app. It:
 
 1. Reads the DT metadata (`xlnx,num-regs`, base/node information).
@@ -205,7 +226,7 @@ source setupProj.sh
 mpsoc_my_module kr260 --load 0x1000 --iterations 5
 ```
 
-`mpsoc/modules/my_module/ps/scripts/my_module.sh` defines `mpsoc_my_module_run`;
+`mpsoc/modules/my_module/scripts/my_module.sh` defines `mpsoc_my_module_run`;
 `setupProj.sh` sources `modules.sh`, which loads helper scripts for the modules
 enabled by `MPSOC_MODULES`. `main.sh` exposes `mpsoc_my_module`.
 
@@ -232,7 +253,7 @@ curl -X POST -H 'Content-Type: application/json' \
 
 ### `mpsoc-hello` compatibility
 
-`mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp` includes the `my_module` /
+`mpsoc/systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` includes the `my_module` /
 `xlnx,my-module` discovery names, uses UIO by default (`--devmem` fallback),
 skips the counter in the scratch-register pattern loop, and performs a counter
 load/increment check plus the existing AXI DMA loopback test.
@@ -244,7 +265,7 @@ source setupProj.sh
 mpsoc_status kr260
 
 # RTL simulation (fast check)
-(cd mpsoc/modules/my_module/pl/sim && ./run_ghdl.sh)
+(cd mpsoc/modules/my_module/sim && ./run_ghdl.sh)
 
 # Rebuild PL/XSA and Yocto image/DTB/rootfs
 mpsoc_pl kr260
@@ -284,9 +305,9 @@ Host-side checks that do not need the board:
 ```bash
 bash -n setupProj.sh mpsoc/ps/common/scripts/*.sh
 python3 -m unittest discover -s mpsoc/ps/python/tests -v
-python3 mpsoc/modules/my_module/ps/python/test_my_module.py --simulate
-g++ -std=c++17 -O2 -Wall -Wextra mpsoc/modules/my_module/ps/app/my_module.cpp -o /tmp/my_module
-g++ -std=c++17 -O2 -Wall -Wextra mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp -o /tmp/mpsoc-hello
+python3 mpsoc/modules/my_module/sw/test_my_module.py --simulate
+g++ -std=c++17 -O2 -Wall -Wextra mpsoc/modules/my_module/sw/my_module.cpp -o /tmp/my_module
+g++ -std=c++17 -O2 -Wall -Wextra mpsoc/systems/mpsoc_demo/sw/app/mpsoc-hello.cpp -o /tmp/mpsoc-hello
 ```
 
 ## Modifying this example for a new module
@@ -294,9 +315,9 @@ g++ -std=c++17 -O2 -Wall -Wextra mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cp
 1. Copy `mpsoc/modules/my_module` to `mpsoc/modules/<new_module>` and rename
    the VHDL entity/files, testbench, app, helper scripts, and DT overlay
    node/properties.
-2. Enable the module in the target profile (`MPSOC_MODULES="my_module <new_module>"`)
-   and update `syn_par.tcl` module reference; update the DT bbappend overlay
-   directory/names.
+2. Add the module to the system manifest (`MPSOC_SYSTEM_MODULES` in
+   `mpsoc/systems/<system>/system.conf`), update `syn_par.tcl` module
+   reference, and update the DT bbappend overlay directory/names.
 3. Adjust `NUM_REGS`/register map in VHDL and `xlnx,num-regs` in the `.dtso`,
    plus `DEFAULT_REG_COUNT`/`kDefaultRegCount` fallbacks if the count changes.
 4. Add the module name/compatible to discovery lists in the Python helper, C++
@@ -305,8 +326,8 @@ g++ -std=c++17 -O2 -Wall -Wextra mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cp
    `register_name`/`selftest`, C++ apps/webserver, `mpsoc-hello`, and the GHDL
    testbench.
 6. Create a thin Yocto recipe in `meta-mpsoc` that points at the module's
-   `ps/app` (or `ps/python`) sources, add it to `IMAGE_INSTALL`, and add the
-   host helper under `modules/<name>/ps/scripts/` plus a `main.sh` wrapper.
+   `sw/` sources, add it to `IMAGE_INSTALL`, and add the host helper under
+   `modules/<name>/scripts/` plus a `main.sh` wrapper.
 7. Verify in this order: GHDL simulation, host Python tests/C++ compile, PL
    build, Yocto build, boot, then `mpsoc_my_module`/`mpsoc_hello`/webserver on
    the board.

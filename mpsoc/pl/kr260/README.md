@@ -6,7 +6,7 @@ Vivado PL scripts for the AMD/Xilinx Kria KR260.
   `scripts/build.sh`).
 - Design script: `scripts/syn_par.tcl`.
 - Module AXI-Lite register RTL:
-  `../../modules/my_module/pl/src/my_module.vhd`.
+  `../../modules/my_module/rtl/my_module.vhd`.
 - XSA output: `scripts/design_1_wrapper.xsa` (also configurable via
   `MPSOC_XSA_FILE`).
 

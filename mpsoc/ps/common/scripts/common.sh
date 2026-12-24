@@ -208,7 +208,9 @@ mpsoc_load_target() {
       MPSOC_BITSTREAM_NAME|MPSOC_BITSTREAM_ADDR|\
       MPSOC_QSPI_UPDATE_NAME|MPSOC_QSPI_ERASE_SIZE|MPSOC_QSPI_FLASH_SIZE|MPSOC_QSPI_UPDATE_OFFSET|MPSOC_BOOT_MOUNT|\
       MPSOC_RECOVER_STAGE_ONLY|MPSOC_RECOVER_TIMEOUT|MPSOC_QSPI_RECOVER_LOG|MPSOC_MTD_UTILS_DIR|\
-      MPSOC_MODULES|MPSOC_MODULES_DIR)
+      MPSOC_MODULES|MPSOC_MODULES_DIR|\
+      MPSOC_SYSTEM|MPSOC_SYSTEMS_DIR|MPSOC_SYSTEM_NAME|MPSOC_SYSTEM_DESCRIPTION|\
+      MPSOC_SYSTEM_MODULES|MPSOC_SYSTEM_DT_OVERLAYS)
         ;;
       *)
         unset "${_v}"
@@ -219,6 +221,10 @@ mpsoc_load_target() {
   MPSOC_TARGET="${target}"
   # shellcheck disable=SC1090
   source "${profile}" || return 1
+
+  if [ -n "${MPSOC_SYSTEM:-}" ]; then
+    mpsoc_load_system "${MPSOC_SYSTEM}" || return 1
+  fi
 
   if [ "${MPSOC_IMPLEMENTED:-0}" != "1" ]; then
     mpsoc_err "${MPSOC_TARGET_DESCRIPTION:-Target ${target}} is not implemented yet."

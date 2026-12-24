@@ -5,23 +5,25 @@ setupProj.sh                  Thin entrypoint to source (loads helpers)
 mpsoc/
   modules/                    Unified products: one directory per module with PL + PS parts
     my_module/
-      README.md               Single module overview (PL, PS, tests, build)
-      pl/
-        src/                  VHDL AXI4-Lite module
-        dts/                  Device-tree overlay paired with the RTL
-        sim/                  GHDL testbench + runner
-      ps/
-        app/                  C++ userspace app
-        python/               Register helper + CLI test
-        scripts/              Host helpers loaded for enabled modules
+      README.md               Single module overview (tests, build, usage)
+      my_module.dtso          PL<->PS device-tree overlay (shared contract)
+      rtl/                    VHDL AXI4-Lite module
+      sim/                    GHDL testbench + runner
+      sw/                     Register helper + CLI test + demo app
+      scripts/                Host helpers loaded for enabled modules
+  systems/                    Integration products composing modules
+    mpsoc_demo/
+      README.md               System overview
+      system.conf             Explicit module/overlay composition
+      sw/app/                 Integration self-test app (mpsoc-hello)
   pl/
     common/                   Shared PL docs/conventions
     <target>/                 Target Vivado scripts (builds XSA)
   ps/
     common/                   Shared scripts, config templates, Yocto layer + shared apps
-      scripts/                Build/netboot/SD/NFS/serial/hello/webserver helpers, modules.sh
+      scripts/                Build/netboot/SD/NFS/serial/hello/webserver helpers, modules.sh, systems.sh
       conf/                   Common local.conf fragment template
-      apps/                   mpsoc-hello, mpsoc-dma (shared non-module apps)
+      apps/                   mpsoc-dma (shared non-module kernel helper)
       meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
     python/                   Shared my_module webserver + GUI + host tests
     <target>/                 Target profile, config fragment, U-Boot scripts
@@ -37,6 +39,8 @@ doc/
   more_documentation.md       Links to the detailed docs
 ```
 
-Targets explicitly enable modules through `MPSOC_MODULES` in their profile.
-Module artifacts stay together under `mpsoc/modules/<name>/`; the Yocto layer
-keeps thin packaging recipes that reference `MPSOC_MODULES_DIR`.
+Targets select a system through `MPSOC_SYSTEM` in their profile; the system's
+`system.conf` explicitly enables modules (`MPSOC_MODULES`). Module artifacts stay
+together under `mpsoc/modules/<name>/`; integration SW lives under
+`mpsoc/systems/<name>/sw/`. The Yocto layer keeps thin packaging recipes that
+reference `MPSOC_MODULES_DIR`/`MPSOC_SYSTEMS_DIR`.

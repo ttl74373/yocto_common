@@ -17,8 +17,8 @@ set module_name "my_module"
 if { [info exists ::env(MPSOC_MODULES)] && [string trim $::env(MPSOC_MODULES)] ne "" } {
     set module_name [lindex [split [string trim $::env(MPSOC_MODULES)]] 0]
 }
-set module_pl_dir [file normalize "$modules_dir/$module_name/pl"]
-set axi_regs_rtl [file normalize "$module_pl_dir/src/$module_name.vhd"]
+set module_dir [file normalize "$modules_dir/$module_name"]
+set axi_regs_rtl [file normalize "$module_dir/rtl/$module_name.vhd"]
 if { ![file exists $axi_regs_rtl] } {
     puts stderr "*** ERROR missing PL RTL: $axi_regs_rtl"
     exit 1

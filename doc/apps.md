@@ -9,4 +9,6 @@ connectivity on the target board.
   register helpers for the `my_module` AXI-Lite registers.
 
 Both are packaged by the common `meta-mpsoc` Yocto layer and installed into the
-image built by `mpsoc_yocto_build <target>`.
+image built by `mpsoc_yocto_build <target>`. Integration app sources live under
+`mpsoc/systems/<system>/sw/app/`; reusable module SW lives under
+`mpsoc/modules/<module>/sw/`.
