@@ -16,7 +16,9 @@ from example_vhdl_module import (  # noqa: E402
     DEFAULT_REG_COUNT,
     MAGIC,
     RegisterError,
+    UioBackend,
     discover_register_block,
+    find_uio_device,
     format_hex,
     make_register_bank,
     parse_register_value,
@@ -94,6 +96,34 @@ class ExampleVhdlModuleTests(unittest.TestCase):
         with self.assertRaises(RegisterError):
             bank.write(0, 0x12345678)
 
+    def test_find_uio_device(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sysfs = root / "sys" / "uio"
+            dev = root / "dev"
+            dev.mkdir()
+            uio = sysfs / "uio0"
+            _write_prop(uio / "name", b"example_vhdl_module\n")
+            _write_prop(uio / "maps" / "map0" / "size", b"0x10000\n")
+            (dev / "uio0").write_bytes(b"")
+
+            found = find_uio_device(sysfs, dev)
+            self.assertIsNotNone(found)
+            self.assertEqual(found.name, "example_vhdl_module")
+            self.assertEqual(found.path, dev / "uio0")
+            self.assertEqual(found.map_size, 0x10000)
+
+    def test_uio_backend_mmap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "uio0"
+            path.write_bytes(b"\x00" * 8192)
+            backend = UioBackend(path, 0x1000)
+            try:
+                backend.write(1, 0x12345678)
+                self.assertEqual(backend.read(1), 0x12345678)
+            finally:
+                backend.close()
+
 
 class WebserverTests(unittest.TestCase):
     def setUp(self):
@@ -131,6 +161,7 @@ class WebserverTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers["Content-Type"])
         self.assertIn(b"example_vhdl_module", body)
+        self.assertIn(b"Counter register", body)
 
         status, headers, _body = self._request("/static/app.js")
         self.assertEqual(status, 200)
@@ -156,6 +187,25 @@ class WebserverTests(unittest.TestCase):
         self.assertFalse(payload["registers"][0]["writable"])
         self.assertTrue(payload["registers"][1]["writable"])
         self.assertEqual(payload["registers"][0]["value_hex"], "0x4d50534f")
+        counter = payload["registers"][8]
+        self.assertEqual(counter["name"], "COUNTER")
+        self.assertEqual(counter["kind"], "counter")
+        self.assertTrue(counter["writable"])
+        self.assertEqual(info["counter_index"], 8)
+
+    def test_counter_load_and_increment(self):
+        status, _headers, body = self._request(
+            "/api/registers/8", method="POST", body={"value": "0x1000"}
+        )
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["loaded_hex"], "0x00001000")
+        first = payload["register"]["value"]
+
+        status, _headers, body = self._request("/api/registers")
+        second = json.loads(body)["registers"][8]["value"]
+        self.assertGreater(second, first)
 
     def test_write_and_readback_register(self):
         status, _headers, body = self._request(
@@ -184,7 +234,7 @@ class WebserverTests(unittest.TestCase):
         self.assertFalse(json.loads(body)["ok"])
 
         status, _headers, _body = self._request(
-            "/api/registers/8", method="POST", body={"value": 1}
+            "/api/registers/9", method="POST", body={"value": 1}
         )
         self.assertEqual(status, 400)
 

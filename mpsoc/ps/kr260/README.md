@@ -40,7 +40,8 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 | --- | --- | --- |
 | AXI GPIO | `0x80000000` | Existing board PMOD GPIO |
 | AXI INTC | `0x80010000` | Existing interrupt controller |
-| `example_vhdl_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C); DT node from the XSA plus the shared `example_vhdl_module.dtso` overlay (`xlnx,num-regs = <8>`) |
+| `example_vhdl_module` | `0x80020000` | Magic `0x4D50534F` at offset 0; 7 scratch regs (offsets 4..0x1C); free-running loadable counter at offset `0x20` (index 8); DT node from the XSA plus the shared `example_vhdl_module.dtso` overlay (`xlnx,num-regs = <9>`, `generic-uio` / `linux,uio-name = "example_vhdl_module"`) |
+| UIO device | `/dev/uioN` | `uio_pdrv_genirq` binds the register block via `generic-uio`; `/dev/mem` is only a debug fallback |
 | Webserver GUI | `http://<board-ip>:8080/` | `mpsoc-webserver.service` controls the `example_vhdl_module` registers |
 | AXI DMA | `0x80030000` | Simple mode, 64-bit MM/stream, MM2S -> S2MM loopback |
 
@@ -60,6 +61,7 @@ mpsoc_kr260_provision kr260                 # one-time first bring-up (old/locke
 mpsoc_qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
 mpsoc_board kr260
 mpsoc_hello kr260
+mpsoc_counter kr260 --load 0x1000 --iterations 5
 mpsoc_webserver kr260 --open
 mpsoc_webserver_test kr260
 mpsoc_pxe_server kr260                      # one-time host TFTP+NFS setup

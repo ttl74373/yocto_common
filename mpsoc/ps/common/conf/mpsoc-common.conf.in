@@ -11,11 +11,11 @@ LICENSE_FLAGS_ACCEPTED += "xilinx"
 
 # Development-friendly image: SSH login plus the standard hello-world demo.
 EXTRA_IMAGE_FEATURES += "ssh-server-dropbear debug-tweaks tools-debug"
-IMAGE_INSTALL:append = " python3 python3-pip devmem2 nfs-utils mtd-utils mpsoc-hello mpsoc-dma mpsoc-webserver avahi-daemon avahi-utils"
+IMAGE_INSTALL:append = " python3 python3-pip devmem2 nfs-utils mtd-utils mpsoc-hello mpsoc-counter mpsoc-dma mpsoc-uio kernel-module-uio-pdrv-genirq mpsoc-webserver avahi-daemon avahi-utils"
 PREFERRED_PROVIDER_virtual/bitstream = "mpsoc-bitstream"
 MACHINE_ESSENTIAL_EXTRA_RDEPENDS += " mpsoc-bitstream"
 EXTRA_IMAGEDEPENDS += " mpsoc-bitstream"
-KERNEL_MODULE_AUTOLOAD += "mpsoc_dma"
+KERNEL_MODULE_AUTOLOAD += "mpsoc_dma uio_pdrv_genirq"
 IMAGE_FSTYPES:append = " wic"
 
 # Xilinx layer sanity checks that are intentionally skipped in this setup.

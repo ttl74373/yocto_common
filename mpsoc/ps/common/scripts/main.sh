@@ -35,6 +35,7 @@ Hardware / test:
   mpsoc_serial [target]           Open minicom on the target serial port
   mpsoc_board [target]            Print ELI5 board setup steps
   mpsoc_hello [target]            Run mpsoc-hello selftest on the board over SSH
+  mpsoc_counter [target] [opts]   Run mpsoc-counter example on the board over SSH
   mpsoc_webserver [target]        Show/open the example_vhdl_module register GUI URL
   mpsoc_webserver_restart [tgt]   Restart mpsoc-webserver.service on the board
   mpsoc_webserver_test [target]   Run the register write/read/verify test over SSH
@@ -51,6 +52,7 @@ Examples:
   source setupProj.sh
   mpsoc_build_all kr260
   mpsoc_hello kr260
+  mpsoc_counter kr260 --load 0x1000 --iterations 5
   mpsoc_webserver kr260 --open
 EOF
 }
@@ -124,6 +126,7 @@ mpsoc_nfs() { mpsoc_nfs_setup "$@"; }
 mpsoc_serial() { mpsoc_serial_console "$@"; }
 mpsoc_board() { mpsoc_board_prompts "$@"; }
 mpsoc_hello() { mpsoc_hello_run "$@"; }
+mpsoc_counter() { mpsoc_counter_run "$@"; }
 mpsoc_webserver() { mpsoc_webserver_run "$@"; }
 mpsoc_webserver_restart() { mpsoc_webserver_restart_run "$@"; }
 mpsoc_webserver_test() { mpsoc_webserver_test_run "$@"; }

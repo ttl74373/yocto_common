@@ -55,9 +55,9 @@ The design includes:
 
 - Existing KR260 PS + GPIO + interrupt controller setup.
 - `example_vhdl_module` VHDL AXI-Lite register block at `0x80020000` (magic
-  register plus seven scratch registers for the software write/read/verify
-  test and webserver GUI). The XSA-generated device tree exposes this node to
-  Linux automatically.
+  register, seven scratch registers, and a free-running loadable counter at
+  offset `0x20` for the software tests, `mpsoc-counter` app, and webserver GUI).
+  The XSA-generated device tree exposes this node to Linux automatically.
 - AXI DMA in simple mode at `0x80030000`, MM2S -> stream loopback -> S2MM,
   using AXI-MM through PS `S_AXI_HP0_FPD`.
 
@@ -80,7 +80,7 @@ runs `repo sync`. Override the directory with `export MPSOC_YOCTO_DIR=...` if
 you want it somewhere else.
 
 Configure the build and add the `meta-mpsoc` layer (which contains the
-`mpsoc-hello` app and `mpsoc-dma` kernel module recipes):
+`mpsoc-hello`, `mpsoc-counter`, `mpsoc-webserver`, and `mpsoc-dma` recipes):
 
 ```bash
 mpsoc_configure kr260
@@ -97,7 +97,9 @@ The KR260 target fragment sets:
   `external-hdf` overrides the machine's default `HDF_URI` so the Yocto build
   uses this local XSA. Another `meta-mpsoc` bbappend for `device-tree` builds
   the shared `example_vhdl_module.dtso` overlay and bundles it into the board
-  DTB so the register block carries `xlnx,num-regs`.
+  DTB so the register block carries `xlnx,num-regs` and binds to the generic
+  UIO driver (`compatible = ..., "generic-uio"`, `linux,uio-name`). The
+  `mpsoc-uio` recipe configures `uio_pdrv_genirq` and autoloads it.
 - `INITRAMFS_IMAGE = ""`. The KR260 machine's default initramfs image includes
   kernel modules, which creates a cyclic dependency with the kernel initramfs
   bundle in the Xilinx 2024.2 layers. This flow boots the root filesystem from
@@ -127,7 +129,9 @@ take 1.5 to 4 hours. The image includes:
 - SSH (`ssh-server-dropbear`)
 - Python 3, `devmem2`, NFS utilities, `mtd-utils` (for QSPI flash recovery)
 - `mpsoc-hello` (AXI-Lite and AXI-DMA test app)
+- `mpsoc-counter` (tutorial counter app)
 - `mpsoc-dma` kernel module (autoloaded, creates `/dev/mpsoc_dma`)
+- `uio_pdrv_genirq` + `mpsoc-uio` config (exposes the register block as `/dev/uioN`)
 - `mpsoc-webserver` (register GUI on port 8080 plus `test-example-vhdl-module`)
 
 If a build hits the known `pseudo/tar` issue on a newer host (`unknown base

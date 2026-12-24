@@ -31,5 +31,5 @@
 | `MPSOC_CLEAN_HEADERS=1` | Run `bitbake -c cleanall linux-libc-headers` before building |
 | `MPSOC_TAR_BIN=/path/to/tar` | Use a specific host `tar` binary for BitBake (legacy tar for pseudo 1.9.0 compatibility) |
 | `MPSOC_WEBSERVER_PORT` | Target `mpsoc-webserver` port used by profile/UI helpers (default `8080`) |
-| `MPSOC_AXI_LITE_REG_COUNT` | Number of 32-bit registers in `example_vhdl_module` (default `8`) |
+| `MPSOC_AXI_LITE_REG_COUNT` | Number of 32-bit registers in `example_vhdl_module` (default `9`) |
 | `MPSOC_DT_ROOT` | Device-tree root used by the Python register helpers (default `/proc/device-tree`) |

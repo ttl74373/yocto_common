@@ -281,10 +281,21 @@ This SSHes to `root@<MPSOC_BOARD_IP>` (profile default `192.168.0.50`) and
 runs the installed `/usr/bin/mpsoc-hello` self-test on the board; AXI-Lite and
 DMA addresses are discovered from the device tree. The app checks:
 
-- AXI-Lite register write/read/verify.
+- AXI-Lite scratch-register write/read/verify (through the UIO device
+  `/dev/uioN`; `--devmem` forces the `/dev/mem` debug fallback).
+- Counter register load/read/increment check (index 8, offset `0x20`).
 - AXI-DMA MM2S/S2MM stream loopback write/read/verify.
 
 Expected final line: `RESULT: PASS`.
+
+For the tutorial counter app:
+
+```bash
+mpsoc_counter kr260 --load 0x1000 --iterations 5
+```
+
+This loads the PL counter and prints successive reads (see
+[Tutorials](tutorials/creating_pl_ps_module_app.md)).
 
 ### 9b. Control the registers from the webserver GUI
 
@@ -296,9 +307,9 @@ mpsoc_webserver <target>
 MPSOC_BOARD_IP=192.168.1.179 mpsoc_webserver kr260 --open
 ```
 
-The GUI reads and writes the `example_vhdl_module` AXI-Lite registers; use
-`mpsoc_webserver_test <target>` to run the command-line write/read/verify test
-over SSH.
+The GUI reads and writes the `example_vhdl_module` AXI-Lite registers and has a
+dedicated counter debug section; use `mpsoc_webserver_test <target>` to run the
+command-line write/read/verify test over SSH.
 
 To SSH in and run it locally on the board:
 
@@ -312,12 +323,13 @@ Then, from the board console:
 mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
 ```
 
-The AXI-Lite base/count and AXI DMA base are read from the device tree. Useful
-local options:
+The AXI-Lite register block is mapped from `/dev/uioN` (UIO bound from the
+device tree), while the counter and AXI DMA base/count metadata come from the
+device tree. Useful local options:
 
 ```bash
 mpsoc-hello --help
-mpsoc-hello --axi-only                              # DT default
-mpsoc-hello --axi-only --reg-base 0x80020000        # fallback override
+mpsoc-hello --axi-only                              # UIO + DT defaults
+mpsoc-hello --axi-only --devmem --reg-base 0x80020000   # /dev/mem fallback
 mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
 ```
