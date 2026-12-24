@@ -1,14 +1,9 @@
 ### Overview
-* we now have a working tutorial on adding a new module called my_module
-* however now we would like to add all of its sources to git (already done)
-and create a description doc for it in
-/home/randy/projects/yocto_common/mpsoc/modules/my_module/README.md
-using info from
-/home/randy/projects/yocto_common/doc/tutorials/creating_pl_ps_module_app.md
-to describe all of the relevant portions to creating the module
-* rather than being a tutorial, this will serve as an example module
-that is well enough explained, that someone can modify it to add something,
-including the pl and ps, and a way to test it
+* `my_module` is the reference module for adding a new PL/PS product
+* its sources are in git and documented in
+  `/home/randy/projects/yocto_common/mpsoc/modules/my_module/README.md`
+* the README describes all relevant portions of the module, including PL/PS
+  parts and how to test it, so someone can copy/modify it to add something new
 ### Tasks
 * implement the above
 
@@ -38,16 +33,6 @@ to realize it, under one top-level `mpsoc/modules/<module>/` directory.
 ```text
 mpsoc/
   modules/
-    legacy_module/
-      README.md                  # single module overview (PL + PS + test flow)
-      legacy_module.dtso
-      rtl/legacy_module.vhd
-      sim/tb_legacy_module.vhd
-      sim/run_ghdl.sh
-      sim/README.md
-      sw/legacy_module.py
-      scripts/legacy-module.sh
-      recipes/legacy-module_1.0.bb
     my_module/
       README.md
       my_module.dtso
@@ -141,8 +126,6 @@ move. Moving board folders can be a later phase if still desired.
 * `mpsoc/ps/common/scripts/`:
   * Update `yocto.sh`/`pl.sh`/`deploy.sh`/`qspi.sh` for new paths
     (`ps/common` references that move; module app/script discovery).
-  * In `mpsoc/ps/common/scripts/qspi.sh` update any `legacy_module` DT
-    expectations if generated/checked paths change.
   * Add a registry/loader for module host helpers (replace hardcoded
     `my_module.sh` sourcing in `setupProj.sh` if modules become discoverable).
   * Update `ps/common/scripts/main.sh` help/compat wrappers as needed.
@@ -216,10 +199,9 @@ move. Moving board folders can be a later phase if still desired.
 
 * BitBake recipe/layer paths are sensitive to `THISDIR` depth; changing module
   placement requires updating every `FILESEXTRAPATHS` and `SRC_URI` carefully.
-* `syn_par.tcl` currently hardcodes module RTL paths and a module reference
-  (`my_module`) while keeping the instance name `legacy_module_0`; keep
-  instance/address wiring stable during migration to avoid breaking the
-  block design and DT node expectations.
+* `syn_par.tcl` hardcodes module RTL paths and a module reference
+  (`my_module`); keep instance/address wiring stable during migration to avoid
+  breaking the block design and DT node expectations.
 * `my_module` is currently partially integrated into shared apps
   (`mpsoc-hello`, webserver, Python helper) rather than strictly module-local;
   phase 3 must explicitly decide what stays shared vs module-owned, otherwise
@@ -328,7 +310,7 @@ sources to live in `modules/<name>/`.
 
 **Cons (manifest):**
 * Another file/schema to maintain and version; can drift from actual files.
-* Boilerplate for simple modules like `legacy_module`.
+* Boilerplate for simple modules like `my_module`.
 * Tooling must implement and parse the manifest in Bash, Tcl, Python, and
   BitBake (or generate intermediates), adding complexity.
 * Two sources of truth if filenames also follow convention.
@@ -387,7 +369,7 @@ what convention auto-discovers.
 
 **Recommendation:** keep module enablement explicit per target through the
 profile/manifest, while making discovery/registration boilerplate-free (for
-example `MPSOC_MODULES="legacy_module my_module"` in the target profile
+example `MPSOC_MODULES="my_module"` in the target profile
 and a common resolver that maps module name to paths, recipes, overlays, and
 host scripts).
 
@@ -414,8 +396,7 @@ the old and new layouts/interfaces remain supported at the same time.
 
 ### Feedback
 * Follow your recommendation for 1-5
-* Also get rid of the tutorial .md, and legacy_module,
-since it's been functionally and philosophically replaced by my_module
+* Also remove superseded tutorial/example files; `my_module` is the reference.
 ---
 
 ## Implementation status
@@ -433,9 +414,8 @@ Implemented per the recommendations above:
 * Directory convention is used (no manifest yet); targets explicitly enable
   modules via `MPSOC_MODULES=my_module` in `mpsoc/ps/kr260/profile.sh`, with
   `mpsoc/ps/common/scripts/modules.sh` providing discovery/helper loading.
-* Removed the tutorial docs and legacy example module; renamed the Python
-  helper/test and CLI wrapper to `my_module`/`test-my-module` and updated
-  docs/scripts/recipes accordingly.
+* Removed the obsolete tutorial docs; `my_module`/`test-my-module` are the
+  canonical module/helper/CLI names, and docs/scripts/recipes reflect that.
 
 ### Tasks
 * update When adding a new register: section in
