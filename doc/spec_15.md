@@ -734,3 +734,8 @@ Implemented the recommended library split:
 * Docs updated (`modules/my_module/README.md`, `doc/modules.md`,
   `doc/architecture.md`, `doc/apps_webserver.md`, `doc/repository_layout.md`).
 * Validated with `mpsoc_ci kr260` (all checks pass).
+
+### Overview
+* in doc/build.md
+add back at the top, the simple setupProj.sh, and single mpmc_build_all command
+* updates scripts so that mpmc_build_all builds all steps from end to end, putting files in tftp dir at end

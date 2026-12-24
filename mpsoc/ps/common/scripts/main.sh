@@ -110,10 +110,12 @@ mpsoc_build_all() {
   mpsoc_repo_init_sync "${MPSOC_TARGET}" || return 1
   mpsoc_build_yocto "${MPSOC_TARGET}" || return 1
   mpsoc_build_bootbin "${MPSOC_TARGET}" || return 1
+  mpsoc_log ">>> Publishing final artifacts to TFTP/netboot dir: $(mpsoc_netboot_dir)"
   MPSOC_NFS_AUTO_REFRESH=0 mpsoc_deploy_tftp "${MPSOC_TARGET}" || return 1
   mpsoc_log ">>> Build complete for ${MPSOC_TARGET}."
-  mpsoc_log "    Images: $(mpsoc_deploy_dir)"
-  mpsoc_log "    Next:   mpsoc_sd ${MPSOC_TARGET}"
+  mpsoc_log "    Images:    $(mpsoc_deploy_dir)"
+  mpsoc_log "    TFTP dir:  $(mpsoc_netboot_dir)"
+  mpsoc_log "    Next:      mpsoc_sd ${MPSOC_TARGET}"
 }
 
 # Top-level command aliases.
