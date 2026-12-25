@@ -113,23 +113,9 @@ ssh root@kr260.local
   `RESULT: PASS`.
 
 ## Webserver
-
-The `mpsoc-webserver` service runs on port `8080` and serves the
-`my_module` register GUI.
-
-On the host, either open the URL directly or use the helper:
-
-```bash
-webserver kr260 --open
-```
-
-Or paste this URL into your browser:
-
 ```text
 http://kr260.local:8080/
 ```
-
-Expected page:
 
 ![mpsoc-webserver GUI](webserver.png)
 
