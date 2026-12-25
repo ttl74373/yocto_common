@@ -53,20 +53,6 @@ ssh root@kr260.local
   Expected: `PASS: AXI-Lite write/read/verify`,
   `PASS: AXI-DMA stream loopback write/read/verify`, `RESULT: PASS`.
 
-- Register webserver GUI/API (`mpsoc-webserver.service`, port 8080):
-
-  ```bash
-  systemctl status mpsoc-webserver --no-pager
-  curl http://127.0.0.1:8080/api/info
-  ```
-
-  Expected: service `active`, and JSON with `"ok": true`. To run it manually in
-  the foreground on another port:
-
-  ```bash
-  mpsoc-webserver --host 127.0.0.1 --port 8081
-  ```
-
 ### Module apps
 
 - `my_module` demo app (reads/writes the `my_module` AXI-Lite block):
