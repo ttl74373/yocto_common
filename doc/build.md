@@ -20,7 +20,7 @@ build_all <target>
     └── deploy_buildartifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
 ```
 
-### What each build command does under the hood
+### Build command descriptions
 
 - `build_pl`
   - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
@@ -67,34 +67,6 @@ build_all <target>
 - `build_all`
   - Runs `build_pl`.
   - Runs the full `build_ps` flow.
-
-### Inspecting the Yocto build
-
-Use these helpers to see what the wrappers do without leaving the environment:
-
-```bash
-build_yocto_env kr260                 # show paths, setupsdk, image, meta-mpsoc
-build_yocto_layers kr260              # bitbake-layers show-layers
-build_yocto_recipes kr260 'my-module' # bitbake-layers show-recipes <pattern>
-build_yocto_shell kr260               # interactive shell with setupsdk sourced
-build_yocto_shell kr260 bitbake-layers show-layers
-```
-
-Manual equivalent inside `~/.kr260_yocto` (or `MPSOC_YOCTO_DIR`):
-
-```bash
-cd ~/kr260_yocto
-source setupsdk
-bitbake-layers show-layers
-bitbake-layers show-recipes 'my-module'
-bitbake core-image-minimal
-bitbake xilinx-bootbin
-```
-
-The layers include upstream Poky/Xilinx layers plus
-`mpsoc/ps/common/meta-mpsoc`, which provides the `my-module`,
-`mpsoc-hello`, `mpsoc-webserver`, `mpsoc-dma`, and device-tree/bitstream/U-Boot
-append recipes.
 
 ## Example - change/build/test software
 * Add the following to `my_module_cli.cpp`

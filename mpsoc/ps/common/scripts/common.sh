@@ -338,19 +338,3 @@ mpsoc_nfs_export_subnet() {
   local server_ip="${MPSOC_HOST_TFTP_IP:-${MPSOC_BOARD_IP}}"
   printf '%s.0/24\n' "${server_ip%.*}"
 }
-
-# Run a command in a subshell with the Yocto SDK environment loaded.
-mpsoc_yocto_env_run() {
-  local command="$1"
-  (
-    cd "${MPSOC_YOCTO_DIR}" || exit 1
-    if [ ! -f setupsdk ]; then
-      mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Did repo sync complete?"
-      exit 1
-    fi
-    # shellcheck disable=SC1091
-    set --
-    source ./setupsdk || exit 1
-    eval "${command}"
-  )
-}

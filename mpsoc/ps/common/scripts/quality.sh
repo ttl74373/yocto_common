@@ -145,8 +145,7 @@ mpsoc_ci_run() {
   local build_cmd
   for build_cmd in build_all build_pl build_ps install_yocto build_yocto_repo \
                    config_yocto_project build_yocto_project create_bootbin \
-                   deploy_buildartifacts build_yocto_env build_yocto_shell \
-                   build_yocto_layers build_yocto_recipes; do
+                   deploy_buildartifacts; do
     if ! declare -F "${build_cmd}" >/dev/null 2>&1; then
       mpsoc_err "CI: missing documented build command: ${build_cmd}"
       return 1

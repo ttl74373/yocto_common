@@ -22,11 +22,6 @@ Build primitives:
   build_yocto_project <target>    Bitbake the Yocto image; publish TFTP and refresh NFS root
   create_bootbin <target>         Bitbake xilinx-bootbin -> BOOT.bin
   deploy_buildartifacts <target>  Render boot scripts; publish TFTP/NFS artifacts
-  build_yocto_env <target>        Show Yocto build paths and environment hints
-  build_yocto_shell <target> [cmd...]
-                                  Source setupsdk and open a shell/run a command
-  build_yocto_layers <target>     Show bitbake-layers show-layers
-  build_yocto_recipes <target> [re]  Show bitbake-layers show-recipes
 
 Deploy / boot:
   netboot <target>          Publish netboot artifacts and print U-Boot boot steps
@@ -163,10 +158,6 @@ config_yocto_project() { mpsoc_configure_yocto "$@"; }
 build_yocto_project() { mpsoc_build_image "$@"; }
 create_bootbin() { mpsoc_build_bootbin "$@"; }
 deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
-build_yocto_env() { mpsoc_build_yocto_env "$@"; }
-build_yocto_shell() { mpsoc_build_yocto_shell "$@"; }
-build_yocto_layers() { mpsoc_build_yocto_layers "$@"; }
-build_yocto_recipes() { mpsoc_build_yocto_recipes "$@"; }
 
 netboot() { mpsoc_netboot_run "$@"; }
 pxe_server() { mpsoc_pxe_server_setup "$@"; }
@@ -226,8 +217,7 @@ _mpsoc_complete_system_targets() {
 if command -v complete >/dev/null 2>&1; then
   for _mpsoc_cmd in build_all build_pl build_ps build_yocto_repo \
                    config_yocto_project build_yocto_project create_bootbin \
-                   deploy_buildartifacts build_yocto_env build_yocto_shell \
-                   build_yocto_layers build_yocto_recipes netboot pxe_server \
+                   deploy_buildartifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
                    qspi_recover nfs serial board hello my_module webserver \
                    webserver_restart webserver_test validate ci select_target \
