@@ -1,5 +1,6 @@
 # Build
-* Build everything - can take up to 4 hours first time
+* Build mpsoc
+* Takes up to 4 hours on clean build
 ```bash
 source setupProj.sh
 build_all kr260
