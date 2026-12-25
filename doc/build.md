@@ -1,6 +1,6 @@
 # Build
 * `setupProj.sh` sets up the environment for the current shell
-* `build_all` builds the entire mpsoc
+* `build_all` builds the mpsoc for the specified target
 ```bash
 source setupProj.sh
 build_all kr260
