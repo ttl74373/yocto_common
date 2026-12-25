@@ -522,7 +522,7 @@ this repo than `systems/`.
   (`images/<design>/<pcb_rev>/...`).
 * In this repo, "image" already means generated build artifacts: Yocto `.wic`
   images, kernel `Image`, boot images, and bitstream images. A source directory
-  called `images/` would be confusing alongside `yocto_build`,
+  called `images/` would be confusing alongside `build_yocto_build`,
   `IMAGE_INSTALL`, and `MPSOC_IMAGE_NAME`.
 * The proposed concept is broader than an FPGA image: it owns PL composition,
   DT overlay composition, and the integrating PS software/tests. `systems/`
@@ -799,7 +799,7 @@ to include how to run unit tests for all module apps
   * One-time card setup: `boot kr260 netboot /dev/sdX` (TFTP kernel/DTB/bitstream
     + NFS root), with `MPSOC_HOST_TFTP_IP=192.168.1.219` (previously published
     scripts used `192.168.0.100`).
-  * Refresh the NFS export (`nfs kr260` or `deploy`) after rootfs changes.
+  * Refresh the NFS export (`nfs kr260` or `build_deploy`) after rootfs changes.
   * After that, normal rebuilds only publish updated TFTP/NFS artifacts; no
     further SD/QSPI updates are needed unless FSBL/PMUFW/U-Boot or XSA PS config
     changes. QSPI boot firmware and the card's network `boot.scr` remain the

@@ -11,7 +11,7 @@ own integration apps/services used to prove Linux <-> PL connectivity.
   register helpers for the `my_module` AXI-Lite registers.
 
 Both are packaged by the common `meta-mpsoc` Yocto layer and installed into the
-image built by `yocto_build <target>`. Integration app sources live under
+image built by `build_yocto_build <target>`. Integration app sources live under
 `mpsoc/systems/<system>/sw/app/` (for example `mpsoc-hello` uses the module C++
 library from `modules/my_module/sw/cpp`); reusable module SW lives under
 `mpsoc/modules/<module>/sw/`. The shared webserver loads the module descriptor

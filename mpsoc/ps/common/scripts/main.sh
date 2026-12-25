@@ -10,20 +10,20 @@ Targets:
 Build hierarchy:
   build_all [target]              End to end: build_pl then build_ps
   build_pl [target]               Build PL only (Vivado -> XSA); standalone
-  build_ps [target]               Build PS only (deps -> repo -> configure -> Yocto
+  build_ps [target]               Build PS only (build_deps -> build_repo -> build_configure -> Yocto
                                   image -> BOOT.bin -> publish to TFTP); standalone
   system_build <system> [target]  Select system and run build_all
 
 Build primitives:
-  deps                            Install Ubuntu host dependencies
-  repo [target]                   repo init/sync the Xilinx Yocto manifest
-  configure [target]              Install local.conf config + meta-mpsoc layer
-  yocto_build [target]            Build the Yocto image
-  bootbin [target]                Build QSPI boot firmware (BOOT.bin) from the XSA
-  yocto [target]                  Configure + build Yocto
+  build_deps                      Install Ubuntu host dependencies
+  build_repo [target]             repo init/sync the Xilinx Yocto manifest
+  build_configure [target]        Install local.conf config + meta-mpsoc layer
+  build_yocto_build [target]      Build the Yocto image
+  build_bootbin [target]          Build QSPI boot firmware (BOOT.bin) from the XSA
+  build_yocto [target]            Configure + build Yocto
 
 Deploy / boot:
-  deploy [target]           Publish all netboot artifacts to TFTP/netboot dir
+  build_deploy [target]     Publish all netboot artifacts to TFTP/netboot dir
   netboot [target]          Publish netboot artifacts and print U-Boot boot steps
   pxe_server [target]       Prompted TFTP+NFS host setup plus artifact publish
   boot_status [target]      Show which QSPI/SD/netboot artifacts are ready
@@ -143,20 +143,21 @@ mpsoc_build_all_run() {
   mpsoc_log "    TFTP dir:  $(mpsoc_netboot_dir)"
 }
 
-# Canonical top-level commands (no prefix: use build_all, build_pl, build_ps, etc.).
+# Canonical top-level commands.
 list_targets() { mpsoc_list_targets "$@"; }
 select_target() { mpsoc_select_target "$@"; }
 build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_build_pl_run "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
 system_build() { mpsoc_system_build_run "$@"; }
-deps() { mpsoc_install_dependencies "$@"; }
-repo() { mpsoc_repo_init_sync "$@"; }
-configure() { mpsoc_configure_yocto "$@"; }
-yocto_build() { mpsoc_build_image "$@"; }
-bootbin() { mpsoc_build_bootbin "$@"; }
-yocto() { mpsoc_build_yocto "$@"; }
-deploy() { mpsoc_deploy_tftp "$@"; }
+build_deps() { mpsoc_install_dependencies "$@"; }
+build_repo() { mpsoc_repo_init_sync "$@"; }
+build_configure() { mpsoc_configure_yocto "$@"; }
+build_yocto_build() { mpsoc_build_image "$@"; }
+build_bootbin() { mpsoc_build_bootbin "$@"; }
+build_yocto() { mpsoc_build_yocto "$@"; }
+build_deploy() { mpsoc_deploy_tftp "$@"; }
+
 netboot() { mpsoc_netboot_run "$@"; }
 pxe_server() { mpsoc_pxe_server_setup "$@"; }
 boot_scr() { mpsoc_build_boot_scr "$@"; }
