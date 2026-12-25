@@ -2,7 +2,7 @@
 # Entrypoint for the yocto_common MPSOC build scripts.
 # Usage:
 #   source setupProj.sh
-#   mpsoc_build_all kr260
+#   build_all kr260
 
 if [ -z "${BASH_VERSION:-}" ]; then
   echo "ERROR: source setupProj.sh from bash." >&2
@@ -25,7 +25,7 @@ fi
 unset _MPSOC_VIVADO_SETTINGS
 
 _MPSOC_COMMON_LIB="${DIR_MPSOC}/ps/common/scripts"
-for _mpsoc_lib in common.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh webserver.sh main.sh; do
+for _mpsoc_lib in common.sh modules.sh systems.sh quality.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh webserver.sh main.sh; do
   # shellcheck disable=SC1090
   source "${_MPSOC_COMMON_LIB}/${_mpsoc_lib}" || {
     echo "ERROR: failed to load ${_MPSOC_COMMON_LIB}/${_mpsoc_lib}" >&2
@@ -36,12 +36,12 @@ unset _mpsoc_lib _MPSOC_COMMON_LIB
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   echo "This script is meant to be sourced: source setupProj.sh"
-  echo "Then run: mpsoc_help"
+  echo "Then run: help"
   if [ "$#" -gt 0 ]; then
-    mpsoc_help
+    help
   fi
   exit 0
 fi
 
-mpsoc_log ">>> yocto_common loaded. Targets: $(mpsoc_list_targets | tr '\n' ' ')"
-mpsoc_log "    Run 'mpsoc_help' for commands (or 'mpsoc_build_all kr260')."
+mpsoc_log ">>> yocto_common loaded. Targets: $(list_targets | tr '\n' ' ')"
+mpsoc_log "    Run 'help' for commands (or 'build_all kr260')."

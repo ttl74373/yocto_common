@@ -58,12 +58,12 @@ repo.
      DHCP server.
 
 2. **Auto-publish build outputs**
-   - Update `mpsoc_deploy_tftp` (and `mpsoc_build_all`/`mpsoc_yocto`) so after a
+   - Update `mpsoc_deploy_tftp` (and `build_all`/`yocto`) so after a
      successful Yocto build the kernel, DTB, bitstream, `boot.scr`, and rootfs
      tarball are copied to the configured network-boot/TFTP directory.
    - Keep `boot.bin` provisioning separate: do not overwrite QSPI on every
      iteration; only publish `boot.bin` when explicitly running
-     `mpsoc_bootbin`/`mpsoc_qspi`/`mpsoc_kr260_provision`.
+     `bootbin`/`qspi`/`kr260_provision`.
    - Make copying atomic/symlink-friendly (e.g. versioned files plus stable
      names) so a board cannot boot a half-copied kernel/DTB pair.
 
@@ -80,9 +80,9 @@ repo.
        and mark this path as optional/experimental.
 
 4. **Add a one-command network-boot setup/run flow**
-   - Add commands such as `mpsoc_pxe_server <target>` (install/check/start
+   - Add commands such as `pxe_server <target>` (install/check/start
      TFTP+NFS+dnsmasq, render configs, publish artifacts) and
-     `mpsoc_netboot <target>` (deploy artifacts and print board U-Boot
+     `netboot <target>` (deploy artifacts and print board U-Boot
      instructions).
    - Keep prompts and `MPSOC_ASSUME_YES`/`MPSOC_NONINTERACTIVE` behavior
      consistent with the existing SD/QSPI helpers.
@@ -114,14 +114,14 @@ repo.
    `Image`, `system.dtb`, `system.bit`, `boot.scr`, the rootfs tarball and NFS
    root extraction, and stage `boot.bin`/`qspi_update.bin` in the network-boot
    directory. Never automatically write QSPI from the build; flashing remains
-   an explicit `mpsoc_qspi`/`mpsoc_kr260_provision` action.
+   an explicit `qspi`/`kr260_provision` action.
 
 ## Concrete next implementation steps
 
 1. Add a `MPSOC_NETBOOT_DIR` (defaulting under the existing TFTP directory, or
    aliasing `MPSOC_TFTP_DIR`) and an `mpsoc_netboot_publish` helper that copies
    all artifacts listed above atomically to stable filenames.
-2. Extend `mpsoc_build_all`/`mpsoc_build_image`/`mpsoc_deploy_tftp` to call
+2. Extend `build_all`/`mpsoc_build_image`/`mpsoc_deploy_tftp` to call
    `mpsoc_netboot_publish` automatically after a successful build. Copy the
    rootfs tarball and refresh/unpack the NFS export when enabled, but require
    user confirmation before destructive NFS cleanup.
@@ -140,12 +140,12 @@ repo.
 
 Implemented as the first network-boot phase:
 
-- `mpsoc_netboot_publish` / `mpsoc_deploy` auto-publish kernel, DTB, bitstream,
+- `mpsoc_netboot_publish` / `deploy` auto-publish kernel, DTB, bitstream,
   NFS/SD boot scripts, rootfs tarball, and staged `boot.bin`/`qspi_update.bin`.
 - `mpsoc_build_image` publishes automatically after a successful Yocto build;
-  `mpsoc_build_all` also builds `boot.bin` and republishes it.
-- `mpsoc_pxe_server` performs the prompted host TFTP + NFS setup (router DHCP,
+  `build_all` also builds `boot.bin` and republishes it.
+- `pxe_server` performs the prompted host TFTP + NFS setup (router DHCP,
   no DHCP server managed by this repo).
-- `mpsoc_netboot` publishes artifacts and prints board boot instructions.
+- `netboot` publishes artifacts and prints board boot instructions.
 - `cmd-nfs.scr` uses router DHCP, then TFTP kernel/DTB/bitstream and NFS root.
 - Automatic U-Boot PXE/network boot remains unverified on KR260 hardware.

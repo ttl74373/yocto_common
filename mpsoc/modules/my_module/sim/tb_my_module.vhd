@@ -2,10 +2,10 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-entity tb_example_vhdl_module is
-end entity tb_example_vhdl_module;
+entity tb_my_module is
+end entity tb_my_module;
 
-architecture sim of tb_example_vhdl_module is
+architecture sim of tb_my_module is
     constant CLK_PERIOD : time := 10 ns;
 
     signal aclk    : std_logic := '0';
@@ -39,7 +39,7 @@ architecture sim of tb_example_vhdl_module is
 begin
     aclk <= not aclk after CLK_PERIOD / 2 when not done else '0';
 
-    dut : entity work.example_vhdl_module
+    dut : entity work.my_module
         port map (
             s_axi_aclk    => aclk,
             s_axi_aresetn => aresetn,
@@ -130,6 +130,7 @@ begin
         end procedure;
 
         variable value : std_logic_vector(31 downto 0);
+        variable value2 : std_logic_vector(31 downto 0);
     begin
         wait for 3 * CLK_PERIOD;
         aresetn <= '1';
@@ -157,6 +158,16 @@ begin
         axi_read(16#00#, value);
         assert value = x"4D50534F"
             report "magic register was overwritten: got " & to_hstring(value)
+            severity failure;
+
+        axi_write(16#20#, x"00001000");
+        axi_read(16#20#, value);
+        axi_read(16#20#, value2);
+        assert unsigned(value) >= 16#00001000# and unsigned(value) < 16#00002000#
+            report "counter load failed: got " & to_hstring(value)
+            severity failure;
+        assert unsigned(value2) > unsigned(value)
+            report "counter did not increment: " & to_hstring(value) & " -> " & to_hstring(value2)
             severity failure;
 
         axi_read(16#24#, value);

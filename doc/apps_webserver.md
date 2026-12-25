@@ -1,17 +1,21 @@
 # Webserver (`mpsoc-webserver`)
 
-The webserver provides a browser GUI and JSON API to read and write the
-`example_vhdl_module` AXI4-Lite registers from Linux.
+The shared webserver provides a browser GUI and JSON API to read and write
+module registers from Linux. It is generic: `module_registry.py` discovers the
+installed module descriptor (`module.json`) and loads the matching module
+Python adapter/library, rather than hardcoding module metadata in the server.
 
 ## Components
 
 | Component | Location | Installed as |
 | --- | --- | --- |
-| Shared register library | `mpsoc/ps/python/example_vhdl_module.py` | `/usr/lib/mpsoc-python/` |
-| Webserver + API | `mpsoc/ps/python/mpsoc_webserver.py` | `/usr/bin/mpsoc-webserver` |
+| Module descriptor | `mpsoc/modules/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
+| Register library | `mpsoc/modules/my_module/sw/python/my_module.py` | `/usr/lib/mpsoc-python/` |
+| Shared module registry | `mpsoc/ps/python/module_registry.py` | `/usr/lib/mpsoc-python/` |
+| Webserver + API | `mpsoc/ps/python/webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
-| CLI register test | `mpsoc/ps/python/test_example_vhdl_module.py` | `/usr/bin/test-example-vhdl-module` |
-| DT overlay | `mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso` | built to `example_vhdl_module.dtbo`; bundled into `system.dtb` + `/boot/devicetree/` |
+| CLI register test | `mpsoc/modules/my_module/sw/tests/test_my_module.py` | `/usr/bin/test-my-module` |
+| DT overlay | `mpsoc/modules/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 
 The image enables and starts `mpsoc-webserver.service` automatically on TCP
@@ -20,19 +24,20 @@ registers.
 
 ## Register discovery
 
-The Python helpers locate the block by scanning
-`/proc/device-tree` for:
+The module Python library (`mpsoc/modules/my_module/sw/python/my_module.py`)
+reads `module.json` for its register map/interface and discovers the block by
+scanning `/proc/device-tree` for:
 
-- Node name prefix `example_vhdl_module` or legacy `mpsoc_axi_regs`, or
-- Compatible strings `xlnx,example-vhdl-module*` or `xlnx,mpsoc-axi-regs*`.
+- Node name prefix `my_module` or legacy `mpsoc_axi_regs`, or
+- Compatible strings `xlnx,my-module*` or `xlnx,mpsoc-axi-regs*`.
 
-The XSA device-tree generator creates the node; the shared overlay
-`mpsoc/pl/modules/example_vhdl_module/dts/example_vhdl_module.dtso` adds the register metadata
-(`xlnx,num-regs = <8>`) and is bundled into the final board DTB by the
-`meta-mpsoc` `device-tree` bbappend. The base address and size come from the
-node's `reg` property. Register count defaults to 8 (the VHDL `NUM_REGS`
-constant); override it with `--count` or the optional `xlnx,num-regs`
-device-tree property.
+The XSA device-tree generator creates the node; the module overlay
+`mpsoc/modules/my_module/my_module.dtso` is generated from `module.json` plus
+the board profile base/size (`MPSOC_AXI_LITE_BASE`/`SIZE`) and bundled into the
+final board DTB by the `meta-mpsoc` `device-tree` bbappend. The base address and
+size come from the node's `reg` property. Register count defaults to 9 from
+`module.json` (the VHDL `NUM_REGS` constant, validated by `module_meta.py`);
+override it with `--count` or the optional `xlnx,num-regs` device-tree property.
 
 Register map:
 
@@ -40,6 +45,7 @@ Register map:
 | --- | --- | --- | --- |
 | 0 | `0x00` | read-only | Block magic `0x4D50534F` |
 | 1..7 | `0x04`..`0x1C` | read/write | 32-bit scratch registers with internal readback |
+| 8 | `0x20` | read/write | Free-running loadable 32-bit counter |
 
 ## Open the GUI
 
@@ -59,7 +65,7 @@ Use `http://`, not `https://`. From the host:
 
 ```bash
 source setupProj.sh
-MPSOC_BOARD_IP=192.168.1.170 mpsoc_webserver kr260 --open
+MPSOC_BOARD_IP=192.168.1.170 webserver kr260 --open
 ```
 
 The GUI shows the base address, register count, magic value, and a table of all
@@ -68,10 +74,10 @@ registers with current values, hex/decimal input boxes, and write buttons.
 ## Host helpers
 
 ```bash
-mpsoc_webserver kr260                  # print the URL
-mpsoc_webserver kr260 --open           # open with xdg-open
-mpsoc_webserver_restart kr260          # restart the service over SSH
-mpsoc_webserver_test kr260             # run test-example-vhdl-module over SSH
+webserver kr260                  # print the URL
+webserver kr260 --open           # open with xdg-open
+webserver_restart kr260          # restart the service over SSH
+webserver_test kr260             # run test-my-module over SSH
 ```
 
 ## Command-line test
@@ -79,15 +85,15 @@ mpsoc_webserver_test kr260             # run test-example-vhdl-module over SSH
 On the board:
 
 ```bash
-test-example-vhdl-module
+test-my-module
 # optional fallback if the DTB lacks the node:
-test-example-vhdl-module --base 0x80020000 --count 8
+test-my-module --base 0x80020000 --count 9
 ```
 
 This reads the device tree (or uses `--base` fallback), checks the magic
 register, writes several patterns to each writable register, verifies readback,
 restores the original values, and prints `RESULT: PASS` or `RESULT: FAIL`.
-`mpsoc_webserver_test <target>` runs `test-example-vhdl-module` on the board
+`webserver_test <target>` runs `test-my-module` on the board
 without overriding the device-tree base/count.
 
 ## HTTP API
@@ -117,8 +123,8 @@ register back and report a mismatch as an error.
 The server supports an in-memory simulated register block:
 
 ```bash
-python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
-python3 mpsoc/ps/python/test_example_vhdl_module.py --simulate
+PYTHONPATH=mpsoc/modules/my_module/sw/python python3 mpsoc/ps/python/webserver.py --simulate --host 127.0.0.1 --port 8080
+python3 mpsoc/modules/my_module/sw/tests/test_my_module.py --simulate
 ```
 
 ## Debugging
@@ -136,11 +142,11 @@ Common failures:
   include `:8080`; Firefox may try HTTPS. Confirm the board's current IP
   (`getent hosts k26-smk-kr` can return multiple/stale addresses).
 - **`mpsoc-webserver` not found or service missing**: the board is still running
-  an older root filesystem. Reflash the `.wic` with `mpsoc_sd <target>` or
+  an older root filesystem. Reflash the `.wic` with `sd <target>` or
   install the new `mpsoc-webserver` package.
 - **Device tree node not found**: the running DTB is old or the overlay was not
   bundled; rebuild the XSA, DTB, and bitstream from the same design, or run
-  with `--base 0x80020000 --count 8` as a fallback.
+  with `--base 0x80020000 --count 9` as a fallback.
 - **Magic mismatch**: the PL is not programmed with the matching bitstream.
 - **No permission/`/dev/mem` error**: the service should run as root; verify
   the systemd unit and that `/dev/mem` exists.

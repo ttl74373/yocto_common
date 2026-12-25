@@ -1,12 +1,18 @@
 # Applications
 
-This repo ships small PS-side applications used to prove Linux <-> PL
-connectivity on the target board.
+This repo treats PS software and PL RTL as one product. Modules under
+`mpsoc/modules/<module>/` export reusable libraries (`sw/python`, `sw/cpp`) and
+unit tests; systems under `mpsoc/systems/<system>/` compose those modules and
+own integration apps/services used to prove Linux <-> PL connectivity.
 
 - [DMA tests](apps_dma.md) — `mpsoc-hello` AXI-Lite/DMA self-test and the
   `mpsoc-dma` kernel module used for the DMA stream loopback.
 - [Webserver](apps_webserver.md) — `mpsoc-webserver` browser GUI and Python
-  register helpers for the `example_vhdl_module` AXI-Lite registers.
+  register helpers for the `my_module` AXI-Lite registers.
 
 Both are packaged by the common `meta-mpsoc` Yocto layer and installed into the
-image built by `mpsoc_yocto_build <target>`.
+image built by `yocto_build <target>`. Integration app sources live under
+`mpsoc/systems/<system>/sw/app/` (for example `mpsoc-hello` uses the module C++
+library from `modules/my_module/sw/cpp`); reusable module SW lives under
+`mpsoc/modules/<module>/sw/`. The shared webserver loads the module descriptor
+(`module.json`) and adapter dynamically via `module_registry.py`.

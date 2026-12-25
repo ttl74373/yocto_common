@@ -3,8 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODULE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-RTL="${MODULE_DIR}/src/example_vhdl_module.vhd"
-TB="${SCRIPT_DIR}/tb_example_vhdl_module.vhd"
+RTL="${MODULE_DIR}/rtl/my_module.vhd"
+TB="${SCRIPT_DIR}/tb_my_module.vhd"
 WAVE=0
 
 if [ "${1:-}" = "--wave" ]; then
@@ -37,14 +37,14 @@ trap cleanup EXIT
 cd "${WORK_DIR}"
 ghdl -a --std=08 --workdir=. "${RTL}"
 ghdl -a --std=08 --workdir=. "${TB}"
-ghdl -e --std=08 --workdir=. tb_example_vhdl_module
+ghdl -e --std=08 --workdir=. tb_my_module
 
 if [ "${WAVE}" = "1" ]; then
-    VCD="${SCRIPT_DIR}/tb_example_vhdl_module.vcd"
-    ghdl -r --std=08 --workdir=. tb_example_vhdl_module \
+    VCD="${SCRIPT_DIR}/tb_my_module.vcd"
+    ghdl -r --std=08 --workdir=. tb_my_module \
         --assert-level=failure --stop-time=1us --vcd="${VCD}"
     echo "Wrote waveform: ${VCD}"
 else
-    ghdl -r --std=08 --workdir=. tb_example_vhdl_module \
+    ghdl -r --std=08 --workdir=. tb_my_module \
         --assert-level=failure --stop-time=1us
 fi

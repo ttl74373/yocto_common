@@ -1,8 +1,8 @@
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../pl/modules/example_vhdl_module/dts:"
+FILESEXTRAPATHS:prepend := "${@':'.join(os.path.join(d.getVar('MPSOC_MODULES_DIR'), m) for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}:"
 
-# Compile the shared example_vhdl_module overlay to example_vhdl_module.dtbo
-# and deploy it alongside the other device-tree blobs.
-EXTRA_DT_FILES += "example_vhdl_module.dtso"
+# Compile each enabled module overlay to <module>.dtbo and deploy it alongside
+# the other device-tree blobs.
+EXTRA_DT_FILES += "${@' '.join(m + '.dtso' for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}"
 
 # Apply the overlay to the generated base DTB and to the final board DTBs
 # produced by meta-kria's UBOOT_DTFILES_BUNDLE step. This works regardless of
@@ -11,9 +11,14 @@ devicetree_do_compile:append() {
     import subprocess
 
     b = d.getVar("B") or "."
-    overlay = os.path.join(b, "example_vhdl_module.dtbo")
-    if not os.path.isfile(overlay):
-        bb.warn("example_vhdl_module.dtbo was not built; skipping overlay")
+    overlays = []
+    for module in (d.getVar("MPSOC_SYSTEM_MODULES") or "").split():
+        overlay = os.path.join(b, module + ".dtbo")
+        if not os.path.isfile(overlay):
+            bb.warn("%s.dtbo was not built; skipping overlay" % module)
+            continue
+        overlays.append((module, overlay))
+    if not overlays:
         return
 
     targets = []
@@ -35,13 +40,14 @@ devicetree_do_compile:append() {
         path = target if os.path.isabs(target) else os.path.join(b, target)
         if not os.path.isfile(path):
             continue
-        output = path + ".mpsoc-overlay"
-        subprocess.run(
-            ["fdtoverlay", "-o", output, "-i", path, overlay],
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
-        os.replace(output, path)
-        bb.note("Applied %s to %s" % (overlay, path))
+        for module, overlay in overlays:
+            output = path + ".mpsoc-overlay"
+            subprocess.run(
+                ["fdtoverlay", "-o", output, "-i", path, overlay],
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            os.replace(output, path)
+            bb.note("Applied %s (%s) to %s" % (overlay, module, path))
 }

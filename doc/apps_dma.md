@@ -11,7 +11,8 @@ DDR -> AXI DMA MM2S -> AXI-Stream loopback -> AXI DMA S2MM -> DDR
 
 | Component | Location | Installed as |
 | --- | --- | --- |
-| Userspace self-test (C++) | `mpsoc/ps/common/apps/mpsoc-hello/mpsoc-hello.cpp` | `/usr/bin/mpsoc-hello` |
+| Userspace self-test (C++) | `mpsoc/systems/mpsoc_demo/sw/app/mpsoc-hello.cpp` | `/usr/bin/mpsoc-hello` |
+| Module C++ library | `mpsoc/modules/my_module/sw/cpp/` (`my_module.hpp` + `my_module.cpp`) | reused by `mpsoc-hello` for AXI-Lite discovery/UIO/register selftest |
 | DMA helper kernel module | `mpsoc/ps/common/apps/mpsoc-dma/mpsoc_dma.c` | `/dev/mpsoc_dma`, autoloaded as `mpsoc_dma` |
 | Yocto recipes | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-hello/` and `recipes-kernel/mpsoc-dma/` | included via `IMAGE_INSTALL` |
 
@@ -20,9 +21,10 @@ DDR -> AXI DMA MM2S -> AXI-Stream loopback -> AXI DMA S2MM -> DDR
 The running device tree must contain the PL nodes from the same XSA as the
 bitstream:
 
-- AXI-Lite register block node (`example_vhdl_module@...`, compatible
-  `xlnx,example-vhdl-module*`); `mpsoc-hello` reads its `reg` property and
-  optional `xlnx,num-regs` from `/proc/device-tree`.
+- AXI-Lite register block node (`my_module@...`, compatible
+  `xlnx,my-module*`); `mpsoc-hello` uses the `my_module` C++ library to read its
+  `reg` property and optional `xlnx,num-regs` from `/proc/device-tree` and map
+  it through UIO (with `/dev/mem` fallback).
 - AXI DMA node (`dma@...`, compatible `xlnx,axi-dma-7.1` or
   `xlnx,axi-dma-1.00.a`); the `mpsoc_dma` module reads its `reg` property from
   the device tree to find the DMA base address.
@@ -44,9 +46,9 @@ master path through PS `S_AXI_HP0_FPD`.
 
 ```bash
 source setupProj.sh
-mpsoc_hello kr260
+hello kr260
 # if the board uses a different/DHCP address:
-MPSOC_BOARD_IP=192.168.1.170 mpsoc_hello kr260
+MPSOC_BOARD_IP=192.168.1.170 hello kr260
 ```
 
 This SSHes to the board and runs the installed self-test; AXI-Lite and DMA
@@ -113,7 +115,7 @@ Common failures:
 
 - **`/dev/mpsoc_dma` missing**: the module failed to load or the image is old
   (rebuild/flash the image). Check `dmesg`.
-- **AXI-Lite node not found**: the DTB is missing the `example_vhdl_module`
+- **AXI-Lite node not found**: the DTB is missing the `my_module`
   node (or the overlay was not bundled). Rebuild the DTB/bitstream from the
   same XSA, or fall back with `mpsoc-hello --axi-only --reg-base 0x80020000
   --reg-count 8`.

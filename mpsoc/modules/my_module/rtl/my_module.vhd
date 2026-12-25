@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-entity example_vhdl_module is
+entity my_module is
     port (
         s_axi_aclk    : in  std_logic;
         s_axi_aresetn : in  std_logic;
@@ -90,20 +90,22 @@ entity example_vhdl_module is
     attribute X_INTERFACE_INFO of s_axi_rready : signal is
         "xilinx.com:interface:aximm_rtl:1.0 s_axi RREADY";
 
-end entity example_vhdl_module;
+end entity my_module;
 
-architecture rtl of example_vhdl_module is
+architecture rtl of my_module is
 
     -- Number of 32-bit registers. Address 0 is the read-only block
-    -- identifier; addresses 1 .. NUM_REGS-1 read back what was written.
-    -- Edit this constant (or the default in the target build script) to
-    -- change the array size.
-    constant NUM_REGS : integer := 8;
+    -- identifier; addresses 1 .. 7 are scratch registers that read back what
+    -- was written; address 8 is a free-running counter that can be loaded by
+    -- writing a new value.
+    constant NUM_REGS : integer := 9;
+    constant REG_COUNTER_INDEX : integer := 8;
 
     constant REG_MAGIC : std_logic_vector(31 downto 0) := x"4D50534F";
 
     type reg_array_t is array (0 to NUM_REGS - 1) of std_logic_vector(31 downto 0);
     signal regs : reg_array_t := (others => (others => '0'));
+    signal counter : unsigned(31 downto 0) := (others => '0');
 
     signal aw_done  : std_logic := '0';
     signal w_done   : std_logic := '0';
@@ -140,6 +142,7 @@ begin
                 bvalid_q <= '0';
                 rvalid_q <= '0';
                 rdata_q  <= (others => '0');
+                counter  <= (others => '0');
                 for i in 0 to NUM_REGS - 1 loop
                     if i = 0 then
                         regs(i) <= REG_MAGIC;
@@ -148,6 +151,7 @@ begin
                     end if;
                 end loop;
             else
+                counter <= counter + 1;
                 if s_axi_awvalid = '1' and aw_done = '0' and bvalid_q = '0' then
                     awaddr_q <= s_axi_awaddr;
                     aw_done  <= '1';
@@ -161,17 +165,32 @@ begin
                 if aw_done = '1' and w_done = '1' and bvalid_q = '0' then
                     aw_index_v := to_integer(unsigned(awaddr_q(11 downto 2)));
                     if aw_index_v > 0 and aw_index_v < NUM_REGS then
-                        if wstrb_q(0) = '1' then
-                            regs(aw_index_v)(7 downto 0) <= wdata_q(7 downto 0);
-                        end if;
-                        if wstrb_q(1) = '1' then
-                            regs(aw_index_v)(15 downto 8) <= wdata_q(15 downto 8);
-                        end if;
-                        if wstrb_q(2) = '1' then
-                            regs(aw_index_v)(23 downto 16) <= wdata_q(23 downto 16);
-                        end if;
-                        if wstrb_q(3) = '1' then
-                            regs(aw_index_v)(31 downto 24) <= wdata_q(31 downto 24);
+                        if aw_index_v = REG_COUNTER_INDEX then
+                            if wstrb_q(0) = '1' then
+                                counter(7 downto 0) <= unsigned(wdata_q(7 downto 0));
+                            end if;
+                            if wstrb_q(1) = '1' then
+                                counter(15 downto 8) <= unsigned(wdata_q(15 downto 8));
+                            end if;
+                            if wstrb_q(2) = '1' then
+                                counter(23 downto 16) <= unsigned(wdata_q(23 downto 16));
+                            end if;
+                            if wstrb_q(3) = '1' then
+                                counter(31 downto 24) <= unsigned(wdata_q(31 downto 24));
+                            end if;
+                        else
+                            if wstrb_q(0) = '1' then
+                                regs(aw_index_v)(7 downto 0) <= wdata_q(7 downto 0);
+                            end if;
+                            if wstrb_q(1) = '1' then
+                                regs(aw_index_v)(15 downto 8) <= wdata_q(15 downto 8);
+                            end if;
+                            if wstrb_q(2) = '1' then
+                                regs(aw_index_v)(23 downto 16) <= wdata_q(23 downto 16);
+                            end if;
+                            if wstrb_q(3) = '1' then
+                                regs(aw_index_v)(31 downto 24) <= wdata_q(31 downto 24);
+                            end if;
                         end if;
                     end if;
                     aw_done  <= '0';
@@ -183,7 +202,9 @@ begin
 
                 if s_axi_arvalid = '1' and rvalid_q = '0' then
                     ar_index_v := to_integer(unsigned(s_axi_araddr(11 downto 2)));
-                    if ar_index_v < NUM_REGS then
+                    if ar_index_v = REG_COUNTER_INDEX then
+                        rdata_q <= std_logic_vector(counter);
+                    elsif ar_index_v < NUM_REGS then
                         rdata_q <= regs(ar_index_v);
                     else
                         rdata_q <= x"DEADBEEF";

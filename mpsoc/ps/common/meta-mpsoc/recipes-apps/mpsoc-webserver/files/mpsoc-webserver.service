@@ -1,5 +1,5 @@
 [Unit]
-Description=example_vhdl_module AXI-Lite register webserver
+Description=my_module AXI-Lite register webserver
 After=network-online.target
 Wants=network-online.target
 

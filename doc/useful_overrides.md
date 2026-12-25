@@ -2,6 +2,13 @@
 
 | Variable | Purpose |
 | --- | --- |
+| `MPSOC_SYSTEM` | System composition selected by target profile (default `mpsoc_demo`) |
+| `MPSOC_MODULES` | Explicit module list override (defaults to system's `MPSOC_SYSTEM_MODULES`) |
+| `MPSOC_MODULES_DIR` | Override unified modules directory (default `mpsoc/modules`) |
+| `MPSOC_SYSTEMS_DIR` | Override unified systems directory (default `mpsoc/systems`) |
+| `MPSOC_AXI_LITE_BASE` | Board/system AXI-Lite base used to render/validate module DT overlays (KR260 default `0x80020000`) |
+| `MPSOC_AXI_LITE_SIZE` | Board/system AXI-Lite aperture size (KR260 default `0x10000`) |
+| `MPSOC_PL_CLOCK_HZ` | Board PL clock validated against module VHDL `FREQ_HZ` (KR260 default `99999000`) |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
 | `MPSOC_BOARD_HOST` | Hostname/address used by SSH/webserver helpers (default mDNS name `k26-smk-kr.local`; override with the bare router-DNS hostname or an IP) |
 | `MPSOC_BOARD_IP` | Board IP used for static U-Boot fallback and NFS subnet defaults (profile default `192.168.0.50`) |
@@ -9,13 +16,13 @@
 | `MPSOC_XSA_FILE` | Reuse an existing XSA instead of building PL |
 | `MPSOC_BITSTREAM_NAME` | Bitstream filename deployed to boot partition/TFTP (default `system.bit`) |
 | `MPSOC_BITSTREAM_ADDR` | U-Boot load address for the bitstream (default `0x04000000`) |
-| `MPSOC_BOOT_MOUNT` | Mount point of the FAT boot partition for `mpsoc_qspi` auto-detection |
+| `MPSOC_BOOT_MOUNT` | Mount point of the FAT boot partition for `qspi` auto-detection |
 | `MPSOC_QSPI_UPDATE_NAME` | Marker filename the boot script watches for (default `qspi_update.bin`) |
 | `MPSOC_QSPI_ERASE_SIZE` | QSPI bytes erased/written for `boot.bin` in the Image A slot (default `0xd00000`, 13 MiB) |
 | `MPSOC_QSPI_UPDATE_OFFSET` | QSPI offset of the writable Image A slot (default `0x200000`) |
 | `MPSOC_QSPI_FLASH_SIZE` | QSPI flash size used for `sf protect unlock` (default `0x4000000`, 64 MiB; does not unlock nonvolatile sector locks) |
-| `MPSOC_QSPI_RECOVER_LOG` | Serial transcript path for `mpsoc_kr260_provision` (default `/tmp/mpsoc_kr260_provision.log`) |
-| `MPSOC_RECOVER_TIMEOUT` | Serial login/flash timeout in seconds for `mpsoc_kr260_provision` (default `240`) |
+| `MPSOC_QSPI_RECOVER_LOG` | Serial transcript path for `kr260_provision` (default `/tmp/kr260_provision.log`) |
+| `MPSOC_RECOVER_TIMEOUT` | Serial login/flash timeout in seconds for `kr260_provision` (default `240`) |
 | `MPSOC_MTD_UTILS_DIR` | Override directory containing `flash_unlock`/`flashcp` for rescue staging |
 | `MPSOC_RECOVER_STAGE_ONLY=1` | Stage rescue files only, without the serial/power-cycle flow (testing) |
 | `MPSOC_TFTP_DIR` | Host TFTP output directory (use a writable path to avoid `sudo`) |
@@ -31,5 +38,5 @@
 | `MPSOC_CLEAN_HEADERS=1` | Run `bitbake -c cleanall linux-libc-headers` before building |
 | `MPSOC_TAR_BIN=/path/to/tar` | Use a specific host `tar` binary for BitBake (legacy tar for pseudo 1.9.0 compatibility) |
 | `MPSOC_WEBSERVER_PORT` | Target `mpsoc-webserver` port used by profile/UI helpers (default `8080`) |
-| `MPSOC_AXI_LITE_REG_COUNT` | Number of 32-bit registers in `example_vhdl_module` (default `8`) |
+| `MPSOC_AXI_LITE_REG_COUNT` | Number of 32-bit registers in `my_module` (default `9`; also from `module.json`) |
 | `MPSOC_DT_ROOT` | Device-tree root used by the Python register helpers (default `/proc/device-tree`) |

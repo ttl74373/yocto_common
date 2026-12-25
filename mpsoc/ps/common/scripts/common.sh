@@ -92,7 +92,9 @@ mpsoc_render_template() {
              MPSOC_KERNEL_IMAGE_NAME MPSOC_DTB_NAME MPSOC_BITSTREAM_NAME \
              MPSOC_BITSTREAM_ADDR MPSOC_QSPI_UPDATE_NAME \
              MPSOC_QSPI_ERASE_SIZE MPSOC_QSPI_FLASH_SIZE \
-             MPSOC_QSPI_UPDATE_OFFSET MPSOC_TFTP_PATH_PREFIX; do
+             MPSOC_QSPI_UPDATE_OFFSET MPSOC_TFTP_PATH_PREFIX \
+             MPSOC_SYSTEM_NAME MPSOC_SYSTEM_DESCRIPTION MPSOC_SYSTEM_OWNER \
+             MPSOC_SYSTEM_MODULES MPSOC_SYSTEM_PACKAGES; do
     value="${!var:-}"
     escaped=$(mpsoc_sed_escape "${value}")
     content="${content//@${var}@/${escaped}}"
@@ -119,7 +121,7 @@ mpsoc_source_xilinx() {
 
 mpsoc_ensure_repo_tool() {
   export PATH="${HOME}/.bin:${PATH}"
-  if command -v repo >/dev/null 2>&1; then
+  if type -P repo >/dev/null 2>&1; then
     return 0
   fi
   mpsoc_require_cmd curl || return 1
@@ -131,7 +133,10 @@ mpsoc_ensure_repo_tool() {
   }
   chmod a+rx "${HOME}/.bin/repo"
   hash -r 2>/dev/null || true
-  mpsoc_require_cmd repo
+  if ! type -P repo >/dev/null 2>&1; then
+    mpsoc_err "Failed to make the repo tool available."
+    return 1
+  fi
 }
 
 mpsoc_list_targets() {
@@ -207,7 +212,11 @@ mpsoc_load_target() {
       MPSOC_YOCTO_MANIFEST_URL|MPSOC_YOCTO_MANIFEST_BRANCH|\
       MPSOC_BITSTREAM_NAME|MPSOC_BITSTREAM_ADDR|\
       MPSOC_QSPI_UPDATE_NAME|MPSOC_QSPI_ERASE_SIZE|MPSOC_QSPI_FLASH_SIZE|MPSOC_QSPI_UPDATE_OFFSET|MPSOC_BOOT_MOUNT|\
-      MPSOC_RECOVER_STAGE_ONLY|MPSOC_RECOVER_TIMEOUT|MPSOC_QSPI_RECOVER_LOG|MPSOC_MTD_UTILS_DIR)
+      MPSOC_RECOVER_STAGE_ONLY|MPSOC_RECOVER_TIMEOUT|MPSOC_QSPI_RECOVER_LOG|MPSOC_MTD_UTILS_DIR|\
+      MPSOC_MODULES|MPSOC_MODULES_DIR|\
+      MPSOC_SYSTEM|MPSOC_SYSTEMS_DIR|MPSOC_SYSTEM_NAME|MPSOC_SYSTEM_DESCRIPTION|MPSOC_SYSTEM_OWNER|\
+      MPSOC_SYSTEM_MODULES|MPSOC_SYSTEM_MODULE_REQUIREMENTS|MPSOC_SYSTEM_DT_OVERLAYS|\
+      MPSOC_SYSTEM_PACKAGES|MPSOC_SYSTEM_TEST_COMMANDS|MPSOC_PL_CLOCK_HZ)
         ;;
       *)
         unset "${_v}"
@@ -218,6 +227,10 @@ mpsoc_load_target() {
   MPSOC_TARGET="${target}"
   # shellcheck disable=SC1090
   source "${profile}" || return 1
+
+  if [ -n "${MPSOC_SYSTEM:-}" ]; then
+    mpsoc_load_system "${MPSOC_SYSTEM}" || return 1
+  fi
 
   if [ "${MPSOC_IMPLEMENTED:-0}" != "1" ]; then
     mpsoc_err "${MPSOC_TARGET_DESCRIPTION:-Target ${target}} is not implemented yet."
@@ -266,13 +279,16 @@ mpsoc_load_target() {
   : "${MPSOC_SERIAL_DEV:=/dev/ttyUSB3}"
   : "${MPSOC_BOARD_USER:=root}"
   : "${MPSOC_AXI_LITE_BASE:=0x80020000}"
-  : "${MPSOC_AXI_LITE_REG_COUNT:=8}"
+  : "${MPSOC_AXI_LITE_REG_COUNT:=9}"
   : "${MPSOC_DMA_BASE:=0x80030000}"
   : "${MPSOC_DMA_DEV:=/dev/mpsoc_dma}"
   : "${MPSOC_WEBSERVER_PORT:=8080}"
   : "${MPSOC_UBOOT_IPADDR:=${MPSOC_BOARD_IP}}"
   : "${MPSOC_UBOOT_SERVERIP:=${MPSOC_HOST_TFTP_IP}}"
   : "${MPSOC_UBOOT_BOOTARGS:=root=/dev/mmcblk1p2 rw rootwait console=ttyPS1,115200 earlycon}"
+  : "${MPSOC_MODULES:=}"
+
+  mpsoc_load_module_scripts || return 1
 }
 
 mpsoc_select_target() {
@@ -289,7 +305,7 @@ mpsoc_select_target() {
 
 mpsoc_require_target() {
   if [ -z "${MPSOC_TARGET:-}" ] || [ -z "${MPSOC_MACHINE:-}" ]; then
-    mpsoc_err "No target loaded. Run mpsoc_select_target <target> first."
+    mpsoc_err "No target loaded. Run select_target <target> first."
     return 1
   fi
 }
@@ -298,7 +314,7 @@ mpsoc_require_xsa() {
   mpsoc_require_target || return 1
   if [ ! -f "${MPSOC_XSA_FILE}" ]; then
     mpsoc_err "XSA file not found: ${MPSOC_XSA_FILE}"
-    mpsoc_err "Run 'mpsoc_pl ${MPSOC_TARGET}' first, or set MPSOC_XSA_FILE to an existing XSA."
+    mpsoc_err "Run 'build_pl ${MPSOC_TARGET}' first, or set MPSOC_XSA_FILE to an existing XSA."
     return 1
   fi
 }
