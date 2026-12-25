@@ -57,16 +57,6 @@ build_all <target>
     TFTP/netboot directory.
   - Refreshes the NFS export (skipped when invoked from `build_ps` after the
     image publish).
-- `build_ps`
-  - Runs `install_yocto`.
-  - Runs `build_yocto_repo`.
-  - Runs `config_yocto_project`.
-  - Runs `build_yocto_project`.
-  - Runs `create_bootbin`.
-  - Runs `deploy_buildartifacts` with NFS refresh disabled.
-- `build_all`
-  - Runs `build_pl`.
-  - Runs the full `build_ps` flow.
 
 ## Example - change/build/test software
 * Add the following to `my_module_cli.cpp`
