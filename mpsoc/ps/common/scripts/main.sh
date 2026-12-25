@@ -5,57 +5,57 @@ MPSOC product helpers (source setupProj.sh first)
 Targets:
   list_targets              List available target profiles
   select_target <target>    Load a target profile (kr260)
-  status                    Show the currently loaded target settings
+  status <target>            Show the target settings
 
 Build hierarchy:
-  build_all [target]              End to end: build_pl then build_ps
-  build_pl [target]               Build PL only (Vivado -> XSA); standalone
-  build_ps [target]               Build PS only: install_yocto -> build_yocto_repo
+  build_all <target>              End to end: build_pl then build_ps
+  build_pl <target>               Build PL only (Vivado -> XSA); standalone
+  build_ps <target>               Build PS only: install_yocto -> build_yocto_repo
                                   -> config_yocto_project -> build_yocto_project
                                   -> create_bootbin -> deploy_buildartifacts; standalone
-  system_build <system> [target]  Select system and run build_all
+  system_build <system> <target>  Select system and run build_all
 
 Build primitives:
   install_yocto                   Install Ubuntu host dependencies and repo tool
-  build_yocto_repo [target]       repo init/sync the Xilinx Yocto manifest
-  config_yocto_project [target]   Source setupsdk; render local.conf fragments; add meta-mpsoc layer
-  build_yocto_project [target]    Bitbake the Yocto image; publish TFTP and refresh NFS root
-  create_bootbin [target]         Bitbake xilinx-bootbin -> BOOT.bin
-  deploy_buildartifacts [target]  Render boot scripts; publish TFTP/NFS artifacts
-  build_yocto_env [target]        Show Yocto build paths and environment hints
-  build_yocto_shell [target] [cmd...]
+  build_yocto_repo <target>       repo init/sync the Xilinx Yocto manifest
+  config_yocto_project <target>   Source setupsdk; render local.conf fragments; add meta-mpsoc layer
+  build_yocto_project <target>    Bitbake the Yocto image; publish TFTP and refresh NFS root
+  create_bootbin <target>         Bitbake xilinx-bootbin -> BOOT.bin
+  deploy_buildartifacts <target>  Render boot scripts; publish TFTP/NFS artifacts
+  build_yocto_env <target>        Show Yocto build paths and environment hints
+  build_yocto_shell <target> [cmd...]
                                   Source setupsdk and open a shell/run a command
-  build_yocto_layers [target]     Show bitbake-layers show-layers
-  build_yocto_recipes [tgt] [re]  Show bitbake-layers show-recipes
+  build_yocto_layers <target>     Show bitbake-layers show-layers
+  build_yocto_recipes <target> [re]  Show bitbake-layers show-recipes
 
 Deploy / boot:
-  netboot [target]          Publish netboot artifacts and print U-Boot boot steps
-  pxe_server [target]       Prompted TFTP+NFS host setup plus artifact publish
-  boot_status [target]      Show which QSPI/SD/netboot artifacts are ready
+  netboot <target>          Publish netboot artifacts and print U-Boot boot steps
+  pxe_server <target>       Prompted TFTP+NFS host setup plus artifact publish
+  boot_status <target>      Show which QSPI/SD/netboot artifacts are ready
   boot <target> <mode>      Switch boot mode: local|netboot|netboot-sd|qspi
-  boot_scr [target]         Generate boot.scr from the target cmd.scr
-  sd [target] [--local|--netboot|--netboot-sd] [--update-boot]
+  boot_scr <target>         Generate boot.scr from the target cmd.scr
+  sd <target> [--local|--netboot|--netboot-sd] [--update-boot]
                                   Flash .wic and/or update boot.scr on the card
-  qspi [target] [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
-  kr260_provision [target] [boot_dir]
+  qspi <target> [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
+  kr260_provision <target> [boot_dir]
                                   One-time prompted KR260 provisioning/recovery flow
-  nfs [target]              Optional prompt-driven NFS root setup
+  nfs <target>              Optional prompt-driven NFS root setup
 
 Product tests / CI:
   module_test <module>      Validate metadata + GHDL + SW unit tests + C++ compile
-  validate [target]         Validate module contracts, system composition, no board leakage
-  ci [target]               Run all host-side CI checks
-  system_test <system> [target]
+  validate <target>         Validate module contracts, system composition, no board leakage
+  ci <target>               Run all host-side CI checks
+  system_test <system> <target>
                                   Run the system's configured on-board test commands
 
 Hardware / test:
-  serial [target]           Open minicom on the target serial port
-  board [target]            Print ELI5 board setup steps
-  hello [target]            Run mpsoc-hello selftest on the board over SSH
-  my_module [target] [opts] Run my_module example on the board over SSH
-  webserver [target]        Show/open the my_module register GUI URL
-  webserver_restart [tgt]   Restart mpsoc-webserver.service on the board
-  webserver_test [target]   Run the register write/read/verify test over SSH
+  serial <target>           Open minicom on the target serial port
+  board <target>            Print ELI5 board setup steps
+  hello <target>            Run mpsoc-hello selftest on the board over SSH
+  my_module <target> [opts] Run my_module example on the board over SSH
+  webserver <target>        Show/open the my_module register GUI URL
+  webserver_restart <target>   Restart mpsoc-webserver.service on the board
+  webserver_test <target>   Run the register write/read/verify test over SSH
 
 Environment overrides:
   MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
@@ -181,7 +181,14 @@ nfs() { mpsoc_nfs_setup "$@"; }
 serial() { mpsoc_serial_console "$@"; }
 board() { mpsoc_board_prompts "$@"; }
 hello() { mpsoc_hello_run "$@"; }
-my_module() { mpsoc_my_module_run "$@"; }
+my_module() {
+  mpsoc_select_target "${1:-}" || return 1
+  if ! declare -F mpsoc_my_module_run >/dev/null 2>&1; then
+    mpsoc_err "Module 'my_module' helper is not available for target ${MPSOC_TARGET}."
+    return 1
+  fi
+  mpsoc_my_module_run "$@"
+}
 webserver() { mpsoc_webserver_run "$@"; }
 webserver_restart() { mpsoc_webserver_restart_run "$@"; }
 webserver_test() { mpsoc_webserver_test_run "$@"; }
@@ -190,9 +197,24 @@ validate() { mpsoc_validate_run "$@"; }
 ci() { mpsoc_ci_run "$@"; }
 system_test() { mpsoc_system_test_run "$@"; }
 
-_mpsoc_complete_build_targets() {
+_mpsoc_complete_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   if [ "${COMP_CWORD}" -eq 1 ]; then
+    local targets
+    targets=$(mpsoc_list_targets 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${targets}" -- "${cur}"))
+  else
+    COMPREPLY=()
+  fi
+}
+
+_mpsoc_complete_system_targets() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  if [ "${COMP_CWORD}" -eq 1 ]; then
+    local systems
+    systems=$(mpsoc_list_systems 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${systems}" -- "${cur}"))
+  elif [ "${COMP_CWORD}" -eq 2 ]; then
     local targets
     targets=$(mpsoc_list_targets 2>/dev/null || true)
     COMPREPLY=($(compgen -W "${targets}" -- "${cur}"))
@@ -205,8 +227,15 @@ if command -v complete >/dev/null 2>&1; then
   for _mpsoc_cmd in build_all build_pl build_ps build_yocto_repo \
                    config_yocto_project build_yocto_project create_bootbin \
                    deploy_buildartifacts build_yocto_env build_yocto_shell \
-                   build_yocto_layers build_yocto_recipes; do
-    complete -F _mpsoc_complete_build_targets "${_mpsoc_cmd}" 2>/dev/null || true
+                   build_yocto_layers build_yocto_recipes netboot pxe_server \
+                   boot_status boot boot_scr sd qspi kr260_provision \
+                   qspi_recover nfs serial board hello my_module webserver \
+                   webserver_restart webserver_test validate ci select_target \
+                   status; do
+    complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
+  done
+  for _mpsoc_cmd in system_build system_test; do
+    complete -F _mpsoc_complete_system_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
   unset _mpsoc_cmd
 fi

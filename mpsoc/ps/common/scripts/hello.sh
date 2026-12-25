@@ -22,7 +22,7 @@ mpsoc_board_prompts() {
    Ethernet. ${MPSOC_ETHERNET_NOTE:-}
 
    Make sure QSPI has a BOOT.bin built from the same XSA (run
-   'bootbin ${MPSOC_TARGET}' and 'qspi ${MPSOC_TARGET} <boot_partition>'
+   'create_bootbin ${MPSOC_TARGET}' and 'qspi ${MPSOC_TARGET} <boot_partition>'
    once if the board still has old QSPI boot firmware; the first boot flashes
    QSPI automatically and resets).
 

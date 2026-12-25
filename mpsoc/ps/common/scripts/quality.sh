@@ -61,10 +61,12 @@ mpsoc_module_test_run() {
 }
 
 mpsoc_validate_run() {
-  local target="${1:-${MPSOC_TARGET:-}}"
-  if [ -n "${target}" ]; then
-    mpsoc_select_target "${target}" || return 1
+  local target="${1:-}"
+  if [ -z "${target}" ]; then
+    mpsoc_err "Usage: validate <target>"
+    return 2
   fi
+  mpsoc_select_target "${target}" || return 1
   local base="${MPSOC_AXI_LITE_BASE:-0x80020000}"
   local size="${MPSOC_AXI_LITE_SIZE:-0x10000}"
   local clock="${MPSOC_PL_CLOCK_HZ:-99999000}"
@@ -95,12 +97,9 @@ mpsoc_validate_run() {
 mpsoc_system_build_run() {
   local system="${1:-}"
   local target="${2:-}"
-  if [ -z "${system}" ]; then
-    mpsoc_err "Usage: system_build <system> [target]"
+  if [ -z "${system}" ] || [ -z "${target}" ]; then
+    mpsoc_err "Usage: system_build <system> <target>"
     return 2
-  fi
-  if [ -z "${target}" ]; then
-    target=$(mpsoc_default_target)
   fi
   MPSOC_SYSTEM="${system}"
   export MPSOC_SYSTEM
@@ -113,12 +112,9 @@ mpsoc_system_build_run() {
 mpsoc_system_test_run() {
   local system="${1:-}"
   local target="${2:-}"
-  if [ -z "${system}" ]; then
-    mpsoc_err "Usage: system_test <system> [target]"
+  if [ -z "${system}" ] || [ -z "${target}" ]; then
+    mpsoc_err "Usage: system_test <system> <target>"
     return 2
-  fi
-  if [ -z "${target}" ]; then
-    target=$(mpsoc_default_target)
   fi
   MPSOC_SYSTEM="${system}"
   export MPSOC_SYSTEM
@@ -140,7 +136,8 @@ mpsoc_system_test_run() {
 mpsoc_ci_run() {
   local target="${1:-}"
   if [ -z "${target}" ]; then
-    target=$(mpsoc_default_target)
+    mpsoc_err "Usage: ci <target>"
+    return 2
   fi
   mpsoc_log ">>> Running host-side CI checks (target: ${target})"
   mpsoc_select_target "${target}" || return 1

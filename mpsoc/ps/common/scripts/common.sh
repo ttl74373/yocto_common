@@ -294,13 +294,10 @@ mpsoc_load_target() {
 }
 
 mpsoc_select_target() {
-  local target="${1:-${MPSOC_TARGET:-}}"
+  local target="${1:-}"
   if [ -z "${target}" ]; then
-    if [ "${MPSOC_NONINTERACTIVE:-0}" = "1" ]; then
-      target=$(mpsoc_default_target)
-    else
-      target=$(mpsoc_prompt_target) || return 1
-    fi
+    mpsoc_err "Missing target argument. Available targets: $(mpsoc_list_targets | tr '\n' ' ')"
+    return 2
   fi
   mpsoc_load_target "${target}"
 }

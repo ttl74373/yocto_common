@@ -174,7 +174,7 @@ mpsoc_configure_yocto() {
 }
 
 mpsoc_yocto_check_configured() {
-  local conf_dir="${MPSOC_YOCTO_DIR}/conf"
+  local conf_dir="${MPSOC_YOCTO_DIR}/build/conf"
   if [ ! -f "${conf_dir}/mpsoc-local.conf" ] ||
      ! grep -qs '^include conf/mpsoc-local.conf' "${conf_dir}/local.conf" ||
      ! grep -qs 'meta-mpsoc' "${conf_dir}/bblayers.conf"; then
@@ -264,7 +264,8 @@ mpsoc_build_yocto_env() {
   mpsoc_log "Yocto dir:     ${MPSOC_YOCTO_DIR}"
   mpsoc_log "setupsdk:      ${MPSOC_YOCTO_DIR}/setupsdk"
   mpsoc_log "Image recipe:  ${MPSOC_IMAGE_NAME}"
-  mpsoc_log "Local conf:    ${MPSOC_YOCTO_DIR}/conf/mpsoc-local.conf"
+  mpsoc_log "Build dir:     ${MPSOC_YOCTO_DIR}/build"
+  mpsoc_log "Local conf:    ${MPSOC_YOCTO_DIR}/build/conf/mpsoc-local.conf"
   mpsoc_log "Meta layer:    ${DIR_MPSOC}/ps/common/meta-mpsoc"
   mpsoc_log "Enter with:    cd ${MPSOC_YOCTO_DIR} && source setupsdk"
 }

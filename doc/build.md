@@ -9,9 +9,9 @@ build_all kr260
 ## Build command hierarchy
 
 ```text
-build_all [target]
-├── build_pl [target]            # run Vivado tclsh build_targets.tcl -> XSA
-└── build_ps [target]
+build_all <target>
+├── build_pl <target>            # run Vivado tclsh build_targets.tcl -> XSA
+└── build_ps <target>
     ├── install_yocto            # apt-get missing host packages; ensure repo tool
     ├── build_yocto_repo         # repo init + repo sync into MPSOC_YOCTO_DIR
     ├── config_yocto_project     # source setupsdk; render local.conf fragments; add meta-mpsoc layer
@@ -29,9 +29,10 @@ build_all [target]
 - `build_yocto_repo` — runs `repo init -u <manifest> -b <branch>` (first time)
   and `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/kr260_yocto`).
 - `config_yocto_project` — sources `${MPSOC_YOCTO_DIR}/setupsdk`, renders
-  `mpsoc-common.conf.in` + `mpsoc-target.conf.in` into `conf/mpsoc-local.conf`,
-  adds the managed include to `conf/local.conf`, and runs
-  `bitbake-layers add-layer .../meta-mpsoc` when needed.
+  `mpsoc-common.conf.in` + `mpsoc-target.conf.in` into
+  `build/conf/mpsoc-local.conf`, adds the managed include to
+  `build/conf/local.conf`, and runs `bitbake-layers add-layer .../meta-mpsoc`
+  when needed.
 - `build_yocto_project` — requires a configured tree (`config_yocto_project`),
   sources `setupsdk`, runs `bitbake ${MPSOC_IMAGE_NAME}` (the image recipe,
   recipes/layers, kernel, U-Boot, device tree, bitstream and apps), then

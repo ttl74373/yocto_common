@@ -242,7 +242,7 @@ mpsoc_netboot_publish() {
         mpsoc_publish_file "${bootbin}" "${netboot_dir}/${MPSOC_QSPI_UPDATE_NAME}" || copy_failed=1
       fi
     else
-      mpsoc_warn "boot.bin not found in ${deploy_dir}; run 'bootbin ${MPSOC_TARGET}' to publish boot firmware."
+      mpsoc_warn "boot.bin not found in ${deploy_dir}; run 'create_bootbin ${MPSOC_TARGET}' to publish boot firmware."
     fi
   fi
 
