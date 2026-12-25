@@ -10,7 +10,7 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - XSA: `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa`
 - PL bitstream: `system.bit` (extracted from the XSA; placed in the `.wic`
   boot partition and the TFTP directory; also embedded in `BOOT.bin`)
-- QSPI boot firmware: `boot.bin` from `build_build_bootbin kr260`
+- QSPI boot firmware: `boot.bin` from `build_bootbin kr260`
   (`FSBL` + `PMUFW` + bitstream + `ATF` + `U-Boot`)
 - U-Boot templates: `boot/cmd.scr` (TFTP kernel/DTB/bitstream + SD root),
   `boot/cmd-nfs.scr` (NFS root). The Yocto boot partition's `boot.scr` is also
@@ -186,7 +186,7 @@ it). QSPI/SD recovery remains unchanged.
 ## QSPI boot firmware update
 
 The QSPI flash must contain a `BOOT.bin` built from the same XSA as the Linux
-DTB/bitstream. Build it with `build_build_bootbin kr260`:
+DTB/bitstream. Build it with `build_bootbin kr260`:
 
 ```text
 ~/kr260_yocto/build/tmp/deploy/images/k26-smk-kr/boot.bin

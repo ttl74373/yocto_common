@@ -236,7 +236,7 @@ deletes the marker, and resets. The second boot uses the new firmware and boots
 Linux normally. Do not remove power during the QSPI write. If `sf erase` fails
 with a protected-sector error, use `kr260_provision kr260` instead.
 
-Re-run `build_build_bootbin kr260` and `qspi kr260` whenever the XSA, FSBL, PMUFW,
+Re-run `build_bootbin kr260` and `qspi kr260` whenever the XSA, FSBL, PMUFW,
 or U-Boot changes.
 
 **Manual alternative (from U-Boot).** If you prefer to write QSPI by hand, copy
@@ -557,7 +557,7 @@ safe to repeat.
 ### Yocto fails fetching or building
 
 - Make sure `repo sync` finished successfully.
-- Re-run `build_build_configure kr260`.
+- Re-run `build_configure kr260`.
 - If `do_package` fails with pseudo errors such as `unknown base path for fd 4`
   or `tar: ... Cannot mkdir: Bad address`, your host `tar` is incompatible with
   pseudo 1.9.0. The script auto-selects legacy `tar 1.34` for known Ubuntu
@@ -568,7 +568,7 @@ safe to repeat.
   failing recipe's `log.do_*` file.
 - If you see a circular dependency around `kria-image-initramfs` and
   `do_create_spdx`/`do_collect_spdx_deps`, confirm `mpsoc-target.conf` sets
-  `INITRAMFS_IMAGE = ""` and re-run `build_build_configure kr260`. The target
+  `INITRAMFS_IMAGE = ""` and re-run `build_configure kr260`. The target
   fragment deliberately disables the KR260 initramfs image for this SD/TFTP
   flow.
 - If the build does not pick up your XSA, check that
@@ -657,13 +657,13 @@ Check that the boot flow programmed the bitstream:
   bitstream reload as a warning if `BOOT.bin` already programmed the PL.
 - Confirm the boot partition (or TFTP directory) contains `system.bit`
   extracted from the same XSA used to build the device tree.
-- Re-run `build_pl kr260` if the XSA changed, then `build_build_configure kr260`,
-  `build_yocto_build kr260`, `build_build_bootbin kr260`, and `build_build_deploy kr260` so
+- Re-run `build_pl kr260` if the XSA changed, then `build_configure kr260`,
+  `build_yocto_build kr260`, `build_bootbin kr260`, and `build_deploy kr260` so
   the DTB, `system.bit`, `boot.scr`, and `boot.bin` all come from the same
   build; stage/update QSPI with `qspi kr260` if the XSA changed.
 - If you are using an old/QSPI U-Boot, ensure `CONFIG_CMD_FPGA_LOADB` and the
   ZynqMP FPGA driver are available (the stock KR260 U-Boot has `fpga loadb`).
-  Building and flashing a matching QSPI `boot.bin` (`build_build_bootbin kr260`) also
+  Building and flashing a matching QSPI `boot.bin` (`build_bootbin kr260`) also
   programs the bitstream automatically from FSBL.
 
 ### `mpsoc-hello` fails AXI-Lite magic check

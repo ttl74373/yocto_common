@@ -20,7 +20,7 @@ in [setup.md](setup.md).
 | Use case | Boot firmware | Linux artifacts | Root filesystem | Commands |
 | --- | --- | --- | --- | --- |
 | Deployed / offline, no network | QSPI (`boot.bin`) | SD/USB boot partition | SD/USB rootfs partition | `sd kr260 --local` + `qspi kr260` |
-| Deployed / offline, SD only | SD `.wic` boot script (and QSPI firmware for the PL/PS) | SD/USB boot partition | SD/USB rootfs partition | `sd kr260`, `build_build_bootbin kr260` |
+| Deployed / offline, SD only | SD `.wic` boot script (and QSPI firmware for the PL/PS) | SD/USB boot partition | SD/USB rootfs partition | `sd kr260`, `build_bootbin kr260` |
 | Development with network, fastest iteration | QSPI or SD firmware | TFTP (`Kria_KR260_yocto/`) | NFS export | `pxe_server kr260`, `boot kr260 netboot` |
 | Development with network, SD root fallback | QSPI or SD firmware | TFTP (`Kria_KR260_yocto/`) | SD/USB rootfs partition | `boot kr260 netboot-sd` |
 
@@ -90,7 +90,7 @@ A successful `build_all kr260` or `build_yocto_build kr260` populates
 - `boot-sd.scr` — TFTP kernel/DTB/bitstream + SD root
 - `boot-local.scr` — local SD boot script (copy of the `.wic` `boot.scr`)
 - `rootfs.tar.gz`
-- `boot.bin` / `qspi_update.bin` when `build_build_bootbin kr260` has been run
+- `boot.bin` / `qspi_update.bin` when `build_bootbin kr260` has been run
   (staged only; QSPI is never written automatically)
 
 Publish manually after changing a single artifact:

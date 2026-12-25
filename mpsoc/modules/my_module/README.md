@@ -287,7 +287,7 @@ build_yocto_build kr260
 
 If `/var/lib/tftpboot` is not writable without sudo, set `MPSOC_NETBOOT_DIR` to a
 writable directory served by your TFTP server (or configure sudo) and run
-`build_build_deploy kr260`.
+`build_deploy kr260`.
 
 After booting the board with the new image/DTB/bitstream:
 
