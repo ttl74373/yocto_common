@@ -9,7 +9,7 @@ FILESEXTRAPATHS:prepend := "${MPSOC_MODULES_DIR}/my_module/sw:"
 SRC_URI = " \
     file://cpp/include/my_module.hpp \
     file://cpp/my_module.cpp \
-    file://apps/my_module.cpp \
+    file://apps/my_module_cli.cpp \
 "
 
 S = "${WORKDIR}"
@@ -18,7 +18,7 @@ B = "${WORKDIR}/build"
 do_compile() {
     install -d ${B}
     ${CXX} ${CXXFLAGS} -std=c++17 -O2 -Wall -Wextra -I ${S}/cpp/include \
-        ${S}/cpp/my_module.cpp ${S}/apps/my_module.cpp \
+        ${S}/cpp/my_module.cpp ${S}/apps/my_module_cli.cpp \
         -o ${B}/my_module ${LDFLAGS}
 }
 

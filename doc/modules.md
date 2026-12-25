@@ -14,7 +14,7 @@ mpsoc/modules/my_module/
   sw/cpp/include/my_module.hpp  # reusable C++ API/constants
   sw/cpp/my_module.cpp     # reusable C++ library (DT/UIO/mmap/register API)
   sw/tests/test_my_module.py    # unit test
-  sw/apps/my_module.cpp          # thin demo app using library
+  sw/apps/my_module_cli.cpp          # thin demo app using library
   scripts/my_module.sh
 ```
 

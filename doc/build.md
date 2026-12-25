@@ -37,7 +37,7 @@ module_test my_module
 
 # 2. Edit the source, e.g.:
 #    mpsoc/modules/my_module/sw/cpp/my_module.cpp
-#    mpsoc/modules/my_module/sw/apps/my_module.cpp
+#    mpsoc/modules/my_module/sw/apps/my_module_cli.cpp
 #    mpsoc/systems/mpsoc_demo/sw/app/mpsoc-hello.cpp
 
 # 3. Rebuild the image incrementally and publish TFTP + refreshed NFS root:
@@ -52,6 +52,18 @@ my_module kr260
 ```
 
 Expected: the test prints `RESULT: PASS`.
+
+`MPSOC_ASSUME_YES=1` automatically answers yes to confirmation prompts. During
+`build_yocto_build`, that means the NFS export is refreshed without asking:
+the published `rootfs.tar.gz` is unpacked over `/srv/nfs/kr260_rootfs` so the
+board's NFS root sees the new `/usr/bin/my_module` and `mpsoc-hello` binaries
+immediately. The refresh preserves the board's mountpoint directories
+(`/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/volatile`) and SSH keys under
+`/etc/dropbear`, so the running board can still SSH and `reboot` normally.
+Without `MPSOC_ASSUME_YES=1`, the script prompts before replacing the NFS
+export; set `MPSOC_NFS_AUTO_REFRESH=0` to skip the refresh entirely.
+This updates the NFS root only; a board booting from a local SD root still
+needs its card updated/flashed.
 
 Only rebuild the other layers when needed:
 

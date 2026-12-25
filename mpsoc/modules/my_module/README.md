@@ -31,7 +31,7 @@ mpsoc/modules/my_module/
   sw/cpp/include/my_module.hpp reusable C++ API/constants
   sw/cpp/my_module.cpp         reusable C++ DT/UIO/register library
   sw/tests/test_my_module.py   CLI register test (--simulate on host)
-  sw/apps/my_module.cpp        thin C++ demo app using the library
+  sw/apps/my_module_cli.cpp        thin C++ demo app using the library
   scripts/my_module.sh         host SSH helper and mpsoc command
 ```
 
@@ -208,7 +208,7 @@ test-my-module --devmem --base 0x80020000 --count 9
 ### C++ app (`my_module`)
 
 `mpsoc/modules/my_module/sw/cpp/` is the reusable C++ library
-(`my_module.hpp` + `my_module.cpp`); `sw/apps/my_module.cpp` is the thin demo
+(`my_module.hpp` + `my_module.cpp`); `sw/apps/my_module_cli.cpp` is the thin demo
 app. The system app `mpsoc-hello` includes `my_module.hpp` and reuses the same
 library instead of duplicating register/UIO logic.
 

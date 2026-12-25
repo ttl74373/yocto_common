@@ -1,3 +1,13 @@
+// Reusable C++ library for the my_module AXI-Lite register block.
+//
+// This file contains the "plumbing" shared by multiple programs:
+//   * locating the block in the Linux device tree,
+//   * opening it through UIO (or /dev/mem),
+//   * reading and writing registers, and
+//   * running the register self-test.
+// The thin demo program in sw/apps/my_module_cli.cpp calls these functions.
+// "my_module.hpp" declares the types and functions defined here.
+
 #include "my_module.hpp"
 
 #include <algorithm>
@@ -12,9 +22,13 @@
 #include <unistd.h>
 #include <vector>
 
+// Put everything in the mpsoc::my_module namespace so names cannot collide
+// with other libraries. Callers use mpsoc::my_module::function_name().
 namespace mpsoc::my_module {
+// An anonymous namespace makes helpers private to this file (like "static" in C).
 namespace {
 
+// Device-tree node names and compatible strings we recognize.
 constexpr const char* kNodeNamePrefixes[] = {
     "my_module",
     "mpsoc_axi_regs",
@@ -24,11 +38,14 @@ constexpr const char* kCompatiblePrefixes[] = {
     "xlnx,mpsoc-axi-regs",
 };
 
+// Return true if "value" begins with "prefix".
 bool starts_with(const std::string& value, const char* prefix)
 {
     return value.compare(0, std::strlen(prefix), prefix) == 0;
 }
 
+// Read an entire file into a vector of bytes. On failure, set "error" and
+// return false. std::vector is a resizable array; uint8_t is one unsigned byte.
 bool read_binary_file(const std::string& path, std::vector<uint8_t>& data,
                       std::string& error)
 {
@@ -58,6 +75,8 @@ bool read_binary_file(const std::string& path, std::vector<uint8_t>& data,
     return true;
 }
 
+// Device-tree integers are stored big-endian (most significant byte first).
+// Combine four bytes at "offset" into one 32-bit unsigned number.
 uint32_t read_be32(const std::vector<uint8_t>& data, size_t offset)
 {
     return (static_cast<uint32_t>(data[offset]) << 24) |
@@ -66,6 +85,8 @@ uint32_t read_be32(const std::vector<uint8_t>& data, size_t offset)
            static_cast<uint32_t>(data[offset + 3]);
 }
 
+// Read a single 32-bit device-tree property (a "cell"). "value" is an output
+// reference: the caller's variable is modified directly.
 bool read_cell_property(const std::string& path, uint32_t& value)
 {
     std::vector<uint8_t> data;
@@ -77,6 +98,7 @@ bool read_cell_property(const std::string& path, uint32_t& value)
     return true;
 }
 
+// Remove leading/trailing spaces, tabs, and newlines from text read from sysfs.
 std::string trim_text(std::string text)
 {
     size_t start = 0;
@@ -94,6 +116,7 @@ std::string trim_text(std::string text)
     return text.substr(start, end - start);
 }
 
+// Read a whole text file into a std::string.
 bool read_text_file(const std::string& path, std::string& text)
 {
     std::vector<uint8_t> data;
@@ -105,6 +128,8 @@ bool read_text_file(const std::string& path, std::string& text)
     return true;
 }
 
+// Check whether a device-tree directory entry is our register block, either by
+// node name (text before '@') or by its "compatible" property.
 bool node_matches(const std::string& node_path, const std::string& name)
 {
     std::string base = name.substr(0, name.find('@'));
@@ -136,6 +161,8 @@ bool node_matches(const std::string& node_path, const std::string& name)
     return false;
 }
 
+// Recursively search the device-tree directory for a matching node. On success,
+// "found" receives the directory path; on failure, "error" explains why.
 bool find_device_tree_node(const std::string& dir_path, std::string& found,
                            std::string& error)
 {
@@ -177,6 +204,8 @@ bool find_device_tree_node(const std::string& dir_path, std::string& found,
     return false;
 }
 
+// Decode the "reg" property into the block's physical base address and size.
+// "#address-cells"/"#size-cells" say how many 32-bit cells each value uses.
 bool parse_reg_property(const std::string& node_path, uint64_t& base,
                         uint64_t& size, std::string& error)
 {
@@ -221,8 +250,9 @@ bool parse_reg_property(const std::string& node_path, uint64_t& base,
     return true;
 }
 
-} // namespace
+} // namespace (private helpers end here)
 
+// Parse decimal or 0x-prefixed hexadecimal text into a 64-bit number.
 bool parse_u64(const std::string& text, uint64_t& value)
 {
     errno = 0;
@@ -235,6 +265,8 @@ bool parse_u64(const std::string& text, uint64_t& value)
     return true;
 }
 
+// Look under /sys/class/uio for a UIO device whose name matches my_module.
+// If found, return its /dev/uioN path and mapped size.
 bool find_uio_device(std::string& dev_path, size_t& map_size)
 {
     const char* kSysfsRoot = "/sys/class/uio";
@@ -285,6 +317,8 @@ bool find_uio_device(std::string& dev_path, size_t& map_size)
     return false;
 }
 
+// Fill "block" (base address, size, register count, and node path) by reading
+// the Linux device tree. Returns false and sets "error" if discovery fails.
 bool discover_register_block(const std::string& dt_root, RegisterBlock& block,
                              std::string& error)
 {
@@ -307,6 +341,8 @@ bool discover_register_block(const std::string& dt_root, RegisterBlock& block,
     return true;
 }
 
+// Destructor: C++ calls this automatically when an AxiLiteMap object goes out
+// of scope. Release the mapped memory and close the file descriptor.
 AxiLiteMap::~AxiLiteMap()
 {
     if (regs_ != nullptr) {
@@ -317,6 +353,9 @@ AxiLiteMap::~AxiLiteMap()
     }
 }
 
+// Open a UIO device and map its registers into our process's memory.
+// mmap() returns a pointer to the hardware registers; volatile tells the
+// compiler not to cache these accesses.
 bool AxiLiteMap::open_uio(const std::string& dev_path, size_t size,
                          std::string& error)
 {
@@ -338,6 +377,7 @@ bool AxiLiteMap::open_uio(const std::string& dev_path, size_t size,
     return true;
 }
 
+// Fallback path: map physical registers directly through /dev/mem.
 bool AxiLiteMap::open_devmem(uint64_t base, size_t size, std::string& error)
 {
     long page_size = sysconf(_SC_PAGESIZE);
@@ -363,6 +403,8 @@ bool AxiLiteMap::open_devmem(uint64_t base, size_t size, std::string& error)
     return true;
 }
 
+// Prefer UIO; fall back to /dev/mem unless the caller forced /dev/mem.
+// "backend" is an optional output string describing which method was used.
 bool AxiLiteMap::open_for_block(const RegisterBlock& block, bool force_devmem,
                                 std::string& error, std::string* backend)
 {
@@ -385,6 +427,7 @@ bool AxiLiteMap::open_for_block(const RegisterBlock& block, bool force_devmem,
                        error);
 }
 
+// Read/write one 32-bit register by index (0 = magic register).
 uint32_t AxiLiteMap::read(uint32_t index) const
 {
     return regs_[index];
@@ -395,6 +438,10 @@ void AxiLiteMap::write(uint32_t index, uint32_t value)
     regs_[index] = value;
 }
 
+// Verify the block is alive and writable: check the magic value, write and
+// read back patterns in the scratch registers, then check the counter register
+// loads and increments. "map" is passed by reference so we can use the caller's
+// object without copying it. Returns true when every check passes.
 bool selftest_register_block(AxiLiteMap& map, uint32_t reg_count, bool& magic_ok,
                              std::string& error)
 {
