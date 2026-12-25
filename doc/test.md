@@ -99,6 +99,9 @@ ssh root@kr260.local
   `RESULT: PASS`.
 
 ## Webserver
+* The Yocto build features a webserver service
+* The webserver accesses pl registers via the devicetree
+* The web page allows interaction with registers in the pl
 ```text
 http://kr260.local:8080/
 ```
