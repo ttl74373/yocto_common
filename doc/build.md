@@ -1,5 +1,5 @@
 # Build
-
+* Build everything - can take up to 4 hours first time
 ```bash
 source setupProj.sh
 build_all kr260
