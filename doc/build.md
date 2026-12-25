@@ -20,7 +20,7 @@ build_all <target>
     └── deploy_buildartifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
 ```
 
-### Build command descriptions
+## Build command descriptions
 
 - `build_pl`
   - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
