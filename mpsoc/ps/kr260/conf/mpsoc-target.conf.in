@@ -1,5 +1,6 @@
 # Target-specific Yocto settings for KR260.
 MACHINE = "@MPSOC_MACHINE@"
+hostname:pn-base-files = "@MPSOC_HOSTNAME@"
 MPSOC_XSA_PATH = "@MPSOC_XSA_FILE@"
 MPSOC_KERNEL_IMAGE_NAME = "@MPSOC_KERNEL_IMAGE_NAME@"
 MPSOC_DTB_NAME = "@MPSOC_DTB_NAME@"

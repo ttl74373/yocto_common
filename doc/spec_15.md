@@ -804,5 +804,5 @@ to include how to run unit tests for all module apps
     further SD/QSPI updates are needed unless FSBL/PMUFW/U-Boot or XSA PS config
     changes. QSPI boot firmware and the card's network `boot.scr` remain the
     fixed bootstrap.
-* Hostname: image already uses `k26-smk-kr` with `avahi-daemon` enabled, so
-  `k26-smk-kr.local` should resolve via mDNS; repo helpers default to it.
+* Hostname: image uses `kr260` (set via `MPSOC_HOSTNAME`) with `avahi-daemon` enabled, so
+  `kr260.local` should resolve via mDNS; repo helpers default to it.

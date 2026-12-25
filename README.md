@@ -1,8 +1,9 @@
 # yocto_common
-- [Prerequisites](doc/prerequisites.md)
 - [Build](doc/build.md)
-- [Boot options](doc/boot.md)
+- [Test](doc/test.md)
 - [Targets](doc/available_targets.md)
+- [Prerequisites](doc/prerequisites.md)
+- [Boot options](doc/boot.md)
 - [Apps](doc/apps.md)
 - [Modules + systems](doc/modules.md)
 - [Tests](doc/test.md)

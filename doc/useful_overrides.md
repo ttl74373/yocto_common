@@ -10,7 +10,7 @@
 | `MPSOC_AXI_LITE_SIZE` | Board/system AXI-Lite aperture size (KR260 default `0x10000`) |
 | `MPSOC_PL_CLOCK_HZ` | Board PL clock validated against module VHDL `FREQ_HZ` (KR260 default `99999000`) |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
-| `MPSOC_BOARD_HOST` | Hostname/address used by SSH/webserver helpers (default mDNS name `k26-smk-kr.local`; override with the bare router-DNS hostname or an IP) |
+| `MPSOC_BOARD_HOST` | Hostname/address used by SSH/webserver helpers (default mDNS name `kr260.local`; override with the bare router-DNS hostname or an IP) |
 | `MPSOC_BOARD_IP` | Board IP used for static U-Boot fallback and NFS subnet defaults (profile default `192.168.0.50`) |
 | `MPSOC_BOARD_USER` | SSH user for board helpers (default `root`, blank password) |
 | `MPSOC_XSA_FILE` | Reuse an existing XSA instead of building PL |
