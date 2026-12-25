@@ -87,7 +87,7 @@ ssh root@kr260.local
 
   Expected: `PASS: AXI-Lite write/read/verify`, `RESULT: PASS`.
 
-### Xilinx apps
+### Xilinx IP apps
 
 - Xilinx AXI DMA stream loopback only (uses the `mpsoc_dma` kernel driver):
 
