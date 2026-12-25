@@ -43,7 +43,7 @@ mpsoc_install_dependencies() {
 mpsoc_repo_init_sync() {
   mpsoc_select_target "${1:-}" || return 1
   if ! type -P repo >/dev/null 2>&1; then
-    mpsoc_err "The 'repo' tool is not installed. Run 'deps' first."
+    mpsoc_err "The 'repo' tool is not installed. Run 'install_yocto' first."
     return 1
   fi
   mpsoc_log ">>> Initializing and syncing Yocto manifest for ${MPSOC_TARGET}..."
@@ -123,7 +123,6 @@ mpsoc_prepare_host_tar() {
 mpsoc_configure_yocto() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
-  mpsoc_require_xsa || return 1
 
   local common_template="${DIR_MPSOC}/ps/common/conf/mpsoc-common.conf.in"
   local target_template="${DIR_MPSOC}/ps/${MPSOC_TARGET}/conf/mpsoc-target.conf.in"
@@ -133,7 +132,7 @@ mpsoc_configure_yocto() {
     return 1
   fi
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
 
@@ -174,13 +173,25 @@ mpsoc_configure_yocto() {
   mpsoc_log ">>> Yocto build configured."
 }
 
+mpsoc_yocto_check_configured() {
+  local conf_dir="${MPSOC_YOCTO_DIR}/conf"
+  if [ ! -f "${conf_dir}/mpsoc-local.conf" ] ||
+     ! grep -qs '^include conf/mpsoc-local.conf' "${conf_dir}/local.conf" ||
+     ! grep -qs 'meta-mpsoc' "${conf_dir}/bblayers.conf"; then
+    mpsoc_err "Yocto is not configured for ${MPSOC_TARGET}. Run 'config_yocto_project ${MPSOC_TARGET}' then 'build_yocto_project ${MPSOC_TARGET}'."
+    return 1
+  fi
+}
+
 mpsoc_build_image() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run repo sync first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
+  mpsoc_require_xsa || return 1
+  mpsoc_yocto_check_configured || return 1
 
   mpsoc_log ">>> Building Yocto image ${MPSOC_IMAGE_NAME} for ${MPSOC_MACHINE}..."
   mpsoc_log "    This can take 1.5 to 4 hours on a clean build."
@@ -218,9 +229,10 @@ mpsoc_build_bootbin() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
+  mpsoc_require_xsa || return 1
 
   mpsoc_log ">>> Building QSPI boot firmware (BOOT.bin) for ${MPSOC_MACHINE}..."
   (
@@ -244,8 +256,64 @@ mpsoc_build_bootbin() {
   mpsoc_log ">>> QSPI boot firmware ready: ${bootbin}"
 }
 
-mpsoc_build_yocto() {
+
+mpsoc_build_yocto_env() {
   mpsoc_select_target "${1:-}" || return 1
-  mpsoc_configure_yocto "${MPSOC_TARGET}" || return 1
-  mpsoc_build_image "${MPSOC_TARGET}" || return 1
+  mpsoc_log "Target:        ${MPSOC_TARGET}"
+  mpsoc_log "Machine:       ${MPSOC_MACHINE}"
+  mpsoc_log "Yocto dir:     ${MPSOC_YOCTO_DIR}"
+  mpsoc_log "setupsdk:      ${MPSOC_YOCTO_DIR}/setupsdk"
+  mpsoc_log "Image recipe:  ${MPSOC_IMAGE_NAME}"
+  mpsoc_log "Local conf:    ${MPSOC_YOCTO_DIR}/conf/mpsoc-local.conf"
+  mpsoc_log "Meta layer:    ${DIR_MPSOC}/ps/common/meta-mpsoc"
+  mpsoc_log "Enter with:    cd ${MPSOC_YOCTO_DIR} && source setupsdk"
 }
+
+mpsoc_build_yocto_shell() {
+  local target="${1:-}"
+  if [ "$#" -gt 0 ]; then
+    shift
+  fi
+  mpsoc_select_target "${target}" || return 1
+  if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
+    return 1
+  fi
+  local -a cmd=("$@")
+  if [ "${#cmd[@]}" -gt 0 ]; then
+    mpsoc_log ">>> Running in Yocto environment: ${cmd[*]}"
+  else
+    mpsoc_log ">>> Entering Yocto environment in ${MPSOC_YOCTO_DIR} (exit to leave)..."
+  fi
+  (
+    cd "${MPSOC_YOCTO_DIR}" || exit 1
+    # shellcheck disable=SC1091
+    set --
+    source ./setupsdk || exit 1
+    if [ "${#cmd[@]}" -gt 0 ]; then
+      exec "${cmd[@]}"
+    else
+      exec "${SHELL:-bash}" -i
+    fi
+  )
+}
+
+mpsoc_build_yocto_layers() {
+  mpsoc_select_target "${1:-}" || return 1
+  mpsoc_log ">>> Yocto layers in ${MPSOC_YOCTO_DIR}..."
+  mpsoc_yocto_env_run "bitbake-layers show-layers"
+}
+
+mpsoc_build_yocto_recipes() {
+  local target="${1:-}"
+  local pattern="${2:-}"
+  mpsoc_select_target "${target}" || return 1
+  if [ -n "${pattern}" ]; then
+    local quoted
+    quoted=$(printf '%q' "${pattern}")
+    mpsoc_yocto_env_run "bitbake-layers show-recipes ${quoted}"
+  else
+    mpsoc_yocto_env_run "bitbake-layers show-recipes"
+  fi
+}
+

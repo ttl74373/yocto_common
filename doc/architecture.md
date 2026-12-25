@@ -67,7 +67,7 @@ PS common:
 - `scripts/sdcard.sh`: safe SD-card device selection and flashing.
 - `scripts/hello.sh`: serial console, board prompts, on-target hello test.
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.
-- `scripts/main.sh`: canonical unprefixed top-level commands (`build_all`, `build_pl`, `build_ps`, `system_build`, `validate`, `ci`, ...).
+- `scripts/main.sh`: canonical top-level commands (`build_all`, `build_pl`, `build_ps`, `build_*`, `system_build`, `validate`, `ci`, ...).
 - `scripts/module_meta.py`: module metadata validation and DT overlay generation.
 - `scripts/systems.sh`: system.conf discovery/loading/validation.
 - `scripts/quality.sh`: `module_test`, `validate`, `ci`,
@@ -104,7 +104,7 @@ Boot chain for the KR260:
 
 1. BootROM loads `boot.bin` from QSPI: FSBL configures the PS clocks and PS-PL
    AXI interface, loads the PL bitstream, and starts PMUFW/ATF/U-Boot (all built
-   from the same XSA by `build_bootbin`).
+   from the same XSA by `create_bootbin`).
 2. U-Boot scans boot media for `boot.scr`, `Image`, `system.dtb` (and optionally
    `system.bit` as a fallback). On KR260 the stock U-Boot environment scans USB
    (`usb0`..`usb4`) for `boot.scr`; some targets also scan SD/eMMC. If the boot

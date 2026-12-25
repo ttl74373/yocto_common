@@ -14,7 +14,7 @@
 | Image | `core-image-minimal` |
 | XSA output | `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa` |
 | PL bitstream | `system.bit` (extracted from the XSA, deployed to boot partition and TFTP; also embedded in `boot.bin`) |
-| QSPI boot firmware | `boot.bin` from `build_bootbin kr260` (FSBL/PMUFW/bitstream/ATF/U-Boot), ~9.6 MB; update QSPI when XSA changes |
+| QSPI boot firmware | `boot.bin` from `create_bootbin kr260` (FSBL/PMUFW/bitstream/ATF/U-Boot), ~9.6 MB; update QSPI when XSA changes |
 | Yocto conf template | `mpsoc/ps/kr260/conf/mpsoc-target.conf.in` |
 | XSA wiring | `MPSOC_XSA_PATH` + `meta-mpsoc` `external-hdf` override, `mpsoc-bitstream` recipe (`system.bit` + `virtual/bitstream`) |
 | Boot script | `meta-mpsoc` overrides `u-boot-xlnx-scr` to attempt `fpga loadb` before `booti` (best-effort if `boot.bin` already configured PL) |

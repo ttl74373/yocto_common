@@ -145,6 +145,17 @@ mpsoc_ci_run() {
   mpsoc_log ">>> Running host-side CI checks (target: ${target})"
   mpsoc_select_target "${target}" || return 1
 
+  local build_cmd
+  for build_cmd in build_all build_pl build_ps install_yocto build_yocto_repo \
+                   config_yocto_project build_yocto_project create_bootbin \
+                   deploy_buildartifacts build_yocto_env build_yocto_shell \
+                   build_yocto_layers build_yocto_recipes; do
+    if ! declare -F "${build_cmd}" >/dev/null 2>&1; then
+      mpsoc_err "CI: missing documented build command: ${build_cmd}"
+      return 1
+    fi
+  done
+
   bash -n "${DIR_YOCTO_COMMON}/setupProj.sh" \
     "${DIR_MPSOC}"/ps/common/scripts/*.sh \
     "${DIR_MPSOC}"/modules/*/scripts/*.sh \

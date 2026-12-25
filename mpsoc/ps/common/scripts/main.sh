@@ -10,20 +10,25 @@ Targets:
 Build hierarchy:
   build_all [target]              End to end: build_pl then build_ps
   build_pl [target]               Build PL only (Vivado -> XSA); standalone
-  build_ps [target]               Build PS only (build_deps -> build_repo -> build_configure -> Yocto
-                                  image -> BOOT.bin -> publish to TFTP); standalone
+  build_ps [target]               Build PS only: install_yocto -> build_yocto_repo
+                                  -> config_yocto_project -> build_yocto_project
+                                  -> create_bootbin -> deploy_buildartifacts; standalone
   system_build <system> [target]  Select system and run build_all
 
 Build primitives:
-  build_deps                      Install Ubuntu host dependencies
-  build_repo [target]             repo init/sync the Xilinx Yocto manifest
-  build_configure [target]        Install local.conf config + meta-mpsoc layer
-  build_yocto_build [target]      Build the Yocto image
-  build_bootbin [target]          Build QSPI boot firmware (BOOT.bin) from the XSA
-  build_yocto [target]            Configure + build Yocto
+  install_yocto                   Install Ubuntu host dependencies and repo tool
+  build_yocto_repo [target]       repo init/sync the Xilinx Yocto manifest
+  config_yocto_project [target]   Source setupsdk; render local.conf fragments; add meta-mpsoc layer
+  build_yocto_project [target]    Bitbake the Yocto image; publish TFTP and refresh NFS root
+  create_bootbin [target]         Bitbake xilinx-bootbin -> BOOT.bin
+  deploy_buildartifacts [target]  Render boot scripts; publish TFTP/NFS artifacts
+  build_yocto_env [target]        Show Yocto build paths and environment hints
+  build_yocto_shell [target] [cmd...]
+                                  Source setupsdk and open a shell/run a command
+  build_yocto_layers [target]     Show bitbake-layers show-layers
+  build_yocto_recipes [tgt] [re]  Show bitbake-layers show-recipes
 
 Deploy / boot:
-  build_deploy [target]     Publish all netboot artifacts to TFTP/netboot dir
   netboot [target]          Publish netboot artifacts and print U-Boot boot steps
   pxe_server [target]       Prompted TFTP+NFS host setup plus artifact publish
   boot_status [target]      Show which QSPI/SD/netboot artifacts are ready
@@ -113,16 +118,18 @@ mpsoc_build_pl_run() {
 
 mpsoc_build_ps_run() {
   mpsoc_select_target "${1:-}" || return 1
-  mpsoc_install_dependencies || return 1
-  mpsoc_repo_init_sync "${MPSOC_TARGET}" || return 1
-  mpsoc_build_yocto "${MPSOC_TARGET}" || return 1
-  mpsoc_build_bootbin "${MPSOC_TARGET}" || return 1
+  local target="${MPSOC_TARGET}"
+  install_yocto || return 1
+  build_yocto_repo "${target}" || return 1
+  config_yocto_project "${target}" || return 1
+  build_yocto_project "${target}" || return 1
+  create_bootbin "${target}" || return 1
   mpsoc_log ">>> Publishing final artifacts to TFTP/netboot dir: $(mpsoc_netboot_dir)"
-  MPSOC_NFS_AUTO_REFRESH=0 mpsoc_deploy_tftp "${MPSOC_TARGET}" || return 1
-  mpsoc_log ">>> PS build complete for ${MPSOC_TARGET}."
+  MPSOC_NFS_AUTO_REFRESH=0 deploy_buildartifacts "${target}" || return 1
+  mpsoc_log ">>> PS build complete for ${target}."
   mpsoc_log "    Images:    $(mpsoc_deploy_dir)"
   mpsoc_log "    TFTP dir:  $(mpsoc_netboot_dir)"
-  mpsoc_log "    Next:      sd ${MPSOC_TARGET}"
+  mpsoc_log "    Next:      sd ${target}"
 }
 
 mpsoc_build_all_run() {
@@ -150,13 +157,16 @@ build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_build_pl_run "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
 system_build() { mpsoc_system_build_run "$@"; }
-build_deps() { mpsoc_install_dependencies "$@"; }
-build_repo() { mpsoc_repo_init_sync "$@"; }
-build_configure() { mpsoc_configure_yocto "$@"; }
-build_yocto_build() { mpsoc_build_image "$@"; }
-build_bootbin() { mpsoc_build_bootbin "$@"; }
-build_yocto() { mpsoc_build_yocto "$@"; }
-build_deploy() { mpsoc_deploy_tftp "$@"; }
+install_yocto() { mpsoc_install_dependencies "$@"; }
+build_yocto_repo() { mpsoc_repo_init_sync "$@"; }
+config_yocto_project() { mpsoc_configure_yocto "$@"; }
+build_yocto_project() { mpsoc_build_image "$@"; }
+create_bootbin() { mpsoc_build_bootbin "$@"; }
+deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
+build_yocto_env() { mpsoc_build_yocto_env "$@"; }
+build_yocto_shell() { mpsoc_build_yocto_shell "$@"; }
+build_yocto_layers() { mpsoc_build_yocto_layers "$@"; }
+build_yocto_recipes() { mpsoc_build_yocto_recipes "$@"; }
 
 netboot() { mpsoc_netboot_run "$@"; }
 pxe_server() { mpsoc_pxe_server_setup "$@"; }
@@ -180,7 +190,7 @@ validate() { mpsoc_validate_run "$@"; }
 ci() { mpsoc_ci_run "$@"; }
 system_test() { mpsoc_system_test_run "$@"; }
 
-_mpsoc_complete_build_all_targets() {
+_mpsoc_complete_build_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   if [ "${COMP_CWORD}" -eq 1 ]; then
     local targets
@@ -192,5 +202,11 @@ _mpsoc_complete_build_all_targets() {
 }
 
 if command -v complete >/dev/null 2>&1; then
-  complete -F _mpsoc_complete_build_all_targets build_all 2>/dev/null || true
+  for _mpsoc_cmd in build_all build_pl build_ps build_yocto_repo \
+                   config_yocto_project build_yocto_project create_bootbin \
+                   deploy_buildartifacts build_yocto_env build_yocto_shell \
+                   build_yocto_layers build_yocto_recipes; do
+    complete -F _mpsoc_complete_build_targets "${_mpsoc_cmd}" 2>/dev/null || true
+  done
+  unset _mpsoc_cmd
 fi

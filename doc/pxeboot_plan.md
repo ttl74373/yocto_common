@@ -58,12 +58,12 @@ repo.
      DHCP server.
 
 2. **Auto-publish build outputs**
-   - Update `mpsoc_deploy_tftp` (and `build_all`/`build_yocto`) so after a
+   - Update `mpsoc_deploy_tftp` (and `build_all`/`build_yocto_project`) so after a
      successful Yocto build the kernel, DTB, bitstream, `boot.scr`, and rootfs
      tarball are copied to the configured network-boot/TFTP directory.
    - Keep `boot.bin` provisioning separate: do not overwrite QSPI on every
      iteration; only publish `boot.bin` when explicitly running
-     `build_bootbin`/`qspi`/`kr260_provision`.
+     `create_bootbin`/`qspi`/`kr260_provision`.
    - Make copying atomic/symlink-friendly (e.g. versioned files plus stable
      names) so a board cannot boot a half-copied kernel/DTB pair.
 
@@ -140,7 +140,7 @@ repo.
 
 Implemented as the first network-boot phase:
 
-- `mpsoc_netboot_publish` / `build_deploy` auto-publish kernel, DTB, bitstream,
+- `mpsoc_netboot_publish` / `deploy_buildartifacts` auto-publish kernel, DTB, bitstream,
   NFS/SD boot scripts, rootfs tarball, and staged `boot.bin`/`qspi_update.bin`.
 - `mpsoc_build_image` publishes automatically after a successful Yocto build;
   `build_all` also builds `boot.bin` and republishes it.

@@ -149,9 +149,6 @@ int main(int argc, char** argv)
     // Load the counter, flush memory operations, then print counter reads.
     map.write(kCounterIndex, static_cast<uint32_t>(load_value));
     std::atomic_thread_fence(std::memory_order_seq_cst);
-    for (int k=0;k<10;k++) {
-        std::cout << "    Hello world!\n";
-    }
     std::cout << "    loaded counter with 0x" << std::hex
               << static_cast<uint32_t>(load_value) << std::dec << "\n";
 
