@@ -208,7 +208,9 @@ mpsoc_build_image() {
     return 1
   fi
   mpsoc_log ">>> Yocto build complete. Images: ${deploy_dir}"
-  mpsoc_netboot_publish "${MPSOC_TARGET}" || return 1
+  # A successful build always updates TFTP/netboot artifacts and refreshes the
+  # NFS root when it exists; no confirmation prompt is needed for build output.
+  MPSOC_ASSUME_YES=1 mpsoc_netboot_publish "${MPSOC_TARGET}" || return 1
   mpsoc_log ">>> Netboot artifacts published: $(mpsoc_netboot_dir)"
 }
 

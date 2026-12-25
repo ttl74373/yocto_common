@@ -18,3 +18,7 @@ and render
 * Update
 /home/randy/projects/yocto_common/doc/build.md
 with build_ commands necessary to quickly iterate on changing e.g. my_module.cpp, loading into hw, and testing result
+
+* there are 2 sources, why are both needed
+/home/randy/projects/yocto_common/mpsoc/modules/my_module/sw/apps/my_module.cpp
+/home/randy/projects/yocto_common/mpsoc/modules/my_module/sw/cpp/my_module.cpp
