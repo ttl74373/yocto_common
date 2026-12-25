@@ -25,9 +25,9 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - NFS directory: `/srv/nfs/kr260_rootfs`
 - Netboot host setup: `MPSOC_HOST_TFTP_IP=<host-ip> pxe_server kr260`
   (router DHCP for the board; TFTP + NFS services)
-- Board hostname: `k26-smk-kr.local` by default (mDNS via `avahi-daemon` in
+- Board hostname: `kr260.local` by default (mDNS via `avahi-daemon` in
   the image). Override with `MPSOC_BOARD_HOST=<hostname-or-ip>` (for example
-  `k26-smk-kr` for router DHCP DNS).
+  `kr260` for router DHCP DNS).
 - Board IP: static fallback `192.168.0.50`; Linux normally gets a router DHCP
   address (`MPSOC_BOARD_IP` is still used for U-Boot fallback/NFS defaults).
 - SSH: `root` with a blank password (Dropbear starts with `-B`; press Enter)

@@ -390,17 +390,17 @@ Board bring-up (after provisioning; see step 5):
 ## 8. Run the hello-world test
 
 From the host after Linux is up, the helpers use the board mDNS hostname by
-default (`k26-smk-kr.local`, provided by `avahi-daemon` in the image):
+default (`kr260.local`, provided by `avahi-daemon` in the image):
 
 ```bash
 hello kr260
 # override if you want the router-DNS name or the DHCP IP:
-MPSOC_BOARD_HOST=k26-smk-kr hello kr260
+MPSOC_BOARD_HOST=kr260 hello kr260
 MPSOC_BOARD_HOST=192.168.1.174 hello kr260
 ```
 
 If `.local` does not resolve on your host, install/enable Avahi/mDNS
-(`libnss-mdns`) or add `192.168.1.174 k26-smk-kr` to the host `/etc/hosts`.
+(`libnss-mdns`) or add `192.168.1.174 kr260` to the host `/etc/hosts`.
 
 This SSHes to `root@<MPSOC_BOARD_IP>` (blank password; press Enter) and runs:
 
