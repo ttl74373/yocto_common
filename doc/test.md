@@ -26,6 +26,24 @@ python3 mpsoc/modules/my_module/sw/tests/test_my_module.py --simulate
 
 `module_test` requires `python3` and `g++`; GHDL is used when installed.
 
+Run `module_test` for every module (covers each module app's metadata, RTL
+simulation, SW unit test, and C++ compile):
+
+```bash
+for module_dir in mpsoc/modules/*/; do
+  module=$(basename "${module_dir}")
+  module_test "${module}" || break
+done
+```
+
+Run only all Python module unit tests:
+
+```bash
+for test_file in mpsoc/modules/*/sw/tests/test_*.py; do
+  python3 "${test_file}" --simulate || break
+done
+```
+
 ## Build checks
 
 Full end-to-end build (PL -> Yocto image -> `BOOT.bin` -> TFTP publish):

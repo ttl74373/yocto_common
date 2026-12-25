@@ -781,3 +781,28 @@ ERROR: repo init/sync failed.
 [randy@ yocto_common](15-verify-tutorial)$ 
 ### Tasks
 * run build_all and get it to finish without errors
+
+### Update
+* update
+/home/randy/projects/yocto_common/doc/test.md
+to include how to run unit tests for all module apps
+### Summary
+
+* Fixed `build_all kr260` end-to-end:
+  * Avoided the `repo` shell function shadowing the external `repo` binary
+    (`command repo`, `type -P repo`).
+  * Cleared stale XSCT app/platform workspaces before `pmu-firmware` and
+    `fsbl-firmware` configure so a changed PL XSA applies cleanly.
+* Added `doc/test.md` and linked it from `README.md`, including host-side CI,
+  module unit tests for all modules/apps, build checks, and board tests.
+* Network boot decision:
+  * One-time card setup: `boot kr260 netboot /dev/sdX` (TFTP kernel/DTB/bitstream
+    + NFS root), with `MPSOC_HOST_TFTP_IP=192.168.1.219` (previously published
+    scripts used `192.168.0.100`).
+  * Refresh the NFS export (`nfs kr260` or `deploy`) after rootfs changes.
+  * After that, normal rebuilds only publish updated TFTP/NFS artifacts; no
+    further SD/QSPI updates are needed unless FSBL/PMUFW/U-Boot or XSA PS config
+    changes. QSPI boot firmware and the card's network `boot.scr` remain the
+    fixed bootstrap.
+* Hostname: image already uses `k26-smk-kr` with `avahi-daemon` enabled, so
+  `k26-smk-kr.local` should resolve via mDNS; repo helpers default to it.
