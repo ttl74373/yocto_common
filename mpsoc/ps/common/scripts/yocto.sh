@@ -43,7 +43,7 @@ mpsoc_install_dependencies() {
 mpsoc_repo_init_sync() {
   mpsoc_select_target "${1:-}" || return 1
   if ! type -P repo >/dev/null 2>&1; then
-    mpsoc_err "The 'repo' tool is not installed. Run 'deps' first."
+    mpsoc_err "The 'repo' tool is not installed. Run 'install_yocto' first."
     return 1
   fi
   mpsoc_log ">>> Initializing and syncing Yocto manifest for ${MPSOC_TARGET}..."
@@ -123,7 +123,6 @@ mpsoc_prepare_host_tar() {
 mpsoc_configure_yocto() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
-  mpsoc_require_xsa || return 1
 
   local common_template="${DIR_MPSOC}/ps/common/conf/mpsoc-common.conf.in"
   local target_template="${DIR_MPSOC}/ps/${MPSOC_TARGET}/conf/mpsoc-target.conf.in"
@@ -133,7 +132,7 @@ mpsoc_configure_yocto() {
     return 1
   fi
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
 
@@ -174,13 +173,25 @@ mpsoc_configure_yocto() {
   mpsoc_log ">>> Yocto build configured."
 }
 
+mpsoc_yocto_check_configured() {
+  local conf_dir="${MPSOC_YOCTO_DIR}/build/conf"
+  if [ ! -f "${conf_dir}/mpsoc-local.conf" ] ||
+     ! grep -qs '^include conf/mpsoc-local.conf' "${conf_dir}/local.conf" ||
+     ! grep -qs 'meta-mpsoc' "${conf_dir}/bblayers.conf"; then
+    mpsoc_err "Yocto is not configured for ${MPSOC_TARGET}. Run 'config_yocto_project ${MPSOC_TARGET}' then 'build_yocto_project ${MPSOC_TARGET}'."
+    return 1
+  fi
+}
+
 mpsoc_build_image() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run repo sync first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
+  mpsoc_require_xsa || return 1
+  mpsoc_yocto_check_configured || return 1
 
   mpsoc_log ">>> Building Yocto image ${MPSOC_IMAGE_NAME} for ${MPSOC_MACHINE}..."
   mpsoc_log "    This can take 1.5 to 4 hours on a clean build."
@@ -208,7 +219,9 @@ mpsoc_build_image() {
     return 1
   fi
   mpsoc_log ">>> Yocto build complete. Images: ${deploy_dir}"
-  mpsoc_netboot_publish "${MPSOC_TARGET}" || return 1
+  # A successful build always updates TFTP/netboot artifacts and refreshes the
+  # NFS root when it exists; no confirmation prompt is needed for build output.
+  MPSOC_ASSUME_YES=1 mpsoc_netboot_publish "${MPSOC_TARGET}" || return 1
   mpsoc_log ">>> Netboot artifacts published: $(mpsoc_netboot_dir)"
 }
 
@@ -216,9 +229,10 @@ mpsoc_build_bootbin() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
+  mpsoc_require_xsa || return 1
 
   mpsoc_log ">>> Building QSPI boot firmware (BOOT.bin) for ${MPSOC_MACHINE}..."
   (
@@ -240,10 +254,4 @@ mpsoc_build_bootbin() {
     return 1
   }
   mpsoc_log ">>> QSPI boot firmware ready: ${bootbin}"
-}
-
-mpsoc_build_yocto() {
-  mpsoc_select_target "${1:-}" || return 1
-  mpsoc_configure_yocto "${MPSOC_TARGET}" || return 1
-  mpsoc_build_image "${MPSOC_TARGET}" || return 1
 }

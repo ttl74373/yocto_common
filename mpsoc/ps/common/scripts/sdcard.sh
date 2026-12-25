@@ -13,7 +13,7 @@ mpsoc_sd_flash() {
       --update-boot) boot_only=1 ;;
       -h|--help)
         cat <<'EOF'
-Usage: sd [target] [device] [--local | --netboot | --netboot-sd | --wic] [--update-boot]
+Usage: sd <target> [device] [--local | --netboot | --netboot-sd | --wic] [--update-boot]
 
 Flash the target .wic image to an SD/USB device, or update only its boot script.
   --wic          Use the boot.scr inside the .wic (default, SD-local boot)
@@ -72,7 +72,7 @@ EOF
     fi
     if [ -z "${boot_script_src}" ] || [ ! -f "${boot_script_src}" ]; then
       mpsoc_err "Boot script not found for mode '${boot_mode}' in ${netboot_dir}"
-      mpsoc_err "Run 'netboot ${MPSOC_TARGET}' or 'deploy ${MPSOC_TARGET}' first to publish it."
+      mpsoc_err "Run 'netboot ${MPSOC_TARGET}' or 'deploy_buildartifacts ${MPSOC_TARGET}' first to publish it."
       return 1
     fi
   fi

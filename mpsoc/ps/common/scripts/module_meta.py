@@ -165,7 +165,7 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
         mod_dir / "sw" / "python" / f"{name}.py",
         mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp",
         mod_dir / "sw" / "cpp" / f"{name}.cpp",
-        mod_dir / "sw" / "apps" / f"{name}.cpp",
+        mod_dir / "sw" / "apps" / f"{name}_cli.cpp",
     ]
     for path in required:
         if not path.is_file():

@@ -5,52 +5,52 @@ MPSOC product helpers (source setupProj.sh first)
 Targets:
   list_targets              List available target profiles
   select_target <target>    Load a target profile (kr260)
-  status                    Show the currently loaded target settings
+  status <target>            Show the target settings
 
 Build hierarchy:
-  build_all [target]              End to end: build_pl then build_ps
-  build_pl [target]               Build PL only (Vivado -> XSA); standalone
-  build_ps [target]               Build PS only (deps -> repo -> configure -> Yocto
-                                  image -> BOOT.bin -> publish to TFTP); standalone
-  system_build <system> [target]  Select system and run build_all
+  build_all <target>              End to end: build_pl then build_ps
+  build_pl <target>               Build PL only (Vivado -> XSA); standalone
+  build_ps <target>               Build PS only: install_yocto -> build_yocto_repo
+                                  -> config_yocto_project -> build_yocto_project
+                                  -> create_bootbin -> deploy_buildartifacts; standalone
+  system_build <system> <target>  Select system and run build_all
 
 Build primitives:
-  deps                            Install Ubuntu host dependencies
-  repo [target]                   repo init/sync the Xilinx Yocto manifest
-  configure [target]              Install local.conf config + meta-mpsoc layer
-  yocto_build [target]            Build the Yocto image
-  bootbin [target]                Build QSPI boot firmware (BOOT.bin) from the XSA
-  yocto [target]                  Configure + build Yocto
+  install_yocto                   Install Ubuntu host dependencies and repo tool
+  build_yocto_repo <target>       repo init/sync the Xilinx Yocto manifest
+  config_yocto_project <target>   Source setupsdk; render local.conf fragments; add meta-mpsoc layer
+  build_yocto_project <target>    Bitbake the Yocto image; publish TFTP and refresh NFS root
+  create_bootbin <target>         Bitbake xilinx-bootbin -> BOOT.bin
+  deploy_buildartifacts <target>  Render boot scripts; publish TFTP/NFS artifacts
 
 Deploy / boot:
-  deploy [target]           Publish all netboot artifacts to TFTP/netboot dir
-  netboot [target]          Publish netboot artifacts and print U-Boot boot steps
-  pxe_server [target]       Prompted TFTP+NFS host setup plus artifact publish
-  boot_status [target]      Show which QSPI/SD/netboot artifacts are ready
+  netboot <target>          Publish netboot artifacts and print U-Boot boot steps
+  pxe_server <target>       Prompted TFTP+NFS host setup plus artifact publish
+  boot_status <target>      Show which QSPI/SD/netboot artifacts are ready
   boot <target> <mode>      Switch boot mode: local|netboot|netboot-sd|qspi
-  boot_scr [target]         Generate boot.scr from the target cmd.scr
-  sd [target] [--local|--netboot|--netboot-sd] [--update-boot]
+  boot_scr <target>         Generate boot.scr from the target cmd.scr
+  sd <target> [--local|--netboot|--netboot-sd] [--update-boot]
                                   Flash .wic and/or update boot.scr on the card
-  qspi [target] [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
-  kr260_provision [target] [boot_dir]
+  qspi <target> [boot_dir]  Stage boot.bin marker + boot files for QSPI auto-update
+  kr260_provision <target> [boot_dir]
                                   One-time prompted KR260 provisioning/recovery flow
-  nfs [target]              Optional prompt-driven NFS root setup
+  nfs <target>              Optional prompt-driven NFS root setup
 
 Product tests / CI:
   module_test <module>      Validate metadata + GHDL + SW unit tests + C++ compile
-  validate [target]         Validate module contracts, system composition, no board leakage
-  ci [target]               Run all host-side CI checks
-  system_test <system> [target]
+  validate <target>         Validate module contracts, system composition, no board leakage
+  ci <target>               Run all host-side CI checks
+  system_test <system> <target>
                                   Run the system's configured on-board test commands
 
 Hardware / test:
-  serial [target]           Open minicom on the target serial port
-  board [target]            Print ELI5 board setup steps
-  hello [target]            Run mpsoc-hello selftest on the board over SSH
-  my_module [target] [opts] Run my_module example on the board over SSH
-  webserver [target]        Show/open the my_module register GUI URL
-  webserver_restart [tgt]   Restart mpsoc-webserver.service on the board
-  webserver_test [target]   Run the register write/read/verify test over SSH
+  serial <target>           Open minicom on the target serial port
+  board <target>            Print ELI5 board setup steps
+  hello <target>            Run mpsoc-hello selftest on the board over SSH
+  my_module <target> [opts] Run my_module example on the board over SSH
+  webserver <target>        Show/open the my_module register GUI URL
+  webserver_restart <target>   Restart mpsoc-webserver.service on the board
+  webserver_test <target>   Run the register write/read/verify test over SSH
 
 Environment overrides:
   MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
@@ -113,16 +113,18 @@ mpsoc_build_pl_run() {
 
 mpsoc_build_ps_run() {
   mpsoc_select_target "${1:-}" || return 1
-  mpsoc_install_dependencies || return 1
-  mpsoc_repo_init_sync "${MPSOC_TARGET}" || return 1
-  mpsoc_build_yocto "${MPSOC_TARGET}" || return 1
-  mpsoc_build_bootbin "${MPSOC_TARGET}" || return 1
+  local target="${MPSOC_TARGET}"
+  install_yocto || return 1
+  build_yocto_repo "${target}" || return 1
+  config_yocto_project "${target}" || return 1
+  build_yocto_project "${target}" || return 1
+  create_bootbin "${target}" || return 1
   mpsoc_log ">>> Publishing final artifacts to TFTP/netboot dir: $(mpsoc_netboot_dir)"
-  MPSOC_NFS_AUTO_REFRESH=0 mpsoc_deploy_tftp "${MPSOC_TARGET}" || return 1
-  mpsoc_log ">>> PS build complete for ${MPSOC_TARGET}."
+  MPSOC_NFS_AUTO_REFRESH=0 deploy_buildartifacts "${target}" || return 1
+  mpsoc_log ">>> PS build complete for ${target}."
   mpsoc_log "    Images:    $(mpsoc_deploy_dir)"
   mpsoc_log "    TFTP dir:  $(mpsoc_netboot_dir)"
-  mpsoc_log "    Next:      sd ${MPSOC_TARGET}"
+  mpsoc_log "    Next:      sd ${target}"
 }
 
 mpsoc_build_all_run() {
@@ -143,20 +145,20 @@ mpsoc_build_all_run() {
   mpsoc_log "    TFTP dir:  $(mpsoc_netboot_dir)"
 }
 
-# Canonical top-level commands (no prefix: use build_all, build_pl, build_ps, etc.).
+# Canonical top-level commands.
 list_targets() { mpsoc_list_targets "$@"; }
 select_target() { mpsoc_select_target "$@"; }
 build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_build_pl_run "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
 system_build() { mpsoc_system_build_run "$@"; }
-deps() { mpsoc_install_dependencies "$@"; }
-repo() { mpsoc_repo_init_sync "$@"; }
-configure() { mpsoc_configure_yocto "$@"; }
-yocto_build() { mpsoc_build_image "$@"; }
-bootbin() { mpsoc_build_bootbin "$@"; }
-yocto() { mpsoc_build_yocto "$@"; }
-deploy() { mpsoc_deploy_tftp "$@"; }
+install_yocto() { mpsoc_install_dependencies "$@"; }
+build_yocto_repo() { mpsoc_repo_init_sync "$@"; }
+config_yocto_project() { mpsoc_configure_yocto "$@"; }
+build_yocto_project() { mpsoc_build_image "$@"; }
+create_bootbin() { mpsoc_build_bootbin "$@"; }
+deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
+
 netboot() { mpsoc_netboot_run "$@"; }
 pxe_server() { mpsoc_pxe_server_setup "$@"; }
 boot_scr() { mpsoc_build_boot_scr "$@"; }
@@ -170,7 +172,14 @@ nfs() { mpsoc_nfs_setup "$@"; }
 serial() { mpsoc_serial_console "$@"; }
 board() { mpsoc_board_prompts "$@"; }
 hello() { mpsoc_hello_run "$@"; }
-my_module() { mpsoc_my_module_run "$@"; }
+my_module() {
+  mpsoc_select_target "${1:-}" || return 1
+  if ! declare -F mpsoc_my_module_run >/dev/null 2>&1; then
+    mpsoc_err "Module 'my_module' helper is not available for target ${MPSOC_TARGET}."
+    return 1
+  fi
+  mpsoc_my_module_run "$@"
+}
 webserver() { mpsoc_webserver_run "$@"; }
 webserver_restart() { mpsoc_webserver_restart_run "$@"; }
 webserver_test() { mpsoc_webserver_test_run "$@"; }
@@ -179,7 +188,7 @@ validate() { mpsoc_validate_run "$@"; }
 ci() { mpsoc_ci_run "$@"; }
 system_test() { mpsoc_system_test_run "$@"; }
 
-_mpsoc_complete_build_all_targets() {
+_mpsoc_complete_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   if [ "${COMP_CWORD}" -eq 1 ]; then
     local targets
@@ -190,6 +199,33 @@ _mpsoc_complete_build_all_targets() {
   fi
 }
 
+_mpsoc_complete_system_targets() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  if [ "${COMP_CWORD}" -eq 1 ]; then
+    local systems
+    systems=$(mpsoc_list_systems 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${systems}" -- "${cur}"))
+  elif [ "${COMP_CWORD}" -eq 2 ]; then
+    local targets
+    targets=$(mpsoc_list_targets 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${targets}" -- "${cur}"))
+  else
+    COMPREPLY=()
+  fi
+}
+
 if command -v complete >/dev/null 2>&1; then
-  complete -F _mpsoc_complete_build_all_targets build_all 2>/dev/null || true
+  for _mpsoc_cmd in build_all build_pl build_ps build_yocto_repo \
+                   config_yocto_project build_yocto_project create_bootbin \
+                   deploy_buildartifacts netboot pxe_server \
+                   boot_status boot boot_scr sd qspi kr260_provision \
+                   qspi_recover nfs serial board hello my_module webserver \
+                   webserver_restart webserver_test validate ci select_target \
+                   status; do
+    complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
+  done
+  for _mpsoc_cmd in system_build system_test; do
+    complete -F _mpsoc_complete_system_targets "${_mpsoc_cmd}" 2>/dev/null || true
+  done
+  unset _mpsoc_cmd
 fi

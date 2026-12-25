@@ -10,7 +10,7 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - XSA: `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa`
 - PL bitstream: `system.bit` (extracted from the XSA; placed in the `.wic`
   boot partition and the TFTP directory; also embedded in `BOOT.bin`)
-- QSPI boot firmware: `boot.bin` from `bootbin kr260`
+- QSPI boot firmware: `boot.bin` from `create_bootbin kr260`
   (`FSBL` + `PMUFW` + bitstream + `ATF` + `U-Boot`)
 - U-Boot templates: `boot/cmd.scr` (TFTP kernel/DTB/bitstream + SD root),
   `boot/cmd-nfs.scr` (NFS root). The Yocto boot partition's `boot.scr` is also
@@ -51,7 +51,7 @@ source setupProj.sh
 status kr260
 build_pl kr260
 build_all kr260
-bootbin kr260
+create_bootbin kr260
 sd kr260                              # local SD boot from .wic
 boot_status kr260                     # show ready boot artifacts
 boot kr260 local                      # switch card to local SD boot
@@ -82,7 +82,7 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
   partition. The boot script tries to program the PL `system.bit` before booting
   Linux, because the device tree enables the PL AXI nodes and accessing them
   with an unprogrammed/mismatched PL hangs the PS AXI bus. The same bitstream is
-  embedded in the QSPI `BOOT.bin` built by `bootbin`; the matching
+  embedded in the QSPI `BOOT.bin` built by `create_bootbin`; the matching
   2024.2 FSBL/PMUFW is required because the 2022.1 factory QSPI firmware uses a
   different PS clock plan and causes an `SError` (e.g. `xintc_read` at
   `0x80010000`) when Linux probes PL.
@@ -145,7 +145,7 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    one-touch QSPI update instead of provisioning:
 
    ```bash
-   bootbin kr260
+   create_bootbin kr260
    qspi kr260 /media/$USER/boot
    ```
 
@@ -177,7 +177,7 @@ source 0x20000000
 ```
 
 Or copy the published `boot.scr` (or `boot-sd.scr`) to the FAT boot partition
-and power-cycle. After that, rebuild with `yocto_build kr260` (or
+and power-cycle. After that, rebuild with `build_yocto_project kr260` (or
 `build_all kr260`) and power-cycle; no image reflash is needed. Existing
 NFS exports are refreshed from the new rootfs tarball after confirmation
 (`MPSOC_NFS_AUTO_REFRESH=0` skips the refresh; `MPSOC_ASSUME_YES=1` automates
@@ -186,7 +186,7 @@ it). QSPI/SD recovery remains unchanged.
 ## QSPI boot firmware update
 
 The QSPI flash must contain a `BOOT.bin` built from the same XSA as the Linux
-DTB/bitstream. Build it with `bootbin kr260`:
+DTB/bitstream. Build it with `create_bootbin kr260`:
 
 ```text
 ~/kr260_yocto/build/tmp/deploy/images/k26-smk-kr/boot.bin

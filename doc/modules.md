@@ -14,7 +14,7 @@ mpsoc/modules/my_module/
   sw/cpp/include/my_module.hpp  # reusable C++ API/constants
   sw/cpp/my_module.cpp     # reusable C++ library (DT/UIO/mmap/register API)
   sw/tests/test_my_module.py    # unit test
-  sw/apps/my_module.cpp          # thin demo app using library
+  sw/apps/my_module_cli.cpp          # thin demo app using library
   scripts/my_module.sh
 ```
 
@@ -77,12 +77,12 @@ wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
 
 * Unit: `module_test <module>` — metadata validation, GHDL simulation,
   module Python tests, and C++ compile checks.
-* System: `validate [target]` (contracts + composition + board-leakage
-  checks), `system_build <system> [target]`, and
-  `system_test <system> [target]` (runs `MPSOC_SYSTEM_TEST_COMMANDS`).
+* System: `validate <target>` (contracts + composition + board-leakage
+  checks), `system_build <system> <target>`, and
+  `system_test <system> <target>` (runs `MPSOC_SYSTEM_TEST_COMMANDS`).
 * Board: existing `hello`, `my_module`, `webserver*`, and boot
   checks.
-* CI: `ci [target]` runs shell syntax checks, Python host tests, all
+* CI: `ci <target>` runs shell syntax checks, Python host tests, all
   module tests, system app compiles, and validation without needing Vivado or
   a board.
 

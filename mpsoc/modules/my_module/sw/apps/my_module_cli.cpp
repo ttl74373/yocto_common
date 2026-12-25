@@ -1,3 +1,12 @@
+// Thin command-line demo app for the my_module AXI-Lite register block.
+//
+// This file handles only user-facing behavior: parsing command-line options,
+// printing values, and deciding PASS/FAIL. The reusable hardware access code
+// lives in sw/cpp/my_module.cpp; "my_module.hpp" declares its functions.
+//
+// Build: this app and the library are compiled/linked together into the
+// /usr/bin/my_module executable.
+
 #include "my_module.hpp"
 
 #include <atomic>
@@ -6,8 +15,10 @@
 #include <string>
 #include <unistd.h>
 
+// Private helpers and defaults for this file.
 namespace {
 
+// constexpr means "compile-time constant"; these are the defaults shown by --help.
 constexpr uint64_t kDefaultLoad = 0x00001000u;
 constexpr uint64_t kDefaultIterations = 10;
 constexpr uint64_t kDefaultDelayMs = 100;
@@ -31,10 +42,16 @@ void print_usage(const char* program)
 
 } // namespace
 
+// main() is the program entry point. argc is the number of command-line
+// arguments and argv is an array of C strings: argv[0] is the program name,
+// argv[1]..argv[argc-1] are the options passed by the user.
 int main(int argc, char** argv)
 {
+    // Bring the library's names into scope so we can write RegisterBlock
+    // instead of mpsoc::my_module::RegisterBlock.
     using namespace mpsoc::my_module;
 
+    // Local variables holding option values; initialized to defaults.
     std::string dt_root = kDefaultDtRoot;
     std::string base_text;
     uint64_t load_value = kDefaultLoad;
@@ -42,6 +59,8 @@ int main(int argc, char** argv)
     uint64_t delay_ms = kDefaultDelayMs;
     bool force_devmem = false;
 
+    // Loop over each command-line argument. If an option takes a value,
+    // ++i consumes the next argument too (for example --load 0x1000).
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--help" || arg == "-h") {
@@ -76,9 +95,12 @@ int main(int argc, char** argv)
         }
     }
 
+    // Ask the library to find the register block in the device tree.
+    // "block" is filled in by discover_register_block().
     RegisterBlock block;
     std::string error;
     bool have_block = discover_register_block(dt_root, block, error);
+    // Optional manual base-address override for debugging old device trees.
     if (!base_text.empty()) {
         if (!parse_u64(base_text, block.base)) {
             std::cerr << "FAIL: invalid --base value: " << base_text << "\n";
@@ -104,6 +126,9 @@ int main(int argc, char** argv)
         std::cout << "    device tree node: " << block.node_path << "\n";
     }
 
+    // Create a mapper object and open the hardware registers through UIO or
+    // /dev/mem. The "&backend" passes a pointer so the library can fill in the
+    // human-readable backend description.
     AxiLiteMap map;
     std::string backend;
     if (!map.open_for_block(block, force_devmem, error, &backend)) {
@@ -112,6 +137,8 @@ int main(int argc, char** argv)
     }
     std::cout << "    backend: " << backend << "\n";
 
+    // Register 0 is read-only magic; if it does not match, the PL bitstream
+    // and device tree are probably mismatched.
     uint32_t magic = map.read(0);
     if (magic != kRegMagic) {
         std::cerr << "FAIL: register magic 0x" << std::hex << magic
@@ -119,11 +146,14 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // Load the counter, flush memory operations, then print counter reads.
     map.write(kCounterIndex, static_cast<uint32_t>(load_value));
     std::atomic_thread_fence(std::memory_order_seq_cst);
     std::cout << "    loaded counter with 0x" << std::hex
               << static_cast<uint32_t>(load_value) << std::dec << "\n";
 
+    // Read the counter "iterations" times. It must change between reads,
+    // otherwise report failure. usleep() waits in microseconds.
     bool ok = true;
     uint32_t previous = 0;
     for (uint64_t i = 0; i < iterations; ++i) {

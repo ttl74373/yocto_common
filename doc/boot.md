@@ -20,7 +20,7 @@ in [setup.md](setup.md).
 | Use case | Boot firmware | Linux artifacts | Root filesystem | Commands |
 | --- | --- | --- | --- | --- |
 | Deployed / offline, no network | QSPI (`boot.bin`) | SD/USB boot partition | SD/USB rootfs partition | `sd kr260 --local` + `qspi kr260` |
-| Deployed / offline, SD only | SD `.wic` boot script (and QSPI firmware for the PL/PS) | SD/USB boot partition | SD/USB rootfs partition | `sd kr260`, `bootbin kr260` |
+| Deployed / offline, SD only | SD `.wic` boot script (and QSPI firmware for the PL/PS) | SD/USB boot partition | SD/USB rootfs partition | `sd kr260`, `create_bootbin kr260` |
 | Development with network, fastest iteration | QSPI or SD firmware | TFTP (`Kria_KR260_yocto/`) | NFS export | `pxe_server kr260`, `boot kr260 netboot` |
 | Development with network, SD root fallback | QSPI or SD firmware | TFTP (`Kria_KR260_yocto/`) | SD/USB rootfs partition | `boot kr260 netboot-sd` |
 
@@ -29,7 +29,7 @@ Notes:
 - **QSPI alone does not hold Linux.** `boot.bin` contains FSBL/PMUFW, the PL
   bitstream, ATF, and U-Boot. The kernel, DTB, and rootfs still come from the
   SD/USB card or from TFTP/NFS. An offline deployment therefore needs both
-  valid QSPI firmware (`bootbin` + `qspi`) and an SD/USB card with
+  valid QSPI firmware (`create_bootbin` + `qspi`) and an SD/USB card with
   the Linux artifacts/rootfs (`sd`).
 - **Booting from SD** means U-Boot runs `boot.scr` from the FAT boot partition,
   then loads `Image`, `system.dtb`, and `system.bit` from the same partition
@@ -40,7 +40,7 @@ Notes:
   the SD ext4 partition (`netboot-sd`). The board still needs valid QSPI/SD
   boot firmware to reach U-Boot, and a router DHCP address for the board.
 - Rebuild-and-reboot iteration with network boot requires no SD/QSPI flashing:
-  `yocto_build kr260` republishes the artifacts (and refreshes the NFS
+  `build_yocto_project kr260` republishes the artifacts (and refreshes the NFS
   export after confirmation), then power-cycle the board.
 
 ## Commands overview
@@ -81,7 +81,7 @@ sd kr260 --update-boot --netboot-sd   # boot script only
 
 ## Creating the boot artifacts
 
-A successful `build_all kr260` or `yocto_build kr260` populates
+A successful `build_all kr260` or `build_yocto_project kr260` populates
 `MPSOC_YOCTO_DIR` and automatically publishes to `MPSOC_NETBOOT_DIR`
 (`/var/lib/tftpboot/Kria_KR260_yocto` by default):
 
@@ -90,13 +90,13 @@ A successful `build_all kr260` or `yocto_build kr260` populates
 - `boot-sd.scr` — TFTP kernel/DTB/bitstream + SD root
 - `boot-local.scr` — local SD boot script (copy of the `.wic` `boot.scr`)
 - `rootfs.tar.gz`
-- `boot.bin` / `qspi_update.bin` when `bootbin kr260` has been run
+- `boot.bin` / `qspi_update.bin` when `create_bootbin kr260` has been run
   (staged only; QSPI is never written automatically)
 
 Publish manually after changing a single artifact:
 
 ```bash
-deploy kr260
+deploy_buildartifacts kr260
 netboot kr260               # publish + print U-Boot network boot steps
 ```
 
@@ -105,7 +105,7 @@ netboot kr260               # publish + print U-Boot network boot steps
 Build `boot.bin` from the same XSA as the Linux DTB/bitstream:
 
 ```bash
-bootbin kr260
+create_bootbin kr260
 qspi kr260 /media/$USER/boot    # stages boot.bin as qspi_update.bin + boot files
 ```
 
@@ -182,7 +182,7 @@ boot kr260 netboot-sd /dev/sdb
 boot kr260 local /dev/sdb
 
 # Update QSPI firmware whenever the XSA/FSBL/U-Boot changes
-bootbin kr260
+create_bootbin kr260
 boot kr260 qspi /media/$USER/boot
 ```
 
@@ -205,7 +205,7 @@ the desired boot script in one step.
 
 1. One-time: `MPSOC_HOST_TFTP_IP=<host-ip> pxe_server kr260`
 2. Seed the card once: `sd kr260 --netboot /dev/sdb`
-3. Edit PL/PS sources and run `yocto_build kr260` or
+3. Edit PL/PS sources and run `build_yocto_project kr260` or
    `build_all kr260`. Artifacts are republished automatically.
 4. Power-cycle the board; it fetches the new bitstream/kernel/DTB over TFTP
    and mounts the refreshed NFS root (or SD root with `netboot-sd`).

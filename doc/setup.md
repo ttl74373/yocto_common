@@ -51,7 +51,7 @@ somewhere else, edit `MPSOC_XILINX_TOOLS_PATH` in
 Install host packages and the Google `repo` tool:
 
 ```bash
-deps
+install_yocto
 ```
 
 This installs the normal Yocto host tools plus `mkimage` (`u-boot-tools`) and
@@ -92,7 +92,7 @@ export MPSOC_XSA_FILE=/path/to/your/design_1_wrapper.xsa
 Download the Xilinx Yocto layers (one-time, large):
 
 ```bash
-repo kr260
+build_yocto_repo kr260
 ```
 
 This initializes `~/kr260_yocto` with the Xilinx `rel-v2024.2` manifest and
@@ -105,7 +105,7 @@ recipes for module/system sources such as `my-module`, `mpsoc-hello`, and
 `mpsoc/systems/mpsoc_demo/system.conf` via `MPSOC_SYSTEM_PACKAGES`:
 
 ```bash
-configure kr260
+config_yocto_project kr260
 ```
 
 This generates `conf/mpsoc-local.conf` inside the Yocto build directory from
@@ -130,7 +130,7 @@ The KR260 target fragment sets:
 - `IMAGE_BOOT_FILES` without the initramfs entry, leaving `Image`, `system.dtb`,
   `system.bit`, `boot.scr`, and the device trees for the `.wic` boot partition.
 - The `meta-mpsoc` `mpsoc-bitstream` recipe extracts the PL bitstream from the
-  XSA as `system.bit` and also provides `virtual/bitstream` so `bootbin`
+  XSA as `system.bit` and also provides `virtual/bitstream` so `create_bootbin`
   can build a matching QSPI `boot.bin`. Its `u-boot-xlnx-scr` bbappend replaces
   the stock boot script with one that attempts to program `system.bit` with
   `fpga loadb` before booting Linux (best-effort if `BOOT.bin` already
@@ -141,7 +141,7 @@ The KR260 target fragment sets:
 ## 4. Build the Linux image
 
 ```bash
-yocto_build kr260
+build_yocto_project kr260
 ```
 
 This runs `bitbake core-image-minimal` inside `~/kr260_yocto`. A clean build can
@@ -160,7 +160,7 @@ provide one explicitly with `MPSOC_TAR_BIN=/path/to/tar`. For a stale
 `linux-libc-headers` or pseudo state, run with:
 
 ```bash
-MPSOC_CLEAN_HEADERS=1 yocto_build kr260
+MPSOC_CLEAN_HEADERS=1 build_yocto_project kr260
 ```
 
 The output lives in:
@@ -187,7 +187,7 @@ example `SError Interrupt` in `xintc_read` while probing
 U-Boot, and the U-Boot DT blob. Build it with:
 
 ```bash
-bootbin kr260
+create_bootbin kr260
 ```
 
 This produces:
@@ -236,7 +236,7 @@ deletes the marker, and resets. The second boot uses the new firmware and boots
 Linux normally. Do not remove power during the QSPI write. If `sf erase` fails
 with a protected-sector error, use `kr260_provision kr260` instead.
 
-Re-run `bootbin kr260` and `qspi kr260` whenever the XSA, FSBL, PMUFW,
+Re-run `create_bootbin kr260` and `qspi kr260` whenever the XSA, FSBL, PMUFW,
 or U-Boot changes.
 
 **Manual alternative (from U-Boot).** If you prefer to write QSPI by hand, copy
@@ -315,7 +315,7 @@ Optional if you are booting kernel/DTB from SD only; the TFTP flow serves
 `Image`, `system.dtb`, `system.bit`, and `boot.scr`:
 
 ```bash
-deploy kr260
+deploy_buildartifacts kr260
 ```
 
 This renders both U-Boot scripts with `mkimage` and publishes all netboot
@@ -330,8 +330,8 @@ artifacts into `/var/lib/tftpboot/Kria_KR260_yocto` (override with
 
 If that directory is not writable by your user, the script will use `sudo`; to
 keep the flow non-interactive, point `MPSOC_NETBOOT_DIR` at a user-writable
-directory that your TFTP server serves. A successful `yocto_build` also
-publishes these artifacts automatically; `deploy` is useful for a manual
+directory that your TFTP server serves. A successful `build_yocto_project` also
+publishes these artifacts automatically; `deploy_buildartifacts` is useful for a manual
 refresh. The file `boot.scr` in the SD `.wic` boot partition remains the
 board-specific `cmd.scr` script built by Yocto; network boot uses the published
 `boot.scr`/`boot-sd.scr`.
@@ -557,18 +557,18 @@ safe to repeat.
 ### Yocto fails fetching or building
 
 - Make sure `repo sync` finished successfully.
-- Re-run `configure kr260`.
+- Re-run `config_yocto_project kr260`.
 - If `do_package` fails with pseudo errors such as `unknown base path for fd 4`
   or `tar: ... Cannot mkdir: Bad address`, your host `tar` is incompatible with
   pseudo 1.9.0. The script auto-selects legacy `tar 1.34` for known Ubuntu
   versions; otherwise install/pin an older `tar` or set `MPSOC_TAR_BIN` to a
   compatible binary.
-- Try `MPSOC_CLEAN_HEADERS=1 yocto_build kr260`.
+- Try `MPSOC_CLEAN_HEADERS=1 build_yocto_project kr260`.
 - Inspect `~/kr260_yocto/build/tmp/log/cooker/*/console-latest.log` and the
   failing recipe's `log.do_*` file.
 - If you see a circular dependency around `kria-image-initramfs` and
   `do_create_spdx`/`do_collect_spdx_deps`, confirm `mpsoc-target.conf` sets
-  `INITRAMFS_IMAGE = ""` and re-run `configure kr260`. The target
+  `INITRAMFS_IMAGE = ""` and re-run `config_yocto_project kr260`. The target
   fragment deliberately disables the KR260 initramfs image for this SD/TFTP
   flow.
 - If the build does not pick up your XSA, check that
@@ -577,7 +577,7 @@ safe to repeat.
 
 ### TFTP deploy fails with permission denied
 
-- `deploy` needs write access to `MPSOC_TFTP_DIR`. Either run with `sudo`
+- `deploy_buildartifacts` needs write access to `MPSOC_TFTP_DIR`. Either run with `sudo`
   access available or export a user-writable `MPSOC_TFTP_DIR`, for example:
   `export MPSOC_TFTP_DIR="${HOME}/tftpboot/Kria_KR260_yocto"` and configure
   your TFTP server for that directory.
@@ -619,7 +619,7 @@ on the first PL access even though the bitstream was loaded.
 Fix: build matching boot firmware and try the normal one-touch stage first:
 
 ```bash
-bootbin kr260
+create_bootbin kr260
 qspi kr260 /media/$USER/boot
 ```
 
@@ -657,13 +657,13 @@ Check that the boot flow programmed the bitstream:
   bitstream reload as a warning if `BOOT.bin` already programmed the PL.
 - Confirm the boot partition (or TFTP directory) contains `system.bit`
   extracted from the same XSA used to build the device tree.
-- Re-run `build_pl kr260` if the XSA changed, then `configure kr260`,
-  `yocto_build kr260`, `bootbin kr260`, and `deploy kr260` so
+- Re-run `build_pl kr260` if the XSA changed, then `config_yocto_project kr260`,
+  `build_yocto_project kr260`, `create_bootbin kr260`, and `deploy_buildartifacts kr260` so
   the DTB, `system.bit`, `boot.scr`, and `boot.bin` all come from the same
   build; stage/update QSPI with `qspi kr260` if the XSA changed.
 - If you are using an old/QSPI U-Boot, ensure `CONFIG_CMD_FPGA_LOADB` and the
   ZynqMP FPGA driver are available (the stock KR260 U-Boot has `fpga loadb`).
-  Building and flashing a matching QSPI `boot.bin` (`bootbin kr260`) also
+  Building and flashing a matching QSPI `boot.bin` (`create_bootbin kr260`) also
   programs the bitstream automatically from FSBL.
 
 ### `mpsoc-hello` fails AXI-Lite magic check

@@ -9,6 +9,6 @@
 Also see [`doc/targets.md`](targets.md) for the target summary,
 [`doc/architecture.md`](architecture.md) for how modules/systems/targets fit
 together, and [`doc/modules.md`](modules.md) for the module/system philosophy. The KR260
-requires a matching QSPI `BOOT.bin` built with `bootbin kr260`; see
+requires a matching QSPI `BOOT.bin` built with `create_bootbin kr260`; see
 [`mpsoc/ps/kr260/README.md`](../mpsoc/ps/kr260/README.md) and
 [`doc/setup.md`](setup.md) step 5.

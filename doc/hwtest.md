@@ -1,0 +1,83 @@
+# Hardware tests
+
+## Hardware (Linux prompt)
+
+SSH into the board or use the serial console:
+
+```bash
+ssh root@kr260.local
+```
+
+### System apps
+
+- Full integration self-test (AXI-Lite `my_module` + Xilinx AXI DMA loopback):
+
+  ```bash
+  mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
+  ```
+
+  Expected: `PASS: AXI-Lite write/read/verify`,
+  `PASS: AXI-DMA stream loopback write/read/verify`, `RESULT: PASS`.
+
+### Module apps
+
+- `my_module` demo app (reads/writes the `my_module` AXI-Lite block):
+
+  ```bash
+  my_module
+  # optional:
+  my_module --load 0x1000 --iterations 5
+  ```
+
+  Expected: counter values printed, `RESULT: PASS`.
+
+- Module register CLI regression test:
+
+  ```bash
+  test-my-module
+  ```
+
+  Equivalent direct Python invocation:
+
+  ```bash
+  python3 /usr/lib/mpsoc-python/test_my_module.py
+  ```
+
+  Expected: `PASS: AXI-Lite register block verified ...`, `RESULT: PASS`.
+
+- AXI-Lite-only self-test (same `mpsoc-hello` app, module part only):
+
+  ```bash
+  mpsoc-hello --axi-only
+  ```
+
+  Expected: `PASS: AXI-Lite write/read/verify`, `RESULT: PASS`.
+
+### Xilinx IP apps
+
+- Xilinx AXI DMA stream loopback only (uses the `mpsoc_dma` kernel driver):
+
+  ```bash
+  mpsoc-hello --dma-only --dma-dev /dev/mpsoc_dma --size 4096
+  ```
+
+  Expected: `PASS: AXI-DMA stream loopback write/read/verify`,
+  `RESULT: PASS`.
+
+## Webserver
+* The Yocto build features a webserver service
+* The webserver accesses pl registers via the devicetree
+* The web page allows interaction with registers in the pl
+```text
+http://kr260.local:8080/
+```
+
+![mpsoc-webserver GUI](webserver.png)
+
+To verify the API from the host:
+
+```bash
+curl http://kr260.local:8080/api/info
+```
+
+Expected JSON includes `"magic_ok": true` and `"ok": true`.

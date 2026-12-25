@@ -118,7 +118,43 @@ mpsoc_nfs_refresh_export() {
     mpsoc_log "    Skipped NFS export refresh (set MPSOC_ASSUME_YES=1 to automate)."
     return 0
   fi
-  mpsoc_sudo find "${export_dir}" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || return 1
+  # Refresh in place while preserving directories that the running board may
+  # have mounted (proc/sysfs/devtmpfs/tmpfs) and /etc/dropbear host keys.
+  # Replacing those directories on the server detaches live mounts and breaks
+  # `reboot`/SSH on the board.
+  local entries=() entry base
+  mapfile -d '' entries < <(find "${export_dir}" -mindepth 1 -maxdepth 1 -print0)
+  for entry in "${entries[@]}"; do
+    base="${entry##*/}"
+    case "${base}" in
+      dev|proc|sys|run|tmp)
+        # Keep the directory itself (it may be a live mountpoint) but clear
+        # stale server-side contents.
+        if [ -d "${entry}" ]; then
+          mpsoc_sudo find "${entry}" -mindepth 1 -delete || return 1
+        fi
+        continue
+        ;;
+      etc)
+        if [ -d "${entry}" ]; then
+          mpsoc_sudo find "${entry}" -mindepth 1 -maxdepth 1 \
+            ! -name dropbear -exec rm -rf -- {} + || return 1
+        fi
+        ;;
+      var)
+        if [ -d "${entry}" ]; then
+          mpsoc_sudo find "${entry}" -mindepth 1 -maxdepth 1 \
+            ! -name volatile -exec rm -rf -- {} + || return 1
+        fi
+        if [ -d "${entry}/volatile" ]; then
+          mpsoc_sudo find "${entry}/volatile" -mindepth 1 -delete || return 1
+        fi
+        ;;
+      *)
+        mpsoc_sudo rm -rf -- "${entry}" || return 1
+        ;;
+    esac
+  done
   mpsoc_sudo tar -xzf "${rootfs}" -C "${export_dir}" || return 1
   if command -v exportfs >/dev/null 2>&1; then
     mpsoc_sudo exportfs -ra || return 1
@@ -206,7 +242,7 @@ mpsoc_netboot_publish() {
         mpsoc_publish_file "${bootbin}" "${netboot_dir}/${MPSOC_QSPI_UPDATE_NAME}" || copy_failed=1
       fi
     else
-      mpsoc_warn "boot.bin not found in ${deploy_dir}; run 'bootbin ${MPSOC_TARGET}' to publish boot firmware."
+      mpsoc_warn "boot.bin not found in ${deploy_dir}; run 'create_bootbin ${MPSOC_TARGET}' to publish boot firmware."
     fi
   fi
 
