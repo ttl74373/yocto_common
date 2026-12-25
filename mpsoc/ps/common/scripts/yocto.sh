@@ -42,19 +42,19 @@ mpsoc_install_dependencies() {
 
 mpsoc_repo_init_sync() {
   mpsoc_select_target "${1:-}" || return 1
-  mpsoc_require_cmd repo || {
-    mpsoc_err "The 'repo' tool is not installed. Run 'mpsoc_install_dependencies' first."
+  if ! type -P repo >/dev/null 2>&1; then
+    mpsoc_err "The 'repo' tool is not installed. Run 'deps' first."
     return 1
-  }
+  fi
   mpsoc_log ">>> Initializing and syncing Yocto manifest for ${MPSOC_TARGET}..."
   mkdir -p "${MPSOC_YOCTO_DIR}" || return 1
   (
     cd "${MPSOC_YOCTO_DIR}" || exit 1
     if [ ! -d .repo ]; then
-      repo init -u "${MPSOC_YOCTO_MANIFEST_URL}" -b "${MPSOC_YOCTO_MANIFEST_BRANCH}" || exit 1
+      command repo init -u "${MPSOC_YOCTO_MANIFEST_URL}" -b "${MPSOC_YOCTO_MANIFEST_BRANCH}" || exit 1
     fi
     date
-    time repo sync
+    time command repo sync
   ) || {
     mpsoc_err "repo init/sync failed."
     return 1

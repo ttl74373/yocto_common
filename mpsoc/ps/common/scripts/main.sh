@@ -178,3 +178,18 @@ module_test() { mpsoc_module_test_run "$@"; }
 validate() { mpsoc_validate_run "$@"; }
 ci() { mpsoc_ci_run "$@"; }
 system_test() { mpsoc_system_test_run "$@"; }
+
+_mpsoc_complete_build_all_targets() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  if [ "${COMP_CWORD}" -eq 1 ]; then
+    local targets
+    targets=$(mpsoc_list_targets 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${targets}" -- "${cur}"))
+  else
+    COMPREPLY=()
+  fi
+}
+
+if command -v complete >/dev/null 2>&1; then
+  complete -F _mpsoc_complete_build_all_targets build_all 2>/dev/null || true
+fi

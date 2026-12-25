@@ -748,3 +748,36 @@ add back at the top, the simple setupProj.sh, and single mpmc_build_all command
     * build_ps
 * mpmc_build_pl and mpmc_build_ps should be runnable standalone
 * figure out where to put all existing mpmc_ commands with respect to these, and remove the mpmc_ prefix
+
+
+
+### Overview 12/24/2026 17:34
+* got error running
+source ~/setupProj_yocto_common
+build_all kr260
+* here is the error
+[randy@ yocto_common](15-verify-tutorial)$ build_all kr260 
+>>> Enabling Xilinx tools: /opt/Xilinx/Vivado/2024.2/settings64.sh
+>>> Building PL for AMD/Xilinx Kria KR260 Robotics Starter Kit...
+    Scripts: /home/randy/projects/yocto_common/mpsoc/pl/kr260/scripts
+    XSA output: /home/randy/projects/yocto_common/mpsoc/pl/kr260/scripts/design_1_wrapper.xsa
+Thu Dec 24 05:18:32 PM EST 2026
+                 build_targets : Running Synthesis and PAR...
+
+real  12m53.119s
+user  24m35.543s
+sys 1m11.199s
+>>> PL build complete: /home/randy/projects/yocto_common/mpsoc/pl/kr260/scripts/design_1_wrapper.xsa
+>>> Checking Ubuntu host dependencies for Yocto/Vivado builds...
+>>> Host dependencies already installed.
+>>> Initializing and syncing Yocto manifest for kr260...
+Thu Dec 24 05:31:26 PM EST 2026
+ERROR: Target 'sync' not found (missing /home/randy/projects/yocto_common/mpsoc/ps/sync/profile.sh).
+
+real  0m0.001s
+user  0m0.001s
+sys 0m0.000s
+ERROR: repo init/sync failed.
+[randy@ yocto_common](15-verify-tutorial)$ 
+### Tasks
+* run build_all and get it to finish without errors

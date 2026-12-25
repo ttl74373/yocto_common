@@ -121,7 +121,7 @@ mpsoc_source_xilinx() {
 
 mpsoc_ensure_repo_tool() {
   export PATH="${HOME}/.bin:${PATH}"
-  if command -v repo >/dev/null 2>&1; then
+  if type -P repo >/dev/null 2>&1; then
     return 0
   fi
   mpsoc_require_cmd curl || return 1
@@ -133,7 +133,10 @@ mpsoc_ensure_repo_tool() {
   }
   chmod a+rx "${HOME}/.bin/repo"
   hash -r 2>/dev/null || true
-  mpsoc_require_cmd repo
+  if ! type -P repo >/dev/null 2>&1; then
+    mpsoc_err "Failed to make the repo tool available."
+    return 1
+  fi
 }
 
 mpsoc_list_targets() {
