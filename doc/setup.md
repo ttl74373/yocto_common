@@ -395,7 +395,7 @@ default (`kr260.local`, provided by `avahi-daemon` in the image):
 ```bash
 hello kr260
 # override if you want the router-DNS name or the DHCP IP:
-MPSOC_BOARD_HOST=kr260 hello kr260
+zMPSOC_BOARD_HOST=kr260 hello kr260
 MPSOC_BOARD_HOST=192.168.1.174 hello kr260
 ```
 

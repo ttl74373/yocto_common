@@ -6,6 +6,7 @@
 - [Boot options](doc/boot.md)
 - [Apps](doc/apps.md)
 - [Modules + systems](doc/modules.md)
+- [Tests](doc/test.md)
 - [Repository layout](doc/repository_layout.md)
 - [Useful overrides](doc/useful_overrides.md)
 - [More documentation](doc/more_documentation.md)
