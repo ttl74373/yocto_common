@@ -1,6 +1,6 @@
 # Build
-* Build mpsoc
-* Takes up to 4 hours on clean build
+* `setupProj.sh` sets up the environment for the current shell
+* `build_all` builds the entire mpsoc
 ```bash
 source setupProj.sh
 build_all kr260
