@@ -8,7 +8,7 @@ Integration product for the current MPSOC demo design. It composes:
 - Shared register webserver (`mpsoc-webserver`)
 
 Philosophy: a **module** is a reusable HW + unit-SW product under
-`mpsoc/modules/<module>/` with its own `module.json` contract, RTL/sim, and
+`mpsoc/ps/modules/<module>/` with its own `module.json` contract, RTL/sim, and
 reusable C++/Python libraries. A **system** owns composition and integration:
 it selects modules and version requirements, declares DT overlays, Yocto
 packages, and on-board test commands, and owns integration apps under `sw/app/`
@@ -16,7 +16,7 @@ packages, and on-board test commands, and owns integration apps under `sw/app/`
 
 `system.conf` is the explicit composition manifest consumed by the build and
 test scripts (`systems.sh`, `quality.sh`); modules are resolved from
-`mpsoc/modules/<name>/`. Board-specific PL build scripts and PS profiles remain
+`mpsoc/ps/modules/<name>/`. Board-specific PL build scripts and PS profiles remain
 under `mpsoc/pl/<board>/` and `mpsoc/ps/<board>/`.
 
 Useful commands:

@@ -6,52 +6,82 @@ mpsoc_module_test_run() {
     mpsoc_err "Usage: module_test <module>"
     return 2
   fi
-  local module_dir
-  module_dir=$(mpsoc_module_dir "${module}")
-  if [ ! -d "${module_dir}" ]; then
-    mpsoc_err "Module '${module}' not found at ${module_dir}"
+  local pl_dir ps_dir contract_dir
+  pl_dir=$(mpsoc_pl_module_dir "${module}")
+  ps_dir=$(mpsoc_ps_module_dir "${module}")
+  contract_dir=$(mpsoc_contract_dir "${module}")
+  if [ ! -d "${pl_dir}" ] && [ ! -d "${ps_dir}" ] && [ ! -d "${contract_dir}" ]; then
+    mpsoc_err "Module '${module}' not found (${pl_dir}, ${ps_dir}, ${contract_dir})"
     return 1
   fi
 
   local base="${MPSOC_AXI_LITE_BASE:-0x80020000}"
   local size="${MPSOC_AXI_LITE_SIZE:-0x10000}"
   local clock="${MPSOC_PL_CLOCK_HZ:-99999000}"
-  mpsoc_log ">>> Validating module metadata: ${module}"
-  python3 "${DIR_MPSOC}/ps/common/scripts/module_meta.py" validate "${module}" \
-    --base "${base}" --size "${size}" --clock-hz "${clock}" || return 1
+  if [ -f "${contract_dir}/module.json" ]; then
+    mpsoc_log ">>> Validating module metadata: ${module}"
+    python3 "${DIR_MPSOC}/ps/common/scripts/module_meta.py" validate "${module}" \
+      --base "${base}" --size "${size}" --clock-hz "${clock}" || return 1
+  else
+    mpsoc_log ">>> No contract for ${module}; checking available PS/PL sources"
+  fi
 
-  if [ -x "${module_dir}/sim/run_ghdl.sh" ]; then
+  if [ -x "${pl_dir}/sim/run_ghdl.sh" ]; then
     if command -v ghdl >/dev/null 2>&1; then
       mpsoc_log ">>> Running RTL unit simulation: ${module}"
-      (cd "${module_dir}/sim" && ./run_ghdl.sh) || return 1
+      (cd "${pl_dir}/sim" && ./run_ghdl.sh) || return 1
     else
       mpsoc_warn "ghdl not found; skipping RTL simulation for ${module}"
     fi
   fi
 
   local py_test
-  for py_test in "${module_dir}"/sw/tests/test_*.py; do
+  for py_test in "${ps_dir}"/sw/tests/test_*.py; do
     [ -f "${py_test}" ] || continue
     mpsoc_log ">>> Running module SW test: ${py_test}"
     python3 "${py_test}" --simulate || return 1
   done
 
+  local common_ps_dir cpp_includes=()
+  common_ps_dir=$(mpsoc_common_ps_dir)
+  [ -d "${ps_dir}/sw/cpp/include" ] && cpp_includes+=("-I${ps_dir}/sw/cpp/include")
+  [ -d "${common_ps_dir}/cpp/include" ] && cpp_includes+=("-I${common_ps_dir}/cpp/include")
+  [ -d "${common_ps_dir}/apps/include" ] && cpp_includes+=("-I${common_ps_dir}/apps/include")
+
   local out_dir cpp_lib
   out_dir=$(mktemp -d) || return 1
-  for cpp_lib in "${module_dir}"/sw/cpp/*.cpp; do
+  for cpp_lib in "${common_ps_dir}"/cpp/*.cpp; do
     [ -f "${cpp_lib}" ] || continue
-    mpsoc_log ">>> Compiling module library: ${cpp_lib}"
-    g++ -std=c++17 -O2 -Wall -Wextra -I "${module_dir}/sw/cpp/include" -c "${cpp_lib}" -o "${out_dir}/$(basename "${cpp_lib}" .cpp).o" || {
+    mpsoc_log ">>> Compiling common module library: ${cpp_lib}"
+    g++ -std=c++17 -O2 -Wall -Wextra "${cpp_includes[@]}" -c "${cpp_lib}" \
+      -o "${out_dir}/common_$(basename "${cpp_lib}" .cpp).o" || {
       rm -rf "${out_dir}"
       return 1
     }
   done
+  for cpp_lib in "${ps_dir}"/sw/cpp/*.cpp; do
+    [ -f "${cpp_lib}" ] || continue
+    mpsoc_log ">>> Compiling module library: ${cpp_lib}"
+    g++ -std=c++17 -O2 -Wall -Wextra "${cpp_includes[@]}" -c "${cpp_lib}" -o "${out_dir}/$(basename "${cpp_lib}" .cpp).o" || {
+      rm -rf "${out_dir}"
+      return 1
+    }
+  done
+  local common_sources=() lib
+  for lib in "${common_ps_dir}"/cpp/*.cpp "${common_ps_dir}"/apps/*.cpp; do
+    [ -f "${lib}" ] && common_sources+=("${lib}")
+  done
+  local module_sources=()
+  for lib in "${ps_dir}"/sw/cpp/*.cpp; do
+    [ -f "${lib}" ] && module_sources+=("${lib}")
+  done
   local cpp_src
-  for cpp_src in "${module_dir}"/sw/apps/*.cpp; do
+  for cpp_src in "${ps_dir}"/sw/apps/*.cpp; do
     [ -f "${cpp_src}" ] || continue
     mpsoc_log ">>> Compiling module app: ${cpp_src}"
-    g++ -std=c++17 -O2 -Wall -Wextra -I "${module_dir}/sw/cpp/include" \
-      "${cpp_src}" "${module_dir}"/sw/cpp/*.cpp -o "${out_dir}/$(basename "${cpp_src}" .cpp)" || {
+    g++ -std=c++17 -O2 -Wall -Wextra "${cpp_includes[@]}" \
+      "${cpp_src}" "${module_sources[@]}" "${common_sources[@]}" \
+      -o "${out_dir}/$(basename "${cpp_src}" .cpp)" || {
       rm -rf "${out_dir}"
       return 1
     }
@@ -82,7 +112,8 @@ mpsoc_validate_run() {
   mpsoc_log ">>> Checking for board-specific leakage in modules/systems..."
   local leaked
   leaked=$(grep -RInE 'kr260|k26-smk|zcu102|genesyszuev5' \
-    "${DIR_MPSOC}/modules" "${DIR_MPSOC}/systems" \
+    "$(mpsoc_pl_modules_dir)" "$(mpsoc_ps_modules_dir)" \
+    "$(mpsoc_contracts_dir)" "${DIR_MPSOC}/systems" \
     --include='*.vhd' --include='*.v' --include='*.cpp' --include='*.c' \
     --include='*.py' --include='*.sh' --include='*.tcl' --include='*.json' \
     --include='*.conf' --include='*.dtso' 2>/dev/null || true)
@@ -154,22 +185,28 @@ mpsoc_ci_run() {
 
   bash -n "${DIR_YOCTO_COMMON}/setupProj.sh" \
     "${DIR_MPSOC}"/ps/common/scripts/*.sh \
-    "${DIR_MPSOC}"/modules/*/scripts/*.sh \
-    "${DIR_MPSOC}"/modules/*/sim/run_ghdl.sh || return 1
+    "${DIR_MPSOC}"/ps/modules/*/scripts/*.sh \
+    "${DIR_MPSOC}"/pl/modules/*/sim/run_ghdl.sh || return 1
 
-  python3 -m unittest discover -s "${DIR_MPSOC}/ps/common/webserver/tests" -v || return 1
+  python3 -m unittest discover -s "${DIR_MPSOC}/ps/modules/webserver/tests" -v || return 1
 
-  local module sys_cpp out_dir
+  local module sys_cpp out_dir common_ps_dir
   out_dir=$(mktemp -d) || return 1
   local cpp_includes=() cpp_libs=() inc lib module_dir
+  common_ps_dir=$(mpsoc_common_ps_dir)
+  [ -d "${common_ps_dir}/cpp/include" ] && cpp_includes+=("-I${common_ps_dir}/cpp/include")
+  [ -d "${common_ps_dir}/apps/include" ] && cpp_includes+=("-I${common_ps_dir}/apps/include")
+  for lib in "${common_ps_dir}"/cpp/*.cpp "${common_ps_dir}"/apps/*.cpp; do
+    [ -f "${lib}" ] && cpp_libs+=("${lib}")
+  done
   for module in $(mpsoc_list_modules); do
-    module_dir=$(mpsoc_module_dir "${module}")
+    module_dir=$(mpsoc_ps_module_dir "${module}")
     [ -d "${module_dir}/sw/cpp/include" ] && cpp_includes+=("-I${module_dir}/sw/cpp/include")
     for lib in "${module_dir}"/sw/cpp/*.cpp; do
       [ -f "${lib}" ] && cpp_libs+=("${lib}")
     done
   done
-  for module in $(mpsoc_list_modules); do
+  for module in $(mpsoc_list_contract_modules); do
     mpsoc_module_test_run "${module}" || { rm -rf "${out_dir}"; return 1; }
   done
   for sys_cpp in "${DIR_MPSOC}"/systems/*/sw/app/*.cpp; do

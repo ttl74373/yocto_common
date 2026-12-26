@@ -45,6 +45,21 @@ def _string_list(value: object) -> list[str]:
     return [item for item in value if isinstance(item, str) and item.strip()]
 
 
+
+
+def _resolve_module_source_dir(contract_dir: Path, name: str) -> Path:
+    env_ps = os.environ.get("MPSOC_PS_MODULES_DIR")
+    candidates: list[Path] = []
+    if env_ps:
+        candidates.append(Path(env_ps) / name)
+    for parent in contract_dir.parents:
+        candidates.append(parent / "ps" / "modules" / name)
+        candidates.append(parent / "modules" / name)
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    return contract_dir
+
 def _normalize_module_ui(meta: dict[str, Any], module_dir: Path) -> dict[str, Any]:
     ui = meta.get("ui") if isinstance(meta.get("ui"), dict) else {}
     module_name = str(meta.get("name") or module_dir.name)
@@ -699,8 +714,9 @@ def make_server(
         raise RuntimeError("no module descriptors found")
 
     modules: dict[str, ModuleState] = {}
-    for descriptor, module_dir in descriptors:
-        name = str(descriptor.get("name") or module_dir.name)
+    for descriptor, contract_dir in descriptors:
+        name = str(descriptor.get("name") or contract_dir.name)
+        module_dir = _resolve_module_source_dir(contract_dir, name)
         adapter = None
         bank = None
         base = 0

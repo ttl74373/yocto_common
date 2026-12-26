@@ -70,19 +70,20 @@ mpsoc_validate_system() {
     mpsoc_err "System ${name} must define MPSOC_SYSTEM_OWNER"
     return 1
   fi
-  local module overlay mod file req module_dir
+  local module overlay mod file req contract_dir
   for module in ${MPSOC_SYSTEM_MODULES:-}; do
-    module_dir=$(mpsoc_module_dir "${module}")
-    if [ ! -d "${module_dir}" ]; then
-      mpsoc_err "System ${name} references missing module '${module}' (${module_dir})"
+    contract_dir=$(mpsoc_contract_dir "${module}")
+    if [ ! -d "$(mpsoc_pl_module_dir "${module}")" ] && \
+       [ ! -d "$(mpsoc_ps_module_dir "${module}")" ]; then
+      mpsoc_err "System ${name} references module '${module}' with no pl/ or ps/ sources"
       return 1
     fi
-    if [ ! -f "${module_dir}/module.json" ]; then
-      mpsoc_err "System ${name} module '${module}' is missing module.json"
+    if [ ! -f "${contract_dir}/module.json" ]; then
+      mpsoc_err "System ${name} module '${module}' is missing ${contract_dir}/module.json"
       return 1
     fi
-    if [ ! -f "${module_dir}/${module}.dtso" ]; then
-      mpsoc_err "System ${name} module '${module}' is missing ${module}.dtso"
+    if [ ! -f "${contract_dir}/${module}.dtso" ]; then
+      mpsoc_err "System ${name} module '${module}' is missing ${contract_dir}/${module}.dtso"
       return 1
     fi
   done
@@ -93,13 +94,13 @@ mpsoc_validate_system() {
       mpsoc_err "Invalid overlay entry '${overlay}' (expected <module>/<file>.dtso)"
       return 1
     fi
-    if [ ! -f "$(mpsoc_module_dir "${mod}")/${file}" ]; then
-      mpsoc_err "System ${name} overlay missing: $(mpsoc_module_dir "${mod}")/${file}"
+    if [ ! -f "$(mpsoc_contract_dir "${mod}")/${file}" ]; then
+      mpsoc_err "System ${name} overlay missing: $(mpsoc_contract_dir "${mod}")/${file}"
       return 1
     fi
   done
   for req in ${MPSOC_SYSTEM_MODULE_REQUIREMENTS:-}; do
-    if ! python3 - "${req}" "${DIR_MPSOC:-${PWD}/mpsoc}" "${MPSOC_MODULES_DIR:-}" <<'PY'
+    if ! python3 - "${req}" "${DIR_MPSOC:-${PWD}/mpsoc}" "${MPSOC_CONTRACTS_DIR:-}" <<'PY'
 import json
 import re
 import sys
@@ -107,12 +108,12 @@ from pathlib import Path
 
 req = sys.argv[1]
 mpsoc_dir = Path(sys.argv[2])
-modules_dir = Path(sys.argv[3]) if sys.argv[3] else mpsoc_dir / "modules"
+contracts_dir = Path(sys.argv[3]) if sys.argv[3] else mpsoc_dir / "contracts"
 m = re.match(r"^([A-Za-z0-9_]+)(>=|==|<=|>|<)?(.*)$", req)
 if not m:
     raise SystemExit(f"invalid module requirement: {req}")
 name, op, wanted = m.group(1), m.group(2), m.group(3)
-meta_path = modules_dir / name / "module.json"
+meta_path = contracts_dir / name / "module.json"
 if not meta_path.is_file():
     raise SystemExit(f"requirement references missing module: {name}")
 version = json.loads(meta_path.read_text()).get("version", "0")

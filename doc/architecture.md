@@ -7,15 +7,23 @@ board, so adding a board does not copy/paste the whole flow.
 
 ```text
 mpsoc/
-  modules/         # Reusable HW + unit-SW products (one per RTL module)
+  contracts/       # PL<->PS interface contracts (module.json + generated DT overlay)
     <module>/
-      README.md    # Single module overview and copy/modify instructions
-      module.json  # Register/interface/owner descriptor (single source of truth)
-      <module>.dtso # Generated PL<->PS device-tree overlay metadata
-      rtl/         # RTL
-      sim/         # GHDL unit simulation
-      sw/          # Unit SW: metadata-driven helpers, tests, optional demo app
-      scripts/     # Host helper scripts
+      module.json  # Register/interface/owner/UI descriptor (single source of truth)
+      <module>.dtso
+      README.md
+  pl/
+    modules/       # PL module sources: RTL, GHDL sim, constraints
+      <module>/
+    common/        # Shared PL docs and Tcl/build conventions
+    <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
+  ps/
+    modules/       # PS module sources: drivers/services/libs/apps/UI/host scripts
+      <module>/
+      webserver/   # Shared register GUI/webserver service module + docs/tests
+      mpsoc-dma/   # Generic AXI DMA loopback kernel helper
+    common/        # Shared scripts, config templates, Yocto layer
+    <board>/       # Board-specific profile, Yocto conf fragment, U-Boot scripts
   systems/         # Integration products composing modules
     <system>/
       README.md    # System overview
@@ -23,37 +31,38 @@ mpsoc/
       sw/app/      # Integration app/service sources
       sw/tests/    # System tests (optional)
       rtl/ dt/ scripts/  # Optional system-level PL wiring/DT/helpers
-  pl/
-    common/        # Shared PL docs and Tcl/build conventions
-    <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
-  ps/
-    common/        # Shared scripts, config templates, Yocto layer, shared apps
-      webserver/   # Shared register GUI/webserver software module + docs/tests
-    <board>/       # Board-specific profile, Yocto conf fragment, U-Boot scripts
 ```
 
 `<board>` is currently `kr260`, with placeholders for `zcu102` and
 `genesyszuev5`.
 
-### What belongs in `modules`, `common`, and target folders
+### What belongs in `contracts`, `pl/modules`, `ps/modules`, `common`, and target folders
 
-Unified modules (`mpsoc/modules/<module>/`):
+Modules are split by source type consistent with the repo's `pl`/`ps` layout:
 
-- A module is one reusable HW + unit-SW product owned end-to-end by the same
-  person/team. Convention: `module.json`, `rtl/<module>.vhd`, `<module>.dtso`,
-  `sim/`, `sw/`, `scripts/`, and one root `README.md`. `module.json` holds the
-  logical register map/interface; physical base/size and clock live in board
-  profile settings (`MPSOC_AXI_LITE_BASE/SIZE`, `MPSOC_PL_CLOCK_HZ`).
+- `mpsoc/pl/modules/<module>/`: PL sources (`rtl/`, `sim/`, constraints).
+- `mpsoc/ps/modules/<module>/`: PS sources (`sw/python`, `sw/cpp`, `sw/tests`,
+  `sw/apps`, `sw/web`, `scripts/`), plus PS-only modules such as `webserver`
+  and `mpsoc-dma`.
+- `mpsoc/contracts/<module>/`: cross-boundary shared contract —
+  `module.json` (register/interface/UI metadata), generated `<module>.dtso`,
+  and `README.md`. `module.json` holds the logical register map/interface;
+  physical base/size and clock live in board profile settings
+  (`MPSOC_AXI_LITE_BASE/SIZE`, `MPSOC_PL_CLOCK_HZ`).
+- A module name is the shared key across all three paths. Create only the
+  side(s) a module needs (PL-only, PS-only, or PL+PS).
 - A system (`mpsoc/systems/<system>/`) composes modules into an integration
   product: `system.conf` lists modules/version requirements/overlays/packages/
   test commands/owner, and `sw/app/` holds the integration app/service/tests.
   Systems should be board-agnostic.
 - Targets select a system via `MPSOC_SYSTEM` in their profile;
   `ps/common/scripts/systems.sh` loads `system.conf`, which enables modules
-  through `MPSOC_MODULES`. `modules.sh` resolves module paths and loads enabled
-  host scripts. No per-module manifest is required for the standard layout.
+  through `MPSOC_MODULES`. `modules.sh` resolves PL/PS/contract paths and loads
+  enabled host scripts. No per-module manifest is required for the standard
+  layout.
 - Yocto recipes stay in the `meta-mpsoc` layer as thin packaging wrappers that
-  reference `${MPSOC_MODULES_DIR}/<module>/...` or `${MPSOC_SYSTEMS_DIR}/...`.
+  reference `${MPSOC_CONTRACTS_DIR}/<module>/...`,
+  `${MPSOC_PS_MODULES_DIR}/<module>/...`, or `${MPSOC_SYSTEMS_DIR}/...`.
 - No board-specific part numbers, XDC files, or board IP config in modules.
 
 PS common:
@@ -75,21 +84,23 @@ PS common:
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template
   (renders `@MPSOC_SYSTEM_PACKAGES@` from the selected system).
 - `systems/<system>/sw/app/`: system integration apps/services (for example
-  `mpsoc-hello`), which consume module libraries from `modules/<module>/sw/cpp`
-  and/or `sw/python`.
-- `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `common/webserver/`: self-contained software module for the shared register
-  GUI webserver (`mpsoc_webserver.py`, `module_registry.py`, `static/`,
-  `tests/`, and its own `README.md`/`docs/` with architecture and device-tree
-  diagrams). Module-specific register helpers/adapters and DT overlays live in
-  each module's tree (for example `modules/my_module/sw/python/my_module.py`
-  and `modules/my_module/my_module.dtso`).
+  `mpsoc-hello`), which consume module libraries from
+  `ps/modules/<module>/sw/cpp` and/or `sw/python`.
+- `ps/modules/mpsoc-dma/`: generic AXI DMA loopback kernel helper.
+- `ps/modules/common/`: shared PS module infrastructure (`python/mpsoc_module.py`,
+  `cpp/mpsoc_module.*`, `apps/module_cli.*`, `tests/module_test_cli.py`,
+  `web/`, `scripts/`); module directories are thin adapters over it.
+- `ps/modules/webserver/`: self-contained PS service module for the shared
+  register GUI webserver (`mpsoc_webserver.py`, `module_registry.py`,
+  `static/`, `tests/`, and its own `README.md`/`docs/` with architecture and
+  device-tree diagrams). Module-specific register helpers/adapters live under
+  `ps/modules/<module>/sw/` and contracts under `contracts/<module>/`.
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).
   - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the enabled
-    module overlay (currently `my_module.dtso` from
-    `${MPSOC_MODULES_DIR}/my_module`) and bundles it into the generated
+    module overlays (currently `my_module.dtso` from
+    `${MPSOC_CONTRACTS_DIR}/my_module`) and bundles them into the generated
     board DTB (adding `xlnx,num-regs` and providing the register node if the
     XSA generator does not emit it).
   - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
@@ -193,13 +204,13 @@ polls the DMA status registers with a timeout, so no extra device-tree
 interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
 `test-my-module` script also locate the register block from the `my_module`
 device-tree node and share the module's register access code
-(`mpsoc/modules/my_module/sw/python/my_module.py`). Overrides (`--base`,
+(`mpsoc/ps/modules/my_module/sw/python/my_module.py`). Overrides (`--base`,
 `--count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)
 
 1. Create `mpsoc/pl/<board>/scripts/` and add board-specific Vivado scripts
-   that output an XSA. Reuse `mpsoc/modules/` where useful.
+   that output an XSA. Reuse `mpsoc/pl/modules/` and `mpsoc/ps/modules/` where useful.
 2. Create `mpsoc/ps/<board>/profile.sh` based on `kr260/profile.sh`; set
    `MPSOC_IMPLEMENTED=1` only when the target actually builds.
 3. Add `mpsoc/ps/<board>/conf/mpsoc-target.conf.in` with `MACHINE` and

@@ -153,6 +153,6 @@ flowchart TD
 | `static/app.js` | `/usr/lib/mpsoc-python/static/app.js` | Shared API client + `MpsocUI` plugin hooks |
 | `static/style.css` | `/usr/lib/mpsoc-python/static/style.css` | Shared styles |
 | `static/modules.html`, `modules.js` | `/usr/lib/mpsoc-python/static/` | Module index page |
-| `modules/<name>/sw/web/` | `/usr/share/mpsoc/modules/<name>/web/` | Module-owned pages, fragments, scripts, styles |
+| `ps/modules/<name>/sw/web/` | `/usr/share/mpsoc/modules/<name>/web/` | Module-owned pages, fragments, scripts, styles |
 | Yocto recipe | `mpsoc-webserver` package | Files + systemd service |
 | `webserver.sh` | host only | URL/open/restart/test helpers |

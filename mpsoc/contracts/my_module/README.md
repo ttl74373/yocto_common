@@ -11,22 +11,29 @@ this repo. It demonstrates:
 - Python register helpers, tests, and a webserver counter debug section.
 
 `my_module` is the reference PL/PS module you can copy and modify for a new
-module. Each module is a single product directory under `mpsoc/modules/<name>/`.
-`module.json` is the single source of truth for the module's register map and
-logical interface; physical base address/clock come from the system/board
-configuration.
+module. Sources are split across `mpsoc/pl/modules/my_module/` (PL) and
+`mpsoc/ps/modules/my_module/` (PS), with the shared contract in
+`mpsoc/contracts/my_module/`. `module.json` is the single source of truth for the
+module's register map, logical interface, and web UI metadata; physical base
+address/clock come from the system/board configuration.
 
 ## Directory structure
 
 ```text
-mpsoc/modules/my_module/
+mpsoc/contracts/my_module/
   README.md                    this module overview
-  module.json                  descriptor: register map + logical interface metadata
+  module.json                  descriptor: register map + interface/UI metadata
   my_module.dtso               generated DT overlay (UIO binding + metadata)
+
+mpsoc/pl/modules/my_module/
+  README.md                    PL-side overview
   rtl/my_module.vhd            VHDL AXI4-Lite module
   sim/tb_my_module.vhd         GHDL testbench
   sim/run_ghdl.sh              simulation runner (add --wave for VCD)
   sim/README.md                simulation notes
+
+mpsoc/ps/modules/my_module/
+  README.md                    PS-side overview
   sw/python/my_module.py       reusable Python register/UIO library
   sw/cpp/include/my_module.hpp reusable C++ API/constants
   sw/cpp/my_module.cpp         reusable C++ DT/UIO/register library
@@ -44,7 +51,7 @@ Shared PS packaging and build wiring:
 | --- | --- |
 | C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` |
 | UIO modprobe config | `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` |
-| Webserver + GUI | `mpsoc/ps/common/webserver/` (own `README.md` + `docs/`) |
+| Webserver + GUI | `mpsoc/ps/modules/webserver/` (own `README.md` + `docs/`) |
 | PL build wiring | `mpsoc/pl/kr260/scripts/syn_par.tcl` |
 | DT overlay wiring | `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend` |
 | Image package list | `mpsoc/ps/common/conf/mpsoc-common.conf.in` |
@@ -97,7 +104,7 @@ When adding a new register:
    ```bash
    python3 mpsoc/ps/common/scripts/module_meta.py render-dt my_module \
      --base 0x80020000 --size 0x10000 \
-     --output mpsoc/modules/my_module/my_module.dtso
+     --output mpsoc/contracts/my_module/my_module.dtso
    ```
 
    This updates `xlnx,num-regs`, the header register map, and the node/reg
@@ -118,11 +125,11 @@ The KR260 target selects the `mpsoc_demo` system in
 `my_module` via `MPSOC_SYSTEM_MODULES`:
 
 - `mpsoc/pl/kr260/scripts/syn_par.tcl` resolves the module directory from
-  `DIR_MPSOC/modules` (or `MPSOC_MODULES_DIR`), adds
+  `DIR_MPSOC/pl/modules` (or `MPSOC_PL_MODULES_DIR`), adds
   `<modules_dir>/<module>/rtl/<module>.vhd`, and creates the block-design
   cell with `-reference my_module` as instance `my_module_0`.
 - `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend`
-  searches `${MPSOC_MODULES_DIR}/my_module`, compiles `my_module.dtso`,
+  searches `${MPSOC_CONTRACTS_DIR}/my_module`, compiles `my_module.dtso`,
   and applies `my_module.dtbo` to the generated board DTBs.
 
 ### GHDL simulation
@@ -130,7 +137,7 @@ The KR260 target selects the `mpsoc_demo` system in
 Run the testbench from the module directory:
 
 ```bash
-cd mpsoc/modules/my_module/sim
+cd mpsoc/pl/modules/my_module/sim
 ./run_ghdl.sh          # assertions only
 ./run_ghdl.sh --wave   # also write tb_my_module.vcd
 ```
@@ -188,10 +195,11 @@ After boot, Linux exposes:
 
 ## PS software
 
-### Python helpers (`mpsoc/modules/my_module/sw/python/my_module.py`)
+### Python helpers (`mpsoc/ps/modules/my_module/sw/python/my_module.py`)
 
-`my_module.py` lives in the module PS tree and is installed alongside the
-shared webserver in `/usr/lib/mpsoc-python/`.
+`my_module.py` is a thin adapter over the shared
+`mpsoc/ps/modules/common/python/mpsoc_module.py` runtime and is installed
+alongside the shared webserver in `/usr/lib/mpsoc-python/`.
 
 - Discovers the DT node by name/compatible and reads `xlnx,num-regs`.
 - Scans `/sys/class/uio/uio*/name` for `my_module` and opens `/dev/uioN`.
@@ -210,9 +218,10 @@ test-my-module --devmem --base 0x80020000 --count 9
 
 ### C++ app (`my_module`)
 
-`mpsoc/modules/my_module/sw/cpp/` is the reusable C++ library
-(`my_module.hpp` + `my_module.cpp`); `sw/apps/my_module_cli.cpp` is the thin demo
-app. The system app `mpsoc-hello` includes `my_module.hpp` and reuses the same
+`mpsoc/ps/modules/my_module/sw/cpp/` is the thin C++ adapter
+(`my_module.hpp` + `my_module.cpp`) over shared
+`mpsoc/ps/modules/common/cpp/mpsoc_module.cpp`; `sw/apps/my_module_cli.cpp` is
+a few lines calling the shared `ps/modules/common/apps/module_cli.cpp` app. The system app `mpsoc-hello` includes `my_module.hpp` and reuses the same
 library instead of duplicating register/UIO logic.
 
 1. Reads the DT metadata (`xlnx,num-regs`, base/node information).
@@ -241,7 +250,7 @@ source setupProj.sh
 my_module kr260 --load 0x1000 --iterations 5
 ```
 
-`mpsoc/modules/my_module/scripts/my_module.sh` defines the `my_module` host command;
+`mpsoc/ps/modules/my_module/scripts/my_module.sh` defines the `my_module` host command;
 `setupProj.sh` sources `modules.sh`, which loads helper scripts for the modules
 enabled by `MPSOC_MODULES`. `main.sh` exposes `my_module`.
 
@@ -255,7 +264,7 @@ register table; this module owns its extra **Counter** page under `sw/web/`:
 - `sw/web/app.js` registers `init`/`onRefresh`/`onWrite` hooks via
   `window.MpsocUI` and handles counter load/read interactions.
 - `sw/web/style.css` contains the counter panel styles.
-- `mpsoc/ps/common/webserver/mpsoc_webserver.py` still provides generic
+- `mpsoc/ps/modules/webserver/mpsoc_webserver.py` still provides generic
   `counter_index` and counter-load responses based on the module adapter
   (`loaded` / `loaded_hex`, since the counter keeps counting).
 
@@ -281,7 +290,7 @@ source setupProj.sh
 status kr260
 
 # RTL simulation (fast check)
-(cd mpsoc/modules/my_module/sim && ./run_ghdl.sh)
+(cd mpsoc/pl/modules/my_module/sim && ./run_ghdl.sh)
 
 # Rebuild PL/XSA and Yocto image/DTB/rootfs
 build_pl kr260
@@ -327,22 +336,27 @@ ci kr260                  # all host-side CI checks
 
 ## Modifying this example for a new module
 
-1. Copy `mpsoc/modules/my_module` to `mpsoc/modules/<new_module>` and rename
-   the VHDL entity/files, testbench, app, helper scripts, and DT overlay
-   node/properties.
-2. Add the module to the system manifest (`MPSOC_SYSTEM_MODULES` in
-   `mpsoc/systems/<system>/system.conf`), update `syn_par.tcl` module
-   reference, and update the DT bbappend overlay directory/names.
-3. Adjust `NUM_REGS`/register map in VHDL and `xlnx,num-regs` in the `.dtso`,
-   plus `DEFAULT_REG_COUNT`/`kDefaultRegCount` fallbacks if the count changes.
+1. Copy PL sources to `mpsoc/pl/modules/<new_module>/`, PS sources to
+   `mpsoc/ps/modules/<new_module>/`, and the contract to
+   `mpsoc/contracts/<new_module>/`; rename the VHDL entity/files, testbench,
+   libraries, app, helper scripts, and DT overlay node/properties.
+2. Add `<new_module>` to the system manifest (`MPSOC_SYSTEM_MODULES` in
+   `mpsoc/systems/<system>/system.conf`), plus its version requirement,
+   overlay, packages, and test commands. Module RTL and overlays are resolved
+   by convention from `pl/modules/<name>/rtl/` and
+   `contracts/<name>/<name>.dtso`; no per-module Tcl/bbappend edits are needed.
+3. Adjust `NUM_REGS`/register map in VHDL and regenerate
+   `contracts/<new_module>/<new_module>.dtso`, plus
+   `DEFAULT_REG_COUNT`/`kDefaultRegCount` fallbacks if the count changes.
 4. Add the module name/compatible to discovery lists in the Python helper, C++
    apps, and tests (keep `linux,uio-name` matching the UIO scan name).
 5. If adding behavior with special read/write semantics, update Python
    `register_name`/`selftest`, C++ apps/webserver, `mpsoc-hello`, and the GHDL
    testbench.
-6. Create a thin Yocto recipe in `meta-mpsoc` that points at the module's
-   `sw/` sources, add it to `IMAGE_INSTALL`, and add the host helper under
-   `modules/<name>/scripts/` plus a `main.sh` wrapper.
+6. Add the host helper under `ps/modules/<new_module>/scripts/`; it is loaded
+   automatically and accessible via `module <new_module> <target>`. Add a thin
+   Yocto recipe/package under `meta-mpsoc` for the new module's SW (pointing at
+   `${MPSOC_PS_MODULES_DIR}/<new_module>/sw`).
 7. Verify in this order: GHDL simulation, host Python tests/C++ compile, PL
    build, Yocto build, boot, then `my_module`/`hello`/webserver on
    the board.

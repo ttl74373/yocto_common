@@ -9,8 +9,8 @@ selected module's `sw/` tree, then installs everything into the root filesystem.
 ```mermaid
 flowchart LR
     subgraph Sources["Source tree"]
-        WEB["mpsoc/ps/common/webserver/\nmpsoc_webserver.py\nmodule_registry.py\nstatic/*\n"]
-        MOD["mpsoc/modules/my_module/\nmodule.json\nsw/python/my_module.py\nsw/tests/test_my_module.py\nsw/web/ (UI pages/assets)"]
+        WEB["mpsoc/ps/modules/webserver/\nmpsoc_webserver.py\nmodule_registry.py\nstatic/*\n"]
+        MOD["mpsoc/contracts/my_module/module.json\nmpsoc/ps/modules/my_module/sw/\npython/my_module.py, tests, web/,\nscripts/my_module.sh"]
         REC["meta-mpsoc/recipes-apps/\nmpsoc-webserver/mpsoc-webserver_1.0.bb"]
         SVC["files/mpsoc-webserver.service"]
     end

@@ -47,6 +47,7 @@ Hardware / test:
   serial <target>           Open minicom on the target serial port
   board <target>            Print ELI5 board setup steps
   hello <target>            Run mpsoc-hello selftest on the board over SSH
+  module <module> <target> [opts] Run a module's host helper on the board
   my_module <target> [opts] Run my_module example on the board over SSH
   webserver <target>        Show/open the my_module register GUI URL
   webserver_restart <target>   Restart mpsoc-webserver.service on the board
@@ -80,7 +81,9 @@ status() {
   mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
   mpsoc_log "System:        ${MPSOC_SYSTEM:-}"
   mpsoc_log "Modules:       ${MPSOC_MODULES:-}"
-  mpsoc_log "Modules dir:   $(mpsoc_modules_dir)"
+  mpsoc_log "PL modules:    $(mpsoc_pl_modules_dir)"
+  mpsoc_log "PS modules:    $(mpsoc_ps_modules_dir)"
+  mpsoc_log "Contracts:     $(mpsoc_contracts_dir)"
   mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
   mpsoc_log "Boot firmware: $(mpsoc_deploy_dir)/boot.bin"
   mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"
@@ -172,6 +175,30 @@ nfs() { mpsoc_nfs_setup "$@"; }
 serial() { mpsoc_serial_console "$@"; }
 board() { mpsoc_board_prompts "$@"; }
 hello() { mpsoc_hello_run "$@"; }
+module() {
+  local module_name="${1:-}"
+  local target="${2:-}"
+  if [ -z "${module_name}" ] || [ -z "${target}" ]; then
+    mpsoc_err "Usage: module <module> <target> [args]"
+    return 2
+  fi
+  shift 2
+  mpsoc_select_target "${target}" || return 1
+  local module_fn="mpsoc_${module_name}_run"
+  if ! declare -F "${module_fn}" >/dev/null 2>&1; then
+    local script
+    for script in "$(mpsoc_ps_module_dir "${module_name}")"/scripts/*.sh; do
+      [ -f "${script}" ] || continue
+      # shellcheck disable=SC1090
+      source "${script}" || return 1
+    done
+  fi
+  if ! declare -F "${module_fn}" >/dev/null 2>&1; then
+    mpsoc_err "Module '${module_name}' helper (${module_fn}) is not available."
+    return 1
+  fi
+  "${module_fn}" "${target}" "$@"
+}
 my_module() {
   mpsoc_select_target "${1:-}" || return 1
   if ! declare -F mpsoc_my_module_run >/dev/null 2>&1; then
@@ -219,7 +246,7 @@ if command -v complete >/dev/null 2>&1; then
                    config_yocto_project build_yocto_project create_bootbin \
                    deploy_buildartifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
-                   qspi_recover nfs serial board hello my_module webserver \
+                   qspi_recover nfs serial board hello module my_module webserver \
                    webserver_restart webserver_test validate ci select_target \
                    status; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true

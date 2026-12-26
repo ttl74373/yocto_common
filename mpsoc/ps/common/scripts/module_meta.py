@@ -22,10 +22,24 @@ def mpsoc_dir() -> Path:
 
 
 def modules_dir() -> Path:
-    env = os.environ.get("MPSOC_MODULES_DIR")
+    env = os.environ.get("MPSOC_CONTRACTS_DIR") or os.environ.get("MPSOC_MODULES_DIR")
     if env:
         return Path(env)
-    return mpsoc_dir() / "modules"
+    return mpsoc_dir() / "contracts"
+
+
+def pl_modules_dir() -> Path:
+    env = os.environ.get("MPSOC_PL_MODULES_DIR")
+    if env:
+        return Path(env)
+    return mpsoc_dir() / "pl" / "modules"
+
+
+def ps_modules_dir() -> Path:
+    env = os.environ.get("MPSOC_PS_MODULES_DIR")
+    if env:
+        return Path(env)
+    return mpsoc_dir() / "ps" / "modules"
 
 
 def load_module(name: str) -> tuple[Path, dict]:
@@ -110,8 +124,8 @@ def expected_dtso(meta: dict, base: int, size: int) -> str:
  *
  * The XSA device-tree generator normally emits this node under /pl-bus.
  * This overlay adds the register count and UIO metadata consumed by
- * mpsoc/modules/{name}/sw/python/{name}.py and provides the node itself if a future
- * device-tree flow does not auto-generate it.
+ * mpsoc/ps/modules/{name}/sw/python/{name}.py and provides the node itself if a
+ * future device-tree flow does not auto-generate it.
  */
 / {{
     fragment@0 {{
@@ -158,20 +172,24 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
     magic = int_value(id_regs[0]["reset"]) if id_regs and "reset" in id_regs[0] else None
     counter_index = counter_regs[0]["index"] if counter_regs else None
 
+    pl_dir = pl_modules_dir() / name
+    ps_dir = ps_modules_dir() / name
+    if not pl_dir.is_dir() and not ps_dir.is_dir():
+        errors.append(f"{name}: no PL or PS source directory found ({pl_dir}, {ps_dir})")
+
     required = [
         mod_dir / "README.md",
         mod_dir / f"{name}.dtso",
-        mod_dir / "rtl" / f"{name}.vhd",
-        mod_dir / "sw" / "python" / f"{name}.py",
-        mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp",
-        mod_dir / "sw" / "cpp" / f"{name}.cpp",
-        mod_dir / "sw" / "apps" / f"{name}_cli.cpp",
     ]
     for path in required:
         if not path.is_file():
-            errors.append(f"{name}: missing required file {path}")
+            errors.append(f"{name}: missing required contract file {path}")
 
-    vhdl_path = mod_dir / "rtl" / f"{name}.vhd"
+    if pl_dir.is_dir():
+        vhdl_path = pl_dir / "rtl" / f"{name}.vhd"
+        if not vhdl_path.is_file():
+            errors.append(f"{name}: missing required PL RTL file {vhdl_path}")
+    vhdl_path = pl_dir / "rtl" / f"{name}.vhd"
     if vhdl_path.is_file():
         vhdl = vhdl_path.read_text()
         m = re.search(r"constant\s+NUM_REGS\s*:\s*integer\s*:=\s*(\d+)", vhdl)
@@ -189,13 +207,13 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
             if int(freq) != clock_hz:
                 errors.append(f"{name}: VHDL FREQ_HZ {freq} != expected board clock {clock_hz}")
 
-    sw_py = mod_dir / "sw" / "python" / f"{name}.py"
+    sw_py = ps_dir / "sw" / "python" / f"{name}.py"
     if sw_py.is_file():
         py = sw_py.read_text()
         if "load_module_descriptor" not in py:
             errors.append(f"{name}: Python helper does not consume module.json metadata")
 
-    header = mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp"
+    header = ps_dir / "sw" / "cpp" / "include" / f"{name}.hpp"
     if header.is_file():
         text = header.read_text()
         m = re.search(r"kDefaultRegCount\s*=\s*(\d+)", text)
@@ -232,7 +250,10 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    names = args.modules or [p.name for p in modules_dir().iterdir() if p.is_dir()]
+    names = args.modules or [
+        p.name for p in modules_dir().iterdir()
+        if p.is_dir() and (p / "module.json").is_file()
+    ]
     errors: list[str] = []
     for name in names:
         try:

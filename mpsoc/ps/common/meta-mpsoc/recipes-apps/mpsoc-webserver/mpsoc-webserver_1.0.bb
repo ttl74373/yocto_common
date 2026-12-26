@@ -4,11 +4,13 @@ AXI4-Lite register block discovered from the Linux device tree."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/files:${MPSOC_MODULES_DIR}/my_module:${MPSOC_MODULES_DIR}/my_module/sw:${THISDIR}/../../../webserver:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:${MPSOC_CONTRACTS_DIR}/my_module:${MPSOC_PS_MODULES_DIR}/my_module/sw:${MPSOC_PS_MODULES_DIR}/common/python:${MPSOC_PS_MODULES_DIR}/common/tests:${MPSOC_PS_MODULES_DIR}/webserver:"
 SRC_URI = " \
     file://module.json \
     file://python/my_module.py \
     file://tests/test_my_module.py \
+    file://mpsoc_module.py \
+    file://module_test_cli.py \
     file://module_registry.py \
     file://mpsoc_webserver.py \
     file://static/index.html \
@@ -46,6 +48,8 @@ do_install() {
         ${D}${datadir}/mpsoc/modules/my_module/web/pages
     install -m 0644 ${WORKDIR}/module.json ${D}${datadir}/mpsoc/modules/my_module/module.json
     install -m 0644 ${WORKDIR}/python/my_module.py ${D}${MPSOC_PYTHON_DIR}/
+    install -m 0644 ${WORKDIR}/mpsoc_module.py ${D}${MPSOC_PYTHON_DIR}/
+    install -m 0644 ${WORKDIR}/module_test_cli.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0644 ${WORKDIR}/module_registry.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0755 ${WORKDIR}/mpsoc_webserver.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0755 ${WORKDIR}/tests/test_my_module.py ${D}${MPSOC_PYTHON_DIR}/

@@ -56,7 +56,7 @@ sequenceDiagram
     participant P as PL AXI4-Lite block
 
     W->>R: select_module_descriptor()
-    R->>R: scan MPSOC_MODULE_DESCRIPTOR_DIRS,\n/usr/share/mpsoc/modules, repo modules/
+    R->>R: scan MPSOC_MODULE_DESCRIPTOR_DIRS,\n/usr/share/mpsoc/modules, repo contracts/
     R-->>W: module.json descriptor
     W->>A: importlib.import_module(module name)
     W->>A: make_register_bank()
@@ -99,3 +99,8 @@ For the reference `my_module` adapter:
 
 If no node is found and no `--base` override is supplied, discovery raises a
 `RegisterError`, which the server reports at startup or as an HTTP 500 error.
+
+
+### Question
+* are there any recommendations to make this process as simple as possible for someone
+adding a new module, using my_module as an example?

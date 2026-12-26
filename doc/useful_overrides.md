@@ -4,7 +4,10 @@
 | --- | --- |
 | `MPSOC_SYSTEM` | System composition selected by target profile (default `mpsoc_demo`) |
 | `MPSOC_MODULES` | Explicit module list override (defaults to system's `MPSOC_SYSTEM_MODULES`) |
-| `MPSOC_MODULES_DIR` | Override unified modules directory (default `mpsoc/modules`) |
+| `MPSOC_PL_MODULES_DIR` | Override PL modules directory (default `mpsoc/pl/modules`) |
+| `MPSOC_PS_MODULES_DIR` | Override PS modules directory (default `mpsoc/ps/modules`) |
+| `MPSOC_CONTRACTS_DIR` | Override module contracts directory (default `mpsoc/contracts`) |
+| `MPSOC_MODULES_DIR` | Backward-compatible alias for the contracts directory |
 | `MPSOC_SYSTEMS_DIR` | Override unified systems directory (default `mpsoc/systems`) |
 | `MPSOC_AXI_LITE_BASE` | Board/system AXI-Lite base used to render/validate module DT overlays (KR260 default `0x80020000`) |
 | `MPSOC_AXI_LITE_SIZE` | Board/system AXI-Lite aperture size (KR260 default `0x10000`) |

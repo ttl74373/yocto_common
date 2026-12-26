@@ -12,7 +12,7 @@ browser assets, host tests, documentation, Yocto packaging notes, and module
 proposal live together:
 
 ```text
-mpsoc/ps/common/webserver/
+mpsoc/ps/modules/webserver/
   README.md                  this overview
   docs/
     architecture.md          component and internal interconnect diagrams
@@ -36,9 +36,9 @@ Shared packaging stays in the Yocto layer as thin wrappers:
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/mpsoc-webserver_1.0.bb` |
 | systemd unit | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/files/mpsoc-webserver.service` |
 | Host helpers | `mpsoc/ps/common/scripts/webserver.sh` |
-| Module descriptor registry | `mpsoc/ps/common/webserver/module_registry.py` |
-| Register adapter example | `mpsoc/modules/my_module/sw/python/my_module.py` |
-| Device-tree overlay example | `mpsoc/modules/my_module/my_module.dtso` |
+| Module descriptor registry | `mpsoc/ps/modules/webserver/module_registry.py` |
+| Register adapter example | `mpsoc/ps/modules/my_module/sw/python/my_module.py` |
+| Device-tree overlay example | `mpsoc/contracts/my_module/my_module.dtso` |
 
 ## Major subcomponents
 
@@ -199,7 +199,7 @@ The `mpsoc-webserver` recipe installs:
 - `/usr/lib/mpsoc-python/module_registry.py`
 - `/usr/lib/mpsoc-python/static/{index.html,app.js,style.css}`
 - `/usr/lib/mpsoc-python/my_module.py` and `test_my_module.py`
-- `/usr/share/mpsoc/modules/my_module/module.json`
+- `/usr/share/mpsoc/contracts/my_module/module.json`
 - `/usr/bin/mpsoc-webserver` and `/usr/bin/test-my-module` wrappers
 - `/lib/systemd/system/mpsoc-webserver.service` (enabled, port 8080)
 
@@ -223,16 +223,16 @@ MPSOC_BOARD_IP=192.168.1.170 webserver kr260 --open
 Run locally without hardware:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/sw/python \
-  python3 mpsoc/ps/common/webserver/mpsoc_webserver.py \
+PYTHONPATH=mpsoc/ps/modules/my_module/sw/python \
+  python3 mpsoc/ps/modules/webserver/mpsoc_webserver.py \
   --simulate --host 127.0.0.1 --port 8080
-python3 mpsoc/modules/my_module/sw/tests/test_my_module.py --simulate
+python3 mpsoc/ps/modules/my_module/sw/tests/test_my_module.py --simulate
 ```
 
 Host tests:
 
 ```bash
-python3 -m unittest discover -s mpsoc/ps/common/webserver/tests -v
+python3 -m unittest discover -s mpsoc/ps/modules/webserver/tests -v
 ```
 
 ## Documentation

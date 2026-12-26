@@ -21,8 +21,8 @@
  *
  * The XSA device-tree generator normally emits this node under /pl-bus.
  * This overlay adds the register count and UIO metadata consumed by
- * mpsoc/modules/my_module/sw/python/my_module.py and provides the node itself if a future
- * device-tree flow does not auto-generate it.
+ * mpsoc/ps/modules/my_module/sw/python/my_module.py and provides the node itself if a
+ * future device-tree flow does not auto-generate it.
  */
 / {
     fragment@0 {

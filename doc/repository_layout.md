@@ -3,31 +3,42 @@
 ```text
 setupProj.sh                  Thin entrypoint to source (loads helpers)
 mpsoc/
-  modules/                    Unified products: one directory per module with PL + PS parts
+  contracts/                  PL<->PS interface contracts (module.json + generated DT overlay)
     my_module/
-      README.md               Single module overview (tests, build, usage)
-      module.json             Register/interface/owner descriptor
-      my_module.dtso          Generated PL<->PS DT overlay (board mapping applied)
-      rtl/                    VHDL AXI4-Lite module
-      sim/                    GHDL testbench + runner
-      sw/                     Reusable C++/Python libs, tests, demo app
-      scripts/                Host helpers loaded for enabled modules
+      module.json             Register/interface/UI descriptor (single source of truth)
+      my_module.dtso          Generated DT overlay (board mapping applied)
+      README.md               Cross-boundary module overview
+  pl/
+    modules/                  PL module sources (RTL, sim, constraints)
+      my_module/
+        README.md             PL-side overview
+        rtl/                  VHDL AXI4-Lite module
+        sim/                  GHDL testbench + runner
+    common/                   Shared PL docs/conventions
+    <target>/                 Target Vivado scripts (builds XSA)
+  ps/
+    modules/                  PS module sources: drivers/services/libs/UI/host scripts
+      my_module/
+        README.md             PS-side overview
+        sw/python/            Reusable Python library + adapter
+        sw/cpp/               Reusable C++ library
+        sw/tests/             Module SW tests
+        sw/apps/              Thin demo app
+        sw/web/               Optional module-owned webserver pages/assets
+        scripts/              Host helpers loaded for enabled modules
+      common/                 Shared module infra (apps/cpp/python/tests/web/scripts)
+      webserver/              Shared webserver service module (own README/docs/tests)
+      mpsoc-dma/              Generic AXI DMA loopback kernel helper
+    common/                   Shared scripts, config templates, Yocto layer
+      scripts/                Build/boot helpers, modules.sh, systems.sh, quality.sh, module_meta.py
+      conf/                   Common local.conf fragment template
+      meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
+    <target>/                 Target profile, config fragment, U-Boot scripts
   systems/                    Integration products composing modules
     mpsoc_demo/
       README.md               System overview
       system.conf             Modules, requirements, overlays, packages, tests, owner
       sw/app/                 Integration self-test app (mpsoc-hello)
-  pl/
-    common/                   Shared PL docs/conventions
-    <target>/                 Target Vivado scripts (builds XSA)
-  ps/
-    common/                   Shared scripts, config templates, Yocto layer + shared apps
-      scripts/                Build/boot helpers, modules.sh, systems.sh, quality.sh, module_meta.py
-      conf/                   Common local.conf fragment template
-      apps/                   mpsoc-dma (shared non-module kernel helper)
-      webserver/              Shared webserver software module: server, registry, static GUI, tests, docs
-      meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
-    <target>/                 Target profile, config fragment, U-Boot scripts
 doc/
   setup.md                    ELI5 build/boot/test walkthrough
   architecture.md             How common vs target folders work, module contract
@@ -42,7 +53,10 @@ doc/
 
 Targets select a system through `MPSOC_SYSTEM` in their profile; the system's
 `system.conf` explicitly enables modules (`MPSOC_MODULES`), packages, overlays,
-requirements, and test commands. Module artifacts stay together under
-`mpsoc/modules/<name>/` with `module.json` as contract; integration SW lives
-under `mpsoc/systems/<name>/sw/`. The Yocto layer keeps thin packaging recipes
-that reference `MPSOC_MODULES_DIR`/`MPSOC_SYSTEMS_DIR`.
+requirements, and test commands. Module sources stay split consistently with
+the repo's `pl`/`ps` layout under `mpsoc/pl/modules/<name>/` and
+`mpsoc/ps/modules/<name>/`; cross-boundary contracts live in
+`mpsoc/contracts/<name>/`; integration SW lives under
+`mpsoc/systems/<name>/sw/`. The Yocto layer keeps thin packaging recipes that
+reference `MPSOC_CONTRACTS_DIR`, `MPSOC_PS_MODULES_DIR`, and
+`MPSOC_SYSTEMS_DIR`.

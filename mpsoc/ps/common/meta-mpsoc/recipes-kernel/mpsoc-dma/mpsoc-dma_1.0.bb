@@ -6,7 +6,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda
 
 inherit module
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../apps/mpsoc-dma:"
+FILESEXTRAPATHS:prepend := "${MPSOC_PS_MODULES_DIR}/mpsoc-dma:"
 SRC_URI = "file://Makefile file://mpsoc_dma.c"
 
 S = "${WORKDIR}"

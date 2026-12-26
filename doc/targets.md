@@ -6,7 +6,7 @@
 | --- | --- |
 | Profile | `mpsoc/ps/kr260/profile.sh` |
 | System | `mpsoc_demo` (`mpsoc/systems/mpsoc_demo/system.conf`) |
-| Modules | `my_module` (`mpsoc/modules/my_module/module.json`) |
+| Modules | `my_module` (`mpsoc/contracts/my_module/module.json`, PL under `mpsoc/pl/modules/my_module/`, PS under `mpsoc/ps/modules/my_module/`) |
 | PL scripts | `mpsoc/pl/kr260/scripts/` |
 | Machine | `k26-smk-kr` |
 | Yocto manifest | `https://github.com/Xilinx/yocto-manifests.git` branch `rel-v2024.2` |

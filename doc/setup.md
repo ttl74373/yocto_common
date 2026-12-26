@@ -17,7 +17,7 @@ The scripts do the repetitive parts and ask before doing anything destructive.
 
 This repo treats PS and PL as one product:
 
-- `mpsoc/modules/<module>/` is a reusable product unit: RTL, unit simulation,
+- `mpsoc/ps/modules/<module>/` and `mpsoc/pl/modules/<module>/` hold PS and PL module sources; `mpsoc/contracts/<module>/` holds the shared register/interface contract and generated DT overlay.
   `module.json` metadata, reusable C++/Python libraries, and unit tests.
 - `mpsoc/systems/<system>/` composes modules into an integration product via
   `system.conf` (modules, overlays, packages, tests, owner) and owns integration
@@ -75,7 +75,7 @@ The design includes:
 - Existing KR260 PS + GPIO + interrupt controller setup.
 - `my_module` VHDL AXI-Lite register block at `0x80020000` (magic register,
   seven scratch registers, and a free-running loadable counter; defined by
-  `mpsoc/modules/my_module/module.json` and the module RTL). The XSA-generated
+  `mpsoc/contracts/my_module/module.json` and the module RTL). The XSA-generated
   device tree plus the generated `my_module.dtso` overlay expose this node to
   Linux.
 - AXI DMA in simple mode at `0x80030000`, MM2S -> stream loopback -> S2MM,
@@ -463,8 +463,8 @@ ssh root@<board-ip> "systemctl status mpsoc-webserver"
 For local GUI testing on the host without hardware:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/sw/python \
-  python3 mpsoc/ps/common/webserver/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
+PYTHONPATH=mpsoc/ps/modules/my_module/sw/python \
+  python3 mpsoc/ps/modules/webserver/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
 ```
 
 ## 9. Optional: NFS root filesystem and network boot

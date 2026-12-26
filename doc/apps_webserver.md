@@ -8,25 +8,25 @@ It is useful because it (1) creates a simple GUI for PL/SW applications and
 (2) works on any platform, including a simulated host backend with no board.
 
 The webserver source is maintained as a self-contained software module under
-`mpsoc/ps/common/webserver/`; see
-[mpsoc/ps/common/webserver/README.md](../mpsoc/ps/common/webserver/README.md)
-and its [architecture docs](../mpsoc/ps/common/webserver/docs/architecture.md)
+`mpsoc/ps/modules/webserver/`; see
+[mpsoc/ps/modules/webserver/README.md](../mpsoc/ps/modules/webserver/README.md)
+and its [architecture docs](../mpsoc/ps/modules/webserver/docs/architecture.md)
 for detailed component diagrams.
 
 ## Major subcomponents
 
 | Component | Location | Installed as |
 | --- | --- | --- |
-| Shared browser shell | `mpsoc/ps/common/webserver/static/index.html`, `app.js`, `style.css` | `/usr/lib/mpsoc-python/static/` |
-| Module index GUI | `mpsoc/ps/common/webserver/static/modules.html`, `modules.js` | `/usr/lib/mpsoc-python/static/` |
-| Module-owned UI | `mpsoc/modules/my_module/sw/web/` (`app.js`, `style.css`, `pages/counter.html`) | `/usr/share/mpsoc/modules/my_module/web/` |
-| Webserver + HTTP/JSON API | `mpsoc/ps/common/webserver/mpsoc_webserver.py` | `/usr/lib/mpsoc-python/mpsoc_webserver.py`; launcher `/usr/bin/mpsoc-webserver` |
-| Shared module registry | `mpsoc/ps/common/webserver/module_registry.py` | `/usr/lib/mpsoc-python/` |
-| Host tests | `mpsoc/ps/common/webserver/tests/test_webserver.py` | host only |
-| Module descriptor | `mpsoc/modules/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
-| Register library/adapter | `mpsoc/modules/my_module/sw/python/my_module.py` | `/usr/lib/mpsoc-python/` |
-| CLI register test | `mpsoc/modules/my_module/sw/tests/test_my_module.py` | `/usr/bin/test-my-module` |
-| DT overlay | `mpsoc/modules/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
+| Shared browser shell | `mpsoc/ps/modules/webserver/static/index.html`, `app.js`, `style.css` | `/usr/lib/mpsoc-python/static/` |
+| Module index GUI | `mpsoc/ps/modules/webserver/static/modules.html`, `modules.js` | `/usr/lib/mpsoc-python/static/` |
+| Module-owned UI | `mpsoc/ps/modules/my_module/sw/web/` (`app.js`, `style.css`, `pages/counter.html`) | `/usr/share/mpsoc/modules/my_module/web/` |
+| Webserver + HTTP/JSON API | `mpsoc/ps/modules/webserver/mpsoc_webserver.py` | `/usr/lib/mpsoc-python/mpsoc_webserver.py`; launcher `/usr/bin/mpsoc-webserver` |
+| Shared module registry | `mpsoc/ps/modules/webserver/module_registry.py` | `/usr/lib/mpsoc-python/` |
+| Host tests | `mpsoc/ps/modules/webserver/tests/test_webserver.py` | host only |
+| Module descriptor | `mpsoc/contracts/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
+| Register library/adapter | `mpsoc/ps/modules/my_module/sw/python/my_module.py` | `/usr/lib/mpsoc-python/` |
+| CLI register test | `mpsoc/ps/modules/my_module/sw/tests/test_my_module.py` | `/usr/bin/test-my-module` |
+| DT overlay | `mpsoc/contracts/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 | Host helpers | `mpsoc/ps/common/scripts/webserver.sh` | host only |
 
@@ -73,7 +73,7 @@ sequenceDiagram
 ```
 
 The XSA device-tree generator creates the PL node; the module overlay
-`mpsoc/modules/my_module/my_module.dtso` is generated from `module.json` plus
+`mpsoc/contracts/my_module/my_module.dtso` is generated from `module.json` plus
 the board profile base/size (`MPSOC_AXI_LITE_BASE`/`SIZE`) and bundled into the
 final board DTB by the `meta-mpsoc` `device-tree` bbappend. The base address and
 size come from the node's `reg` property. Register count defaults to 9 from
@@ -88,15 +88,15 @@ The adapter discovers the block by scanning `/proc/device-tree` for:
 It then prefers UIO (`/sys/class/uio/uio*/name` match, `mmap` on `/dev/uioN`)
 and falls back to `/dev/mem` only when UIO is unavailable or `--devmem` is
 passed. See
-[mpsoc/ps/common/webserver/docs/device-tree.md](../mpsoc/ps/common/webserver/docs/device-tree.md)
+[mpsoc/ps/modules/webserver/docs/device-tree.md](../mpsoc/ps/modules/webserver/docs/device-tree.md)
 for the full flow.
 
 ## How it is added with Yocto
 
 ```mermaid
 flowchart LR
-    SRC["ps/common/webserver/\nserver + registry + static"] --> REC["meta-mpsoc\nmpsoc-webserver_1.0.bb"]
-    MOD["modules/my_module/\nmodule.json + sw/python"] --> REC
+    SRC["ps/modules/webserver/\nserver + registry + static"] --> REC["meta-mpsoc\nmpsoc-webserver_1.0.bb"]
+    MOD["contracts/my_module/\nmodule.json\nps/modules/my_module/sw/python"] --> REC
     SVC["mpsoc-webserver.service"] --> REC
     SYS["systems/mpsoc_demo/system.conf\nMPSOC_SYSTEM_PACKAGES"] --> CONF["mpsoc-common.conf.in\nIMAGE_INSTALL"]
     REC --> PKG["mpsoc-webserver package"]
@@ -106,7 +106,7 @@ flowchart LR
 
 The recipe installs the server, registry, static assets, module adapter, and
 CLI wrapper, and enables `mpsoc-webserver.service`. Details are in
-[mpsoc/ps/common/webserver/docs/yocto.md](../mpsoc/ps/common/webserver/docs/yocto.md).
+[mpsoc/ps/modules/webserver/docs/yocto.md](../mpsoc/ps/modules/webserver/docs/yocto.md).
 
 ## Register map
 
@@ -201,11 +201,11 @@ register back and report a mismatch as an error.
 The server supports an in-memory simulated register block:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/sw/python \
-  python3 mpsoc/ps/common/webserver/mpsoc_webserver.py \
+PYTHONPATH=mpsoc/ps/modules/my_module/sw/python \
+  python3 mpsoc/ps/modules/webserver/mpsoc_webserver.py \
   --simulate --host 127.0.0.1 --port 8080
-python3 mpsoc/modules/my_module/sw/tests/test_my_module.py --simulate
-python3 -m unittest discover -s mpsoc/ps/common/webserver/tests -v
+python3 mpsoc/ps/modules/my_module/sw/tests/test_my_module.py --simulate
+python3 -m unittest discover -s mpsoc/ps/modules/webserver/tests -v
 ```
 
 ## Debugging

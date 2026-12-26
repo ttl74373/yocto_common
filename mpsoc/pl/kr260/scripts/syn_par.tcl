@@ -6,22 +6,37 @@ if { [catch {set DIR_YOCTO_COMMON $::env(DIR_YOCTO_COMMON)}] } {
 set script_dir [file dirname [file normalize [info script]]]
 set pl_target_dir [file dirname $script_dir]
 if { [info exists ::env(DIR_MPSOC)] && $::env(DIR_MPSOC) ne "" } {
-    set modules_dir [file normalize "$::env(DIR_MPSOC)/modules"]
+    set pl_modules_dir [file normalize "$::env(DIR_MPSOC)/pl/modules"]
 } else {
-    set modules_dir [file normalize "$pl_target_dir/../../modules"]
+    set pl_modules_dir [file normalize "$pl_target_dir/../modules"]
 }
-if { [info exists ::env(MPSOC_MODULES_DIR)] && $::env(MPSOC_MODULES_DIR) ne "" } {
-    set modules_dir [file normalize $::env(MPSOC_MODULES_DIR)]
+if { [info exists ::env(MPSOC_PL_MODULES_DIR)] && $::env(MPSOC_PL_MODULES_DIR) ne "" } {
+    set pl_modules_dir [file normalize $::env(MPSOC_PL_MODULES_DIR)]
 }
-set module_name "my_module"
+set module_names [list]
 if { [info exists ::env(MPSOC_MODULES)] && [string trim $::env(MPSOC_MODULES)] ne "" } {
-    set module_name [lindex [split [string trim $::env(MPSOC_MODULES)]] 0]
+    set module_names [split [string trim $::env(MPSOC_MODULES)]]
+} else {
+    foreach module_dir [lsort [glob -nocomplain -type d "$pl_modules_dir/*"]] {
+        set candidate [file tail $module_dir]
+        if { [file exists "$module_dir/rtl/$candidate.vhd"] } {
+            lappend module_names $candidate
+        }
+    }
 }
-set module_dir [file normalize "$modules_dir/$module_name"]
-set axi_regs_rtl [file normalize "$module_dir/rtl/$module_name.vhd"]
-if { ![file exists $axi_regs_rtl] } {
-    puts stderr "*** ERROR missing PL RTL: $axi_regs_rtl"
+if { [llength $module_names] == 0 } {
+    puts stderr "*** ERROR no enabled PL modules with RTL found in $pl_modules_dir"
     exit 1
+}
+set module_rtls [list]
+foreach module_name $module_names {
+    set module_dir [file normalize "$pl_modules_dir/$module_name"]
+    set rtl_file [file normalize "$module_dir/rtl/$module_name.vhd"]
+    if { ![file exists $rtl_file] } {
+        puts stderr "*** ERROR missing PL RTL: $rtl_file"
+        exit 1
+    }
+    lappend module_rtls $rtl_file
 }
 if { [info exists ::env(MPSOC_XSA_FILE)] && $::env(MPSOC_XSA_FILE) ne "" } {
     set xsa_out_file [file normalize $::env(MPSOC_XSA_FILE)]
@@ -244,7 +259,9 @@ set obj [get_filesets utils_1]
 
 
 # Adding sources referenced in BDs, if not already added
-add_files -norecurse -fileset sources_1 $axi_regs_rtl
+foreach rtl_file $module_rtls {
+  add_files -norecurse -fileset sources_1 $rtl_file
+}
 update_compile_order -fileset sources_1
 
 
@@ -825,7 +842,7 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   # Create instance: axi_smc, and set properties
   set axi_smc [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 axi_smc ]
   set_property -dict [list \
-    CONFIG.NUM_MI {4} \
+    CONFIG.NUM_MI [expr {3 + [llength $::module_names]}] \
     CONFIG.NUM_SI {2} \
   ] $axi_smc
 
@@ -853,8 +870,11 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   ] $axi_smc_dma
 
 
-  # Create instance: my_module_0 (AXI-Lite scratch register block)
-  set my_module_0 [ create_bd_cell -type module -reference my_module my_module_0 ]
+  # Create one AXI-Lite module instance per enabled PL module
+  foreach module_name $::module_names {
+    set module_instance "${module_name}_0"
+    create_bd_cell -type module -reference $module_name $module_instance
+  }
 
 
   # Create instance: axi_intc_0, and set properties
@@ -892,7 +912,12 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   connect_bd_intf_net -intf_net axi_smc_M00_AXI [get_bd_intf_pins axi_smc/M00_AXI] [get_bd_intf_pins axi_gpio_0/S_AXI]
   connect_bd_intf_net -intf_net axi_smc_M01_AXI [get_bd_intf_pins axi_smc/M01_AXI] [get_bd_intf_pins axi_intc_0/s_axi]
   connect_bd_intf_net -intf_net axi_smc_M02_AXI [get_bd_intf_pins axi_smc/M02_AXI] [get_bd_intf_pins axi_dma_0/S_AXI_LITE]
-  connect_bd_intf_net -intf_net axi_smc_M03_AXI [get_bd_intf_pins axi_smc/M03_AXI] [get_bd_intf_pins my_module_0/s_axi]
+  set module_index 0
+  foreach module_name $::module_names {
+    set mi_name [format "M%02d_AXI" [expr {3 + $module_index}]]
+    connect_bd_intf_net -intf_net axi_smc_${mi_name} [get_bd_intf_pins axi_smc/${mi_name}] [get_bd_intf_pins ${module_name}_0/s_axi]
+    incr module_index
+  }
   connect_bd_intf_net -intf_net axi_smc_dma_M00_AXI [get_bd_intf_pins axi_smc_dma/M00_AXI] [get_bd_intf_pins zynq_ultra_ps_e_0/S_AXI_HP0_FPD]
   connect_bd_intf_net -intf_net axi_dma_0_M_AXI_MM2S [get_bd_intf_pins axi_dma_0/M_AXI_MM2S] [get_bd_intf_pins axi_smc_dma/S00_AXI]
   connect_bd_intf_net -intf_net axi_dma_0_M_AXI_S2MM [get_bd_intf_pins axi_dma_0/M_AXI_S2MM] [get_bd_intf_pins axi_smc_dma/S01_AXI]
@@ -912,31 +937,39 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins xlconcat_0/In2]
   connect_bd_net -net xlconcat_0_dout  [get_bd_pins xlconcat_0/dout] \
   [get_bd_pins zynq_ultra_ps_e_0/pl_ps_irq0]
-  connect_bd_net -net clk_wiz_0_clk_out1  [get_bd_pins clk_wiz_0/clk_out1] \
-  [get_bd_pins axi_smc/aclk] \
-  [get_bd_pins axi_smc_dma/aclk] \
-  [get_bd_pins axi_gpio_0/s_axi_aclk] \
-  [get_bd_pins proc_sys_reset_0/slowest_sync_clk] \
-  [get_bd_pins axi_intc_0/s_axi_aclk] \
-  [get_bd_pins axi_dma_0/s_axi_lite_aclk] \
-  [get_bd_pins axi_dma_0/m_axi_mm2s_aclk] \
-  [get_bd_pins axi_dma_0/m_axi_s2mm_aclk] \
-  [get_bd_pins my_module_0/s_axi_aclk] \
-  [get_bd_pins system_ila_dma_stream/clk] \
-  [get_bd_pins system_ila_m_axi_lpd/clk] \
-  [get_bd_pins zynq_ultra_ps_e_0/maxihpm0_lpd_aclk] \
-  [get_bd_pins zynq_ultra_ps_e_0/saxihp0_fpd_aclk]
+  set pl_clk_pins [list \
+    [get_bd_pins clk_wiz_0/clk_out1] \
+    [get_bd_pins axi_smc/aclk] \
+    [get_bd_pins axi_smc_dma/aclk] \
+    [get_bd_pins axi_gpio_0/s_axi_aclk] \
+    [get_bd_pins proc_sys_reset_0/slowest_sync_clk] \
+    [get_bd_pins axi_intc_0/s_axi_aclk] \
+    [get_bd_pins axi_dma_0/s_axi_lite_aclk] \
+    [get_bd_pins axi_dma_0/m_axi_mm2s_aclk] \
+    [get_bd_pins axi_dma_0/m_axi_s2mm_aclk] \
+    [get_bd_pins system_ila_dma_stream/clk] \
+    [get_bd_pins system_ila_m_axi_lpd/clk] \
+    [get_bd_pins zynq_ultra_ps_e_0/maxihpm0_lpd_aclk] \
+    [get_bd_pins zynq_ultra_ps_e_0/saxihp0_fpd_aclk]]
+  foreach module_name $::module_names {
+    lappend pl_clk_pins [get_bd_pins ${module_name}_0/s_axi_aclk]
+  }
+  connect_bd_net -net clk_wiz_0_clk_out1  {*}$pl_clk_pins
   connect_bd_net -net clk_wiz_0_locked  [get_bd_pins clk_wiz_0/locked] \
   [get_bd_pins proc_sys_reset_0/dcm_locked]
-  connect_bd_net -net proc_sys_reset_0_peripheral_aresetn  [get_bd_pins proc_sys_reset_0/peripheral_aresetn] \
-  [get_bd_pins axi_gpio_0/s_axi_aresetn] \
-  [get_bd_pins axi_smc/aresetn] \
-  [get_bd_pins axi_smc_dma/aresetn] \
-  [get_bd_pins axi_intc_0/s_axi_aresetn] \
-  [get_bd_pins axi_dma_0/axi_resetn] \
-  [get_bd_pins system_ila_dma_stream/resetn] \
-  [get_bd_pins system_ila_m_axi_lpd/resetn] \
-  [get_bd_pins my_module_0/s_axi_aresetn]
+  set pl_reset_pins [list \
+    [get_bd_pins proc_sys_reset_0/peripheral_aresetn] \
+    [get_bd_pins axi_gpio_0/s_axi_aresetn] \
+    [get_bd_pins axi_smc/aresetn] \
+    [get_bd_pins axi_smc_dma/aresetn] \
+    [get_bd_pins axi_intc_0/s_axi_aresetn] \
+    [get_bd_pins axi_dma_0/axi_resetn] \
+    [get_bd_pins system_ila_dma_stream/resetn] \
+    [get_bd_pins system_ila_m_axi_lpd/resetn]]
+  foreach module_name $::module_names {
+    lappend pl_reset_pins [get_bd_pins ${module_name}_0/s_axi_aresetn]
+  }
+  connect_bd_net -net proc_sys_reset_0_peripheral_aresetn  {*}$pl_reset_pins
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_pins axi_intc_0/intr]
   connect_bd_net -net zynq_ultra_ps_e_0_pl_clk0  [get_bd_pins zynq_ultra_ps_e_0/pl_clk0] \
@@ -948,7 +981,16 @@ Port;FD4A0000;FD4AFFFF;1|FPD;DPDMA;FD4C0000;FD4CFFFF;1|FPD;DDR_XMPU5_CFG;FD05000
   # Create address segments
   assign_bd_address -offset 0x80000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs axi_gpio_0/S_AXI/Reg] -force
   assign_bd_address -offset 0x80010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs axi_intc_0/S_AXI/Reg] -force
-  assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs my_module_0/s_axi/reg0] -force
+  set axi_lite_base 0x80020000
+  if { [info exists ::env(MPSOC_AXI_LITE_BASE)] && $::env(MPSOC_AXI_LITE_BASE) ne "" } {
+    set axi_lite_base $::env(MPSOC_AXI_LITE_BASE)
+  }
+  set module_index 0
+  foreach module_name $::module_names {
+    set offset [format "0x%08X" [expr {$axi_lite_base + $module_index * 0x10000}]]
+    assign_bd_address -offset $offset -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs ${module_name}_0/s_axi/reg0] -force
+    incr module_index
+  }
   assign_bd_address -offset 0x80030000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs axi_dma_0/S_AXI_LITE/Reg] -force
   if {[catch {
     assign_bd_address -offset 0x00000000 -range 0x80000000 -target_address_space [get_bd_addr_spaces axi_dma_0/Data_MM2S] [get_bd_addr_segs zynq_ultra_ps_e_0/SAXIGP2/HP0_DDR_LOW] -force

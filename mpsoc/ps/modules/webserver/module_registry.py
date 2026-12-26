@@ -14,13 +14,21 @@ def descriptor_roots() -> list[Path]:
         if item:
             roots.append(Path(item))
     roots.append(Path("/usr/share/mpsoc/modules"))
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "modules"
+    env_contracts = os.environ.get("MPSOC_CONTRACTS_DIR", "")
+    if env_contracts:
+        roots.append(Path(env_contracts))
+    parents = list(Path(__file__).resolve().parents)
+    for parent in parents:
+        candidate = parent / "contracts"
         if candidate.is_dir():
             roots.append(candidate)
             break
     else:
-        roots.append(Path(__file__).resolve().parents[3] / "modules")
+        for parent in parents:
+            candidate = parent / "modules"
+            if candidate.is_dir() and any(candidate.glob("*/module.json")):
+                roots.append(candidate)
+                break
     return roots
 
 

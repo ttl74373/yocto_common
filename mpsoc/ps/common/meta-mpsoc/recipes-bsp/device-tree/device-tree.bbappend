@@ -1,7 +1,7 @@
-FILESEXTRAPATHS:prepend := "${@':'.join(os.path.join(d.getVar('MPSOC_MODULES_DIR'), m) for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}:"
+FILESEXTRAPATHS:prepend := "${@':'.join(os.path.join(d.getVar('MPSOC_CONTRACTS_DIR'), m) for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}:"
 
-# Compile each enabled module overlay to <module>.dtbo and deploy it alongside
-# the other device-tree blobs.
+# Compile each enabled contract overlay (contracts/<module>/<module>.dtso) to
+# <module>.dtbo and deploy it alongside the other device-tree blobs.
 EXTRA_DT_FILES += "${@' '.join(m + '.dtso' for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}"
 
 # Apply the overlay to the generated base DTB and to the final board DTBs
