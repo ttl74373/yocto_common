@@ -28,7 +28,7 @@ mpsoc/
     <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
   ps/
     common/        # Shared scripts, config templates, Yocto layer, shared apps
-    python/        # Shared webserver/GUI and host tests
+      webserver/   # Shared register GUI/webserver software module + docs/tests
     <board>/       # Board-specific profile, Yocto conf fragment, U-Boot scripts
 ```
 
@@ -78,11 +78,12 @@ PS common:
   `mpsoc-hello`), which consume module libraries from `modules/<module>/sw/cpp`
   and/or `sw/python`.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `python/`: `webserver.py` + `static/` (shared register GUI webserver),
-  `module_registry.py` (descriptor discovery), and host tests.
-  Module-specific helpers/adapters live in the module's `sw/` tree (for example
-  `modules/my_module/sw/python/my_module.py`, which reads `module.json` for register
-  metadata, device-tree discovery, UIO mapping, and `test_my_module.py`).
+- `common/webserver/`: self-contained software module for the shared register
+  GUI webserver (`mpsoc_webserver.py`, `module_registry.py`, `static/`,
+  `tests/`, and its own `README.md`/`docs/` with architecture and device-tree
+  diagrams). Module-specific register helpers/adapters and DT overlays live in
+  each module's tree (for example `modules/my_module/sw/python/my_module.py`
+  and `modules/my_module/my_module.dtso`).
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).

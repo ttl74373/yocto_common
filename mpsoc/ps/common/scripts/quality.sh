@@ -157,7 +157,7 @@ mpsoc_ci_run() {
     "${DIR_MPSOC}"/modules/*/scripts/*.sh \
     "${DIR_MPSOC}"/modules/*/sim/run_ghdl.sh || return 1
 
-  python3 -m unittest discover -s "${DIR_MPSOC}/ps/python/tests" -v || return 1
+  python3 -m unittest discover -s "${DIR_MPSOC}/ps/common/webserver/tests" -v || return 1
 
   local module sys_cpp out_dir
   out_dir=$(mktemp -d) || return 1

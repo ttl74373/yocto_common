@@ -14,5 +14,7 @@ Both are packaged by the common `meta-mpsoc` Yocto layer and installed into the
 image built by `build_yocto_project <target>`. Integration app sources live under
 `mpsoc/systems/<system>/sw/app/` (for example `mpsoc-hello` uses the module C++
 library from `modules/my_module/sw/cpp`); reusable module SW lives under
-`mpsoc/modules/<module>/sw/`. The shared webserver loads the module descriptor
-(`module.json`) and adapter dynamically via `module_registry.py`.
+`mpsoc/modules/<module>/sw/`. The shared webserver is maintained in its own
+directory (`mpsoc/ps/common/webserver/`) with a `README.md` and architecture,
+device-tree, and Yocto diagrams; it loads the module descriptor (`module.json`)
+and adapter dynamically via `module_registry.py`.

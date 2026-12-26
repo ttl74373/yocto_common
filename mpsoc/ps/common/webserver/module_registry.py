@@ -14,8 +14,13 @@ def descriptor_roots() -> list[Path]:
         if item:
             roots.append(Path(item))
     roots.append(Path("/usr/share/mpsoc/modules"))
-    repo_mpsoc = Path(__file__).resolve().parents[2]
-    roots.append(repo_mpsoc / "modules")
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "modules"
+        if candidate.is_dir():
+            roots.append(candidate)
+            break
+    else:
+        roots.append(Path(__file__).resolve().parents[3] / "modules")
     return roots
 
 

@@ -464,7 +464,7 @@ For local GUI testing on the host without hardware:
 
 ```bash
 PYTHONPATH=mpsoc/modules/my_module/sw/python \
-  python3 mpsoc/ps/python/webserver.py --simulate --host 127.0.0.1 --port 8080
+  python3 mpsoc/ps/common/webserver/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
 ```
 
 ## 9. Optional: NFS root filesystem and network boot

@@ -67,8 +67,11 @@ wrappers referencing `${MPSOC_MODULES_DIR}/<name>/...` and
   regenerates the overlay. Physical addresses live in the board profile
   (`MPSOC_AXI_LITE_BASE`/`MPSOC_AXI_LITE_SIZE`); the board clock lives in
   `MPSOC_PL_CLOCK_HZ`; the module descriptor stays address/board-agnostic.
-* The shared webserver discovers module descriptors (`module_registry.py`) and
-  loads the matching module adapter instead of hardcoding module metadata.
+* The shared webserver (`mpsoc/ps/common/webserver/`) discovers module
+  descriptors (`module_registry.py`) and loads the matching module adapter
+  instead of hardcoding module metadata. It is maintained as a self-contained
+  software module with its own README and architecture/device-tree/Yocto docs
+  (see `mpsoc/ps/common/webserver/README.md`).
 * Modules export reusable C++/Python libraries under `sw/cpp/` and `sw/python/`;
   system apps link/compile against those libraries (for example `mpsoc-hello`
   includes `my_module.hpp`) instead of duplicating discovery/register logic.

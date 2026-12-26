@@ -41,7 +41,7 @@ Shared PS packaging and build wiring:
 | --- | --- |
 | C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` |
 | UIO modprobe config | `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` |
-| Webserver + GUI | `mpsoc/ps/python/webserver.py`, `mpsoc/ps/python/static/` |
+| Webserver + GUI | `mpsoc/ps/common/webserver/` (own `README.md` + `docs/`) |
 | PL build wiring | `mpsoc/pl/kr260/scripts/syn_par.tcl` |
 | DT overlay wiring | `mpsoc/ps/common/meta-mpsoc/recipes-bsp/device-tree/device-tree.bbappend` |
 | Image package list | `mpsoc/ps/common/conf/mpsoc-common.conf.in` |
@@ -247,13 +247,16 @@ enabled by `MPSOC_MODULES`. `main.sh` exposes `my_module`.
 The shared webserver adds a **Counter register** panel (in addition to the
 full register table):
 
-- `webserver.py`: names/kind for register 8, `counter_index` in `/api/info`,
-  and counter load responses with `loaded` / `loaded_hex` (no exact readback
-  match required because the counter keeps counting).
-- `static/index.html`: counter panel with address, current hex/decimal value,
-  load input/button, Read once, and message area.
-- `static/app.js`: `updateCounter()`, `loadCounter()`, and refresh/listener wiring.
-- `static/style.css`: `.counter-panel` and `.counter-load-row` styles.
+- `mpsoc/ps/common/webserver/mpsoc_webserver.py`: names/kind for register 8,
+  `counter_index` in `/api/info`, and counter load responses with `loaded` /
+  `loaded_hex` (no exact readback match required because the counter keeps
+  counting).
+- `mpsoc/ps/common/webserver/static/index.html`: counter panel with address,
+  current hex/decimal value, load input/button, Read once, and message area.
+- `mpsoc/ps/common/webserver/static/app.js`: `updateCounter()`,
+  `loadCounter()`, and refresh/listener wiring.
+- `mpsoc/ps/common/webserver/static/style.css`: `.counter-panel` and
+  `.counter-load-row` styles.
 
 Open it with `webserver kr260 --open` or use the JSON API:
 
