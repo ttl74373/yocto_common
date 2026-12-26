@@ -100,7 +100,7 @@ runs `repo sync`. Override the directory with `export MPSOC_YOCTO_DIR=...` if
 you want it somewhere else.
 
 Configure the build and add the `meta-mpsoc` layer (which contains thin package
-recipes for module/system sources such as `my-module`, `mpsoc-hello`, and
+recipes for module/system sources such as `mpsoc-modules`, `mpsoc-module-apps`, `mpsoc-hello`, and
 `mpsoc-dma`). Image package composition comes from
 `mpsoc/systems/mpsoc_demo/system.conf` via `MPSOC_SYSTEM_PACKAGES`:
 

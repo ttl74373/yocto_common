@@ -5,30 +5,17 @@
 namespace mpsoc::my_module {
 namespace {
 
-constexpr const char* kNodeNamePrefixes[] = {
-    "my_module",
-    "mpsoc_axi_regs",
-};
-constexpr const char* kCompatiblePrefixes[] = {
-    "xlnx,my-module",
-    "xlnx,mpsoc-axi-regs",
-};
-constexpr const char* kUioNames[] = {
-    "my_module",
-    "mpsoc_axi_regs",
-};
-
 constexpr ModuleConfig kModuleConfig = {
-    "my_module",
+    kName,
     kNodeNamePrefixes,
-    sizeof(kNodeNamePrefixes) / sizeof(kNodeNamePrefixes[0]),
+    kNodeNamePrefixesCount,
     kCompatiblePrefixes,
-    sizeof(kCompatiblePrefixes) / sizeof(kCompatiblePrefixes[0]),
+    kCompatiblePrefixesCount,
     kUioNames,
-    sizeof(kUioNames) / sizeof(kUioNames[0]),
+    kUioNamesCount,
     kDefaultRegCount,
     kRegMagic,
-    static_cast<int32_t>(kCounterIndex),
+    kHasCounter ? static_cast<int32_t>(kCounterIndex) : -1,
 };
 
 } // namespace

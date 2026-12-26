@@ -44,12 +44,21 @@ mpsoc_module_test_run() {
 
   local common_ps_dir cpp_includes=()
   common_ps_dir=$(mpsoc_common_ps_dir)
+  local out_dir cpp_lib
+  out_dir=$(mktemp -d) || return 1
+  if [ -f "${contract_dir}/module.json" ]; then
+    mkdir -p "${out_dir}/include"
+    python3 "${DIR_MPSOC}/ps/common/scripts/module_meta.py" render-cpp "${module}" \
+      --output "${out_dir}/include/${module}_contract.hpp" >/dev/null || {
+      rm -rf "${out_dir}"
+      return 1
+    }
+    cpp_includes+=("-I${out_dir}/include")
+  fi
   [ -d "${ps_dir}/sw/cpp/include" ] && cpp_includes+=("-I${ps_dir}/sw/cpp/include")
   [ -d "${common_ps_dir}/cpp/include" ] && cpp_includes+=("-I${common_ps_dir}/cpp/include")
   [ -d "${common_ps_dir}/apps/include" ] && cpp_includes+=("-I${common_ps_dir}/apps/include")
 
-  local out_dir cpp_lib
-  out_dir=$(mktemp -d) || return 1
   for cpp_lib in "${common_ps_dir}"/cpp/*.cpp; do
     [ -f "${cpp_lib}" ] || continue
     mpsoc_log ">>> Compiling common module library: ${cpp_lib}"
@@ -194,6 +203,15 @@ mpsoc_ci_run() {
   out_dir=$(mktemp -d) || return 1
   local cpp_includes=() cpp_libs=() inc lib module_dir
   common_ps_dir=$(mpsoc_common_ps_dir)
+  mkdir -p "${out_dir}/include"
+  for module in $(mpsoc_list_contract_modules); do
+    python3 "${DIR_MPSOC}/ps/common/scripts/module_meta.py" render-cpp "${module}" \
+      --output "${out_dir}/include/${module}_contract.hpp" >/dev/null || {
+      rm -rf "${out_dir}"
+      return 1
+    }
+  done
+  cpp_includes+=("-I${out_dir}/include")
   [ -d "${common_ps_dir}/cpp/include" ] && cpp_includes+=("-I${common_ps_dir}/cpp/include")
   [ -d "${common_ps_dir}/apps/include" ] && cpp_includes+=("-I${common_ps_dir}/apps/include")
   for lib in "${common_ps_dir}"/cpp/*.cpp "${common_ps_dir}"/apps/*.cpp; do

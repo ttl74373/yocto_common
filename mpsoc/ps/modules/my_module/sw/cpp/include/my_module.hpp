@@ -1,13 +1,11 @@
 #pragma once
 
 #include "mpsoc_module.hpp"
+#include <my_module_contract.hpp>
 
 namespace mpsoc::my_module {
 
 inline constexpr const char* kDefaultDtRoot = mpsoc::kDefaultDtRoot;
-inline constexpr uint32_t kDefaultRegCount = 9;
-inline constexpr uint32_t kRegMagic = 0x4D50534Fu;
-inline constexpr uint32_t kCounterIndex = 8;
 
 using RegisterBlock = mpsoc::RegisterBlock;
 

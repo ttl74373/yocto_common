@@ -49,7 +49,7 @@ Shared PS packaging and build wiring:
 
 | Purpose | Path |
 | --- | --- |
-| C++ Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` |
+| C++ Yocto packaging | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-module-apps_1.0.bb` (generic module apps) |
 | UIO modprobe config | `mpsoc/ps/common/meta-mpsoc/recipes-kernel/mpsoc-uio/` |
 | Webserver + GUI | `mpsoc/ps/modules/webserver/` (own `README.md` + `docs/`) |
 | PL build wiring | `mpsoc/pl/kr260/scripts/syn_par.tcl` |
@@ -197,8 +197,9 @@ After boot, Linux exposes:
 
 ### Python helpers (`mpsoc/ps/modules/my_module/sw/python/my_module.py`)
 
-`my_module.py` is a thin adapter over the shared
-`mpsoc/ps/modules/common/python/mpsoc_module.py` runtime and is installed
+`my_module.py` is an optional thin adapter over the shared
+`mpsoc/ps/modules/common/python/mpsoc_module.py` runtime (standard modules can
+use the generic adapter built from `module.json` with no Python file) and is installed
 alongside the shared webserver in `/usr/lib/mpsoc-python/`.
 
 - Discovers the DT node by name/compatible and reads `xlnx,num-regs`.
@@ -237,11 +238,11 @@ my_module --load 0x1000 --iterations 5 --delay-ms 100
 Options: `--device-tree`, `--base`, `--load`, `--iterations`, `--delay-ms`,
 `--devmem` (force `/dev/mem` fallback), `--help`.
 
-The app source is packaged as `my-module_1.0.bb` and installed as
-`/usr/bin/my_module`. `mpsoc-common.conf.in` includes the `my-module` package,
-and `IMAGE_INSTALL` is updated accordingly. Note the hyphen in the recipe/package
-name: BitBake treats `_` as the name/version separator, so the recipe filename
-must be `my-module_1.0.bb` rather than `my_module_1.0.bb`.
+The app source is packaged by the convention-based `mpsoc-module-apps` recipe
+(which builds every enabled module with `sw/cpp` + `sw/apps/<name>_cli.cpp`) and
+installed as `/usr/bin/my_module`. `mpsoc-modules` installs the contract,
+Python/test, and web assets; `mpsoc-common.conf.in` renders the system package
+list into `IMAGE_INSTALL`.
 
 Run from the host over SSH:
 

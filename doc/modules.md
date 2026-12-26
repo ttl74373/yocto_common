@@ -21,8 +21,9 @@ mpsoc/
   ps/modules/my_module/
     README.md                            # PS-side overview
     sw/python/my_module.py               # reusable Python library (reads module.json)
-    sw/cpp/include/my_module.hpp         # reusable C++ API/constants
-    sw/cpp/my_module.cpp                 # reusable C++ library (DT/UIO/mmap/register API)
+    sw/cpp/include/my_module.hpp         # reusable C++ adapter API
+    sw/cpp/include/my_module_contract.hpp # generated C++ constants/prefixes
+    sw/cpp/my_module.cpp                 # thin ModuleConfig adapter
     sw/tests/test_my_module.py           # unit test
     sw/apps/my_module_cli.cpp            # thin demo app using library
     sw/web/                              # optional module-owned webserver pages/assets
@@ -90,13 +91,18 @@ referencing `${MPSOC_CONTRACTS_DIR}/<name>/...`,
   board clock), Python helper consumption, C++ constants, and the generated DT
   overlay. Capability-based validation allows PL-only or PS-only modules.
 * `module_meta.py render-dt <module> --base <base> --size <size> --output ...`
-  regenerates `contracts/<name>/<name>.dtso`. Physical addresses live in the
+  regenerates `contracts/<name>/<name>.dtso`.
+* `module_meta.py render-cpp <module> --output ...` generates the module's C++
+  contract header (`kName`, prefixes, register count, magic, counter index) so
+  C++ adapter constants are not manually duplicated; `module_test` and the
+  generic Yocto app recipe regenerate it during their builds. Physical addresses live in the
   board profile (`MPSOC_AXI_LITE_BASE`/`MPSOC_AXI_LITE_SIZE`); the board clock
   lives in `MPSOC_PL_CLOCK_HZ`; the contract stays address/board-agnostic.
 * The shared webserver (`mpsoc/ps/modules/webserver/`) discovers module
   descriptors (`module_registry.py`) in `mpsoc/contracts/` and installed
-  `/usr/share/mpsoc/modules`, loads matching adapters, and serves per-module
-  pages. Module-owned UI lives under `ps/modules/<name>/sw/web/`.
+  `/usr/share/mpsoc/modules`, loads a custom adapter if one exists or builds the
+  generic adapter from `module.json`, and serves per-module pages. Module-owned
+  UI lives under `ps/modules/<name>/sw/web/`.
 * Modules export reusable C++/Python libraries under `sw/cpp/` and `sw/python/`;
   system apps link/compile against those libraries (for example `mpsoc-hello`
   includes `my_module.hpp`) instead of duplicating discovery/register logic.
@@ -126,22 +132,32 @@ system composition:
 1. Add PL sources under `mpsoc/pl/modules/<name>/` (for example
    `rtl/<name>.vhd`, optional `sim/`) and/or thin PS adapters under
    `mpsoc/ps/modules/<name>/` reusing `ps/modules/common/` infrastructure
-   (Python `ModuleSpec`, C++ `ModuleConfig`, shared CLI/test helpers, optional
-   `sw/web/` and `scripts/<name>.sh`).
+   (optional custom Python `ModuleSpec` adapter -- generic otherwise -- C++
+   `ModuleConfig` + generated `<name>_contract.hpp`, shared CLI/test helpers,
+   optional `sw/web/` and `scripts/<name>.sh`).
 2. Add `mpsoc/contracts/<name>/module.json` for the register/interface (and
-   optional UI) contract, plus `README.md`. Generate the overlay with
-   `python3 mpsoc/ps/common/scripts/module_meta.py render-dt <name> --base <base> --size <size> --output mpsoc/contracts/<name>/<name>.dtso`.
+   optional UI) contract, plus `README.md`. Generate the overlay and C++ contract
+   header:
+
+   ```bash
+   python3 mpsoc/ps/common/scripts/module_meta.py render-dt <name> \
+     --base <base> --size <size> --output mpsoc/contracts/<name>/<name>.dtso
+   python3 mpsoc/ps/common/scripts/module_meta.py render-cpp <name> \
+     --output mpsoc/ps/modules/<name>/sw/cpp/include/<name>_contract.hpp
+   ```
 3. Add `<name>` to `MPSOC_SYSTEM_MODULES` and any requirements/overlay/packages
    to the selected `mpsoc/systems/<name>/system.conf`.
 4. Only if the PL block needs a new physical slot, adjust its base address in
    the board profile/PL address map.
 
 By convention no per-module edits should be needed in `syn_par.tcl`,
-`device-tree.bbappend`, `main.sh`, or per-module host wrappers: module RTL is
-discovered from `pl/modules/<name>/rtl/`, the overlay from
+`device-tree.bbappend`, `main.sh`, per-module host wrappers, or per-module Yocto
+recipes: module RTL is discovered from `pl/modules/<name>/rtl/`, the overlay from
 `contracts/<name>/<name>.dtso`, host scripts from
 `ps/modules/<name>/scripts/`, and webserver integration is generic unless the
-module declares `ui` metadata.
+module declares `ui` metadata. `mpsoc-modules` packages module
+contract/Python/test/web assets and `mpsoc-module-apps` builds standard module
+CLI apps from `sw/cpp` + `sw/apps/<name>_cli.cpp`.
 
 Verify in order: `module_test <name>`, `validate <target>`, `ci <target>`, PL
 build, Yocto build, boot, then `system_test`.

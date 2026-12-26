@@ -49,11 +49,12 @@ mpsoc/
 | File | Purpose | Consumed / used by |
 | --- | --- | --- |
 | `README.md` | PS-side overview: adapters, libraries, tests, app, web UI, host helper, and shared-common links. | Developers. |
-| `sw/python/<name>.py` | Thin module adapter. Loads `contracts/<name>/module.json`, builds a `ModuleSpec`, and re-exports the adapter API (`MODULE_NAME`, `DEFAULT_REG_COUNT`, `MAGIC`, `COUNTER_INDEX`, `register_name/kind`, DT/UIO discovery, `make_register_bank`, `selftest`, etc.) by delegating to `ps/modules/common/python/mpsoc_module.py`. File stem must equal the module name. | Webserver `mpsoc_webserver.py` imports it by name and uses `make_register_bank`/`RegisterBank`/register metadata; `module_test_cli.py`; Python consumers. |
-| `sw/cpp/include/<name>.hpp` | Thin C++ public header: includes `mpsoc_module.hpp`, declares module constants, `module_config()`, and wrapper types/functions (`RegisterBlock`, `AxiLiteMap`, DT/UIO discovery, selftest). Preserves the module namespace API. | Module app (`<name>_cli.cpp`), system apps that include `<name>.hpp`, and module tests/builds. |
-| `sw/cpp/<name>.cpp` | Thin C++ adapter: defines the module's node/compatible/UIO prefix arrays and one `mpsoc::ModuleConfig` from `module.json` constants, then forwards to shared `mpsoc_module.cpp`. | Compiled with the module app and system apps; `module_test`/`ci` compile checks; Yocto recipe. |
+| `sw/python/<name>.py` (optional) | Custom Python adapter, only needed when a module has behavior beyond the standard register block. For standard modules the webserver/test CLI build the adapter directly from `contracts/<name>/module.json` via `mpsoc_module.build_module_adapter()`; no module Python file is required. If present, it is loaded by module name and must expose the standard adapter API (`MODULE_NAME`, `DEFAULT_REG_COUNT`, `MAGIC`, `COUNTER_INDEX`, `register_name/kind`, DT/UIO discovery, `make_register_bank`, `selftest`, etc.) by delegating to `ps/modules/common/python/mpsoc_module.py`. | Webserver `mpsoc_webserver.py` (custom adapter if present, otherwise generic adapter); `module_test_cli.py`; Python consumers. |
+| `sw/cpp/include/<name>.hpp` | Thin C++ public header: includes `mpsoc_module.hpp` and generated `<name>_contract.hpp`, then declares `module_config()` and wrapper types/functions (`RegisterBlock`, `AxiLiteMap`, DT/UIO discovery, selftest). | Module app (`<name>_cli.cpp`), system apps that include `<name>.hpp`, and module tests/builds. |
+| `sw/cpp/include/<name>_contract.hpp` | Generated from `contracts/<name>/module.json` by `module_meta.py render-cpp` (also regenerated during `module_test`/Yocto builds). Contains module constants (`kName`, prefixes, `kDefaultRegCount`, `kRegMagic`, `kHasCounter`, `kCounterIndex`); never edit by hand. | Included by `<name>.hpp`; consumed by `<name>.cpp` `ModuleConfig`; validated against `module.json` by `module_meta.py`. |
+| `sw/cpp/<name>.cpp` | Thin C++ adapter: defines one `mpsoc::ModuleConfig` from the generated contract constants/prefix arrays and forwards to shared `mpsoc_module.cpp`. No manual constants to keep in sync. | Compiled with the module app and system apps; `module_test`/`ci` compile checks; generic `mpsoc-module-apps` recipe. |
 | `sw/apps/<name>_cli.cpp` | Thin demo CLI; parses no options itself, only calls `mpsoc::module_cli::run(argc, argv, mpsoc::<name>::module_config(), "<name>")`. | Installed as `/usr/bin/<name>` by the module recipe; run from the host with `module <name> <target> [args]` or `<name>` on the board. |
-| `sw/tests/test_<name>.py` | Thin register test CLI; loads `sw/python/<name>.py` and calls common `run_module_test_cli`. Supports `--simulate` host testing and hardware/UIO/devmem options. | `module_test <name>` runs it with `--simulate`; installed on target for `test-<name>` hardware verification. |
+| `sw/tests/test_<name>.py` (optional) | Thin register test CLI; loads a custom adapter or uses `load_generic_adapter()` and calls common `run_module_test_cli`. Supports `--simulate` host testing and hardware/UIO/devmem options. | `module_test <name>` runs any `sw/tests/test_*.py` with `--simulate`; generic `mpsoc-modules` package installs it and `/usr/bin/test-<name>` on target. |
 | `sw/web/app.js` | Optional module-owned UI behavior. Registers `init`, `onRefresh`, and `onWrite` hooks with `window.MpsocUI`; uses shared API helpers (`ctx.refresh()`, `ctx.writeRegister()`, `ctx.parseValue()`, `ctx.apiFetch()`). | `mpsoc_webserver.py` injects the script into `/modules/<name>/`; generic shell calls module hooks on refresh/write. |
 | `sw/web/style.css` | Optional module-owned CSS (can use shared CSS variables/classes such as `--accent`, `.panel`, `.info-grid`, `.btn`). | Injected as `/modules/<name>/ui/style.css` by the webserver when declared in `module.json` `ui.styles`. |
 | `sw/web/pages/<id>.html` | Optional module-owned page/section fragment. Referenced from `module.json` `ui.pages[].fragment`; injected into a `data-module-page="<id>"` section of the shared module page shell. | `mpsoc_webserver.py` renders it into `/modules/<name>/`; shared `app.js` handles tab switching. |
@@ -175,13 +176,17 @@ cd mpsoc/pl/modules/<name>/sim
 
 ---
 
-## 3. PS Python adapter
+## 3. PS Python adapter (optional)
 
-Create `mpsoc/ps/modules/<name>/sw/python/<name>.py` as a thin adapter over
-`mpsoc/ps/modules/common/python/mpsoc_module.py`. The file name/stem must equal
-the module name because the webserver imports the adapter by module name.
+For standard register modules, **no Python file is required**: the webserver and
+test CLI build an adapter directly from `contracts/<name>/module.json` using
+`mpsoc_module.build_module_adapter()`. Only create
+`mpsoc/ps/modules/<name>/sw/python/<name>.py` if the module has custom Python
+behavior or custom adapter functions. If present, the file stem must equal the
+module name and it is loaded instead of the generic adapter.
 
-Pattern (see `mpsoc/ps/modules/my_module/sw/python/my_module.py`):
+Pattern when a custom adapter is needed (see
+`mpsoc/ps/modules/my_module/sw/python/my_module.py`):
 
 ```python
 """Lightweight module adapter for the <name> register block."""
@@ -224,10 +229,10 @@ Copy the small wrapper functions from `my_module.py`:
 `selftest_counter`, plus the `SimulatedBackend` binding. Do not reimplement
 device-tree parsing, UIO/devmem mapping, or register banking.
 
-The adapter is the contract consumed by:
-- `mpsoc_webserver.py` (imports the adapter and calls `make_register_bank`,
-  `RegisterBank`, `COUNTER_INDEX`, `MAGIC`, `register_name`, `register_kind`,
-  `format_hex`, `parse_register_value`)
+The adapter API is consumed by:
+- `mpsoc_webserver.py` (custom adapter if present, otherwise generic adapter;
+  calls `make_register_bank`, `RegisterBank`, `COUNTER_INDEX`, `MAGIC`,
+  `register_name`, `register_kind`, `format_hex`, `parse_register_value`)
 - `mpsoc/ps/modules/common/tests/module_test_cli.py`
 - system apps that import the Python library.
 
@@ -239,18 +244,28 @@ The adapter is the contract consumed by:
 
 Copy the thin adapter pattern from
 `mpsoc/ps/modules/my_module/sw/cpp/` into
-`mpsoc/ps/modules/<name>/sw/cpp/`:
+`mpsoc/ps/modules/<name>/sw/cpp/`.
 
-- `include/<name>.hpp`: include `mpsoc_module.hpp`, expose namespace
-  `mpsoc::<name>`, constants (`kDefaultRegCount`, `kRegMagic`, `kCounterIndex`),
-  `module_config()`, and thin wrappers for `RegisterBlock`, `AxiLiteMap`,
-  discovery/UIO/selftest. Keep the public shape of `my_module.hpp`.
-- `<name>.cpp`: define `kNodeNamePrefixes` (`"<name>"`, legacy
-  `"mpsoc_axi_regs"`), `kCompatiblePrefixes` (`"xlnx,<name>-..."`, legacy
-  `"xlnx,mpsoc-axi-regs"`), `kUioNames` (`"<name>"`, legacy
-  `"mpsoc_axi_regs"`), and one `mpsoc::ModuleConfig` using the constants above.
-  Forward the wrapper functions to the `mpsoc::` functions in
-  `mpsoc_module.cpp`.
+Do **not** manually define register-count/magic/prefix constants. Generate the
+module contract header from `module.json`:
+
+```bash
+python3 mpsoc/ps/common/scripts/module_meta.py render-cpp <name> \
+  --output mpsoc/ps/modules/<name>/sw/cpp/include/<name>_contract.hpp
+```
+
+The generated header provides `kName`, `kNodeNamePrefixes`,
+`kCompatiblePrefixes`, `kUioNames`, their counts, `kDefaultRegCount`,
+`kRegMagic`, `kHasCounter`, and `kCounterIndex`. `module_test` and the generic
+Yocto app recipe also regenerate it during their build.
+
+- `include/<name>.hpp`: include `mpsoc_module.hpp` and
+  `<name>_contract.hpp`; expose `module_config()` and thin wrappers for
+  `RegisterBlock`, `AxiLiteMap`, discovery/UIO/selftest matching
+  `my_module.hpp`.
+- `<name>.cpp`: define one `mpsoc::ModuleConfig` using the generated constants
+  and arrays, then forward wrappers to `mpsoc::` functions in
+  `mpsoc_module.cpp`. No constants are duplicated in the module source.
 
 The shared runtime supplies device-tree discovery, UIO/devmem mmap,
 `AxiLiteMap`, and `selftest_register_block`.
@@ -351,9 +366,13 @@ reach `/usr/share/mpsoc/modules/<name>/` on the target.
 
 ### Python test
 
-Create `mpsoc/ps/modules/<name>/sw/tests/test_<name>.py` as a thin wrapper over
-the common CLI, copying the path setup from
+If the module has a custom Python adapter, create
+`mpsoc/ps/modules/<name>/sw/tests/test_<name>.py` as a thin wrapper over the
+common CLI, copying the path setup from
 `mpsoc/ps/modules/my_module/sw/tests/test_my_module.py`:
+
+For a standard module with no custom Python adapter, skip the `import <name>`
+line and use the generic adapter helper instead:
 
 ```python
 #!/usr/bin/env python3
@@ -377,6 +396,16 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+```
+
+Generic (no custom adapter) variant:
+
+```python
+from module_test_cli import load_generic_adapter, run_module_test_cli
+
+def main(argv: list[str] | None = None) -> int:
+    adapter = load_generic_adapter("<name>", search_from=__file__)
+    return run_module_test_cli(adapter, argv)
 ```
 
 ### Host helper (optional)
@@ -405,7 +434,7 @@ Edit the selected system, for example
 MPSOC_SYSTEM_MODULES="${MPSOC_SYSTEM_MODULES:-my_module <name>}"
 MPSOC_SYSTEM_MODULE_REQUIREMENTS="${MPSOC_SYSTEM_MODULE_REQUIREMENTS:-my_module>=1.0 <name>>=1.0}"
 MPSOC_SYSTEM_DT_OVERLAYS="${MPSOC_SYSTEM_DT_OVERLAYS:-my_module/my_module.dtso <name>/<name>.dtso}"
-MPSOC_SYSTEM_PACKAGES="${MPSOC_SYSTEM_PACKAGES:-mpsoc-hello my-module mpsoc-webserver <name>-pkg}"
+MPSOC_SYSTEM_PACKAGES="${MPSOC_SYSTEM_PACKAGES:-mpsoc-hello mpsoc-module-apps mpsoc-modules mpsoc-webserver}"
 MPSOC_SYSTEM_TEST_COMMANDS="${MPSOC_SYSTEM_TEST_COMMANDS:-hello my_module <name>}"
 ```
 
@@ -424,36 +453,34 @@ the PL address map.
 
 ---
 
-## 8. Yocto packaging (thin recipes)
+## 8. Yocto packaging (convention-based, no per-module recipe)
 
-Shared `meta-mpsoc` recipes are templates; no generator is used. Add packaging
-only for the new module's artifacts:
+Standard modules need **no per-module recipe**:
 
-1. **C++ app recipe** (if the module has `sw/cpp` + `sw/apps`):
-   copy `mpsoc/ps/common/meta-mpsoc/recipes-apps/my_module/my-module_1.0.bb` to
-   `<name>-<version>.bb` (use a hyphen in the BitBake recipe/package name if the
-   module name contains `_`). Point `FILESEXTRAPATHS` at
-   `${MPSOC_PS_MODULES_DIR}/<name>/sw:` and `${MPSOC_PS_MODULES_DIR}/common:`;
-   include the module's `cpp`/`apps` files plus the shared
-   `mpsoc_module.{hpp,cpp}` and `module_cli.{hpp,cpp}` sources; compile with
-   both include directories and install `/usr/bin/<name>`.
+- `mpsoc-modules` (in `meta-mpsoc/recipes-apps/mpsoc-modules_1.0.bb`)
+  packages for every module in `MPSOC_SYSTEM_MODULES`:
+  - `contracts/<name>/module.json` -> `/usr/share/mpsoc/modules/<name>/module.json`
+  - optional `sw/python/*.py` -> `/usr/lib/mpsoc-python/`
+  - optional `sw/tests/test_<name>.py` -> `/usr/lib/mpsoc-python/test_<name>.py`
+    plus `/usr/bin/test-<name>`
+  - optional `sw/web/*` -> `/usr/share/mpsoc/modules/<name>/web/`
+  - shared Python runtime `common/python/mpsoc_module.py` and
+    `common/tests/module_test_cli.py`
+- `mpsoc-module-apps` (in
+  `meta-mpsoc/recipes-apps/mpsoc-module-apps_1.0.bb`) builds one CLI app for
+  every enabled module that has `sw/cpp/<name>.cpp` +
+  `sw/apps/<name>_cli.cpp`, regenerates `<name>_contract.hpp` from the contract,
+  links the shared C++/CLI runtime, and installs `/usr/bin/<name>`.
+- `mpsoc-webserver` installs the generic webserver shell/registry/service and
+  `RDEPENDS` on `mpsoc-modules`.
 
-2. **Python adapter/test + module web UI** (if using the shared webserver):
-   the `mpsoc-webserver` package already installs the common runtime
-   (`mpsoc_module.py`, `module_test_cli.py`, `module_registry.py`). Add the new
-   module's
-   - `sw/python/<name>.py` -> `/usr/lib/mpsoc-python/`
-   - `sw/tests/test_<name>.py` -> `/usr/lib/mpsoc-python/test_<name>.py`
-   - `contracts/<name>/module.json` -> `/usr/share/mpsoc/modules/<name>/module.json`
-   - `sw/web/*` -> `/usr/share/mpsoc/modules/<name>/web/`
-   to the appropriate module/webserver recipe, and add a `/usr/bin/test-<name>`
-   wrapper if needed. Keep `module.json` and `sw/web/` installed side-by-side:
-   the webserver resolves module UI from that directory.
+Add `mpsoc-module-apps` and `mpsoc-modules` to `MPSOC_SYSTEM_PACKAGES` in
+`system.conf` (already in step 7). A module with nonstandard packaging (for
+example a kernel module or extra native library) still gets its own thin recipe;
+standard register modules do not.
 
-3. Add the resulting package name(s) to `MPSOC_SYSTEM_PACKAGES` in
-   `system.conf` (already in step 7).
-
-Recipes stay thin wrappers; module source layouts remain the source of truth.
+Module source layouts remain the source of truth; packaging discovers files by
+convention from `MPSOC_SYSTEM_MODULES`.
 
 ---
 
@@ -496,14 +523,15 @@ register table plus the module-owned Counter page.
 - [ ] Contract: `contracts/<name>/module.json`, generated `<name>.dtso`,
       `README.md`
 - [ ] PL: `pl/modules/<name>/rtl/<name>.vhd`, `sim/` (if PL-backed)
-- [ ] PS Python: `ps/modules/<name>/sw/python/<name>.py` thin `ModuleSpec`
-      adapter
+- [ ] PS Python: optional `ps/modules/<name>/sw/python/<name>.py` custom
+      adapter (generic adapter is automatic from `module.json`)
 - [ ] PS C++: `sw/cpp/include/<name>.hpp`, `sw/cpp/<name>.cpp` thin
-      `ModuleConfig` adapter
+      `ModuleConfig` adapter + generated `include/<name>_contract.hpp`
 - [ ] PS app: `sw/apps/<name>_cli.cpp` calling `mpsoc::module_cli::run`
 - [ ] PS test: `sw/tests/test_<name>.py` calling `run_module_test_cli`
 - [ ] Web: optional `sw/web/` + `ui` metadata in `module.json`
 - [ ] Host helper: optional `scripts/<name>.sh`
 - [ ] System: add module/overlay/package/test entries to `system.conf`
-- [ ] Yocto: thin package recipe(s) for module SW/web/contract
+- [ ] Yocto: generic `mpsoc-module-apps`/`mpsoc-modules` packages cover the
+      standard module; add a thin recipe only for nonstandard SW
 - [ ] Validate: `module_test <name>`, `validate kr260`, `ci kr260`

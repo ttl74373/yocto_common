@@ -120,6 +120,22 @@ class MyModuleTests(unittest.TestCase):
             self.assertEqual(found.path, dev / "uio0")
             self.assertEqual(found.map_size, 0x10000)
 
+    def test_generic_adapter_without_python_file(self):
+        import mpsoc_module
+
+        descriptor = json.loads(
+            (REPO_MPSOC_DIR / "contracts" / "my_module" / "module.json").read_text()
+        )
+        adapter = mpsoc_module.build_module_adapter(descriptor)
+        self.assertEqual(adapter.MODULE_NAME, "my_module")
+        self.assertEqual(adapter.DEFAULT_REG_COUNT, DEFAULT_REG_COUNT)
+        bank, info = adapter.make_register_bank(simulate=True)
+        try:
+            self.assertEqual(info.count, DEFAULT_REG_COUNT)
+            self.assertEqual(adapter.selftest(bank), [])
+        finally:
+            bank.close()
+
     def test_uio_backend_mmap(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "uio0"

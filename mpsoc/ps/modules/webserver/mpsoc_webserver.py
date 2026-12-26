@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import html
 import importlib
+import importlib.util
 import json
 import mimetypes
 import os
@@ -20,6 +21,14 @@ from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
 from module_registry import discover_descriptors
+
+_COMMON_PYTHON = Path(__file__).resolve().parent.parent / "common" / "python"
+if _COMMON_PYTHON.is_dir() and str(_COMMON_PYTHON) not in sys.path:
+    sys.path.insert(0, str(_COMMON_PYTHON))
+try:
+    import mpsoc_module as _common_module
+except ImportError:  # installed flat alongside mpsoc_webserver.py
+    _common_module = importlib.import_module("mpsoc_module")
 
 STATIC_DIR = Path(__file__).resolve().with_name("static")
 MAX_BODY_BYTES = 64 * 1024
@@ -45,6 +54,21 @@ def _string_list(value: object) -> list[str]:
     return [item for item in value if isinstance(item, str) and item.strip()]
 
 
+
+
+def _load_module_adapter(descriptor: dict, module_dir: Path, name: str):
+    custom_path = module_dir / "sw" / "python" / f"{name}.py"
+    if custom_path.is_file():
+        spec = importlib.util.spec_from_file_location(f"_mpsoc_adapter_{name}", custom_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load module adapter: {custom_path}")
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        return adapter
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError:
+        return _common_module.build_module_adapter(descriptor)
 
 
 def _resolve_module_source_dir(contract_dir: Path, name: str) -> Path:
@@ -724,7 +748,7 @@ def make_server(
         dt_node: str | None = None
         error: str | None = None
         try:
-            adapter = importlib.import_module(name)
+            adapter = _load_module_adapter(descriptor, module_dir, name)
             effective_dt_root = (
                 dt_root
                 if dt_root is not None
