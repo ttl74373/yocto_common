@@ -125,7 +125,7 @@ mpsoc_configure_yocto() {
   mpsoc_source_xilinx 1 || return 1
 
   local common_template="${DIR_MPSOC}/ps/common/conf/mpsoc-common.conf.in"
-  local target_template="${DIR_MPSOC}/ps/${MPSOC_TARGET}/conf/mpsoc-target.conf.in"
+  local target_template="$(mpsoc_image_dir "${MPSOC_IMAGE}")/${MPSOC_TARGET}/conf/mpsoc-target.conf.in"
   local layer_dir="${DIR_MPSOC}/ps/common/meta-mpsoc"
   if [ ! -f "${target_template}" ]; then
     mpsoc_err "Target config template not found: ${target_template}"
