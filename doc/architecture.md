@@ -24,7 +24,9 @@ mpsoc/
           scripts/syn_par.tcl
           scripts/build_targets.tcl
           scripts/build.sh
+          ip/block_diagram.tcl
           src/mpsoc_0_top_kr260.vhd
+          src/mpsoc_0_top_kr260.xdc
         zcu102/ genesyszuev5/  # planned target placeholders
     common/        # Shared PL docs and Tcl/build conventions
   ps/
@@ -70,8 +72,11 @@ Modules (`mpsoc/pl/modules/<module>/` + `mpsoc/ps/modules/<module>/`):
   commands/owner, and `sw/app/` holds the integration app/service/tests.
   Images are board-agnostic; target-specific wrappers live under
   `mpsoc/ps/images/<image>/<target>/` (PS profile/conf/boot) and
-  `mpsoc/pl/images/<image>/<target>/` (Vivado `syn_par.tcl` + target VHDL
-  wrapper such as `mpsoc_0_top_kr260.vhd`).
+  `mpsoc/pl/images/<image>/<target>/` (Vivado `syn_par.tcl` + VHDL top such as
+  `mpsoc_0_top_kr260.vhd` + constraints such as `mpsoc_0_top_kr260.xdc`). The
+  block diagram definition lives under
+  `mpsoc/pl/images/<image>/<target>/ip/block_diagram.tcl` and is instantiated
+  by the VHDL top.
 - The PL wrapper instantiates the target-agnostic top module of the same name
   (`mpsoc/pl/modules/<image>/rtl/<image>.vhd`), following the same pattern as
   the `modules/` + `images/<image>/<target>/` layout.

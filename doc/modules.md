@@ -41,7 +41,9 @@ mpsoc/pl/images/mpsoc_0_top/kr260/
   scripts/syn_par.tcl        target Vivado build script
   scripts/build_targets.tcl
   scripts/build.sh
-  src/mpsoc_0_top_kr260.vhd  target wrapper instantiating mpsoc_0_top
+  ip/block_diagram.tcl       block diagram definition (instantiates mpsoc_0_top)
+  src/mpsoc_0_top_kr260.vhd  target VHDL top instantiating the block diagram
+  src/mpsoc_0_top_kr260.xdc  target constraints
 
 mpsoc/ps/images/mpsoc_0_top/
   README.md

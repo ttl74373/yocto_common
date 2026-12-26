@@ -5,8 +5,13 @@ Vivado PL scripts for the AMD/Xilinx Kria KR260.
 - Entry script: `scripts/build_targets.tcl` (run via `build_pl kr260` or
   `scripts/build.sh`).
 - Design script: `scripts/syn_par.tcl` (target-specific wrapper build).
-- Target wrapper: `src/mpsoc_0_top_kr260.vhd` (instantiates the
-  target-agnostic top module `mpsoc/pl/modules/mpsoc_0_top/rtl/mpsoc_0_top.vhd`).
+- Target VHDL top: `src/mpsoc_0_top_kr260.vhd` (instantiates the block diagram
+  generated from `mpsoc/pl/images/mpsoc_0_top/kr260/ip/block_diagram.tcl`;
+  the block diagram instantiates the target-agnostic top module
+  `mpsoc/pl/modules/mpsoc_0_top/rtl/mpsoc_0_top.vhd`).
+- Block diagram Tcl: `ip/block_diagram.tcl`
+- Target constraints: `src/mpsoc_0_top_kr260.xdc` (added to the Vivado
+  `constrs_1` fileset by `scripts/syn_par.tcl`).
 - Module AXI-Lite register RTL:
   `../../../modules/my_module/rtl/my_module.vhd` (from `kr260/`).
 - XSA output: `scripts/mpsoc_0_top_kr260.xsa` (also configurable via

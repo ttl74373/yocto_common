@@ -7,6 +7,8 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 - Image: `core-image-minimal` (with SSH, Python 3, NFS utilities, `mpsoc-hello`,
   `mpsoc-dma`, and `mpsoc-webserver` added by the config fragment)
 - PL scripts: `mpsoc/pl/images/mpsoc_0_top/kr260/scripts/`
+- Block diagram Tcl: `mpsoc/pl/images/mpsoc_0_top/kr260/ip/block_diagram.tcl`
+- PL constraints: `mpsoc/pl/images/mpsoc_0_top/kr260/src/mpsoc_0_top_kr260.xdc`
 - XSA: `mpsoc/pl/images/mpsoc_0_top/kr260/scripts/mpsoc_0_top_kr260.xsa`
 - PL bitstream: `system.bit` (extracted from the XSA; placed in the `.wic`
   boot partition and the TFTP directory; also embedded in `BOOT.bin`)

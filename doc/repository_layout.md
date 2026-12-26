@@ -17,8 +17,10 @@ mpsoc/
       mpsoc_0_top/
         kr260/
           README.md
+          ip/block_diagram.tcl
           scripts/            syn_par.tcl, build_targets.tcl, build.sh (builds XSA)
           src/mpsoc_0_top_kr260.vhd
+          src/mpsoc_0_top_kr260.xdc
         zcu102/ genesyszuev5/ # planned target placeholders
     common/                   Shared PL docs/conventions
   ps/
