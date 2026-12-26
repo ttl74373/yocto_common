@@ -1,7 +1,9 @@
-# KR260 setup, build, boot, and hello-world test (ELI5)
+# Getting started: build, boot, and hello-world test (ELI5)
 
-This guide assumes you are on the Ubuntu workstation, in the `yocto_common`
-repository root, and have a KR260 board with a Xilinx/Vivado 2024.2 install.
+This guide walks through the full flow on the Ubuntu workstation, in the
+`yocto_common` repository root, with a Xilinx/Vivado 2024.2 install. The
+examples use the KR260 target; see the [targets](targets.md) page and the board
+READMEs for board-specific values and quirks.
 
 Think of the flow in five big steps:
 
@@ -395,7 +397,7 @@ default (`kr260.local`, provided by `avahi-daemon` in the image):
 ```bash
 hello kr260
 # override if you want the router-DNS name or the DHCP IP:
-zMPSOC_BOARD_HOST=kr260 hello kr260
+MPSOC_BOARD_HOST=kr260 hello kr260
 MPSOC_BOARD_HOST=192.168.1.174 hello kr260
 ```
 
@@ -449,7 +451,9 @@ The GUI lists every register of `my_module` with its offset,
 address, current value, and a write box. Register 0 is the read-only magic
 value (`0x4D50534F`); writable registers update the PL immediately and show the
 readback value. The server discovers the base address and register count from
-the `my_module` node in `/proc/device-tree`.
+the `my_module` node in `/proc/device-tree`. See
+[webserver.md](webserver.md) for how the front-end, back-end, device tree, and
+Yocto enablement fit together.
 
 Other helpers and on-board commands:
 
@@ -464,7 +468,7 @@ For local GUI testing on the host without hardware:
 
 ```bash
 PYTHONPATH=mpsoc/modules/my_module/sw/python \
-  python3 mpsoc/ps/python/webserver.py --simulate --host 127.0.0.1 --port 8080
+  python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
 ```
 
 ## 9. Optional: NFS root filesystem and network boot

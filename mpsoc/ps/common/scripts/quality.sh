@@ -81,7 +81,7 @@ mpsoc_validate_run() {
 
   mpsoc_log ">>> Checking for board-specific leakage in modules/systems..."
   local leaked
-  leaked=$(grep -RInE 'kr260|k26-smk|zcu102|genesyszuev5' \
+  leaked=$(grep -RInE 'kr260|k26-smk|genesyszuev5' \
     "${DIR_MPSOC}/modules" "${DIR_MPSOC}/systems" \
     --include='*.vhd' --include='*.v' --include='*.cpp' --include='*.c' \
     --include='*.py' --include='*.sh' --include='*.tcl' --include='*.json' \

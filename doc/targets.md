@@ -1,4 +1,16 @@
-# Targets quick reference
+# Targets
+
+| Target | Status | Instructions |
+| --- | --- | --- |
+| KR260 | Implemented | [PS target README](../mpsoc/ps/kr260/README.md), [PL README](../mpsoc/pl/kr260/README.md) |
+| Genesys ZU-5EV | Planned | [PS target README](../mpsoc/ps/genesyszuev5/README.md), [PL README](../mpsoc/pl/genesyszuev5/README.md) |
+
+Also see [`doc/architecture.md`](architecture.md) for how modules/systems/targets
+fit together, and [`doc/modules.md`](modules.md) for the module/system
+philosophy. The KR260 requires a matching QSPI `BOOT.bin` built with
+`create_bootbin kr260`; see
+[`mpsoc/ps/kr260/README.md`](../mpsoc/ps/kr260/README.md) and
+[`doc/getting_started.md`](getting_started.md) step 5.
 
 ## KR260 (implemented)
 
@@ -34,12 +46,8 @@
 | AXI DMA control | `0x80030000` |
 | DMA device | `/dev/mpsoc_dma` |
 
-See `mpsoc/ps/kr260/README.md`.
-
-## ZCU102 (planned)
-
-Placeholder profile: `mpsoc/ps/zcu102/profile.sh` (`MPSOC_IMPLEMENTED=0`).
-No PL scripts, Yocto machine config, or hello-world address map yet.
+See [`mpsoc/ps/kr260/README.md`](../mpsoc/ps/kr260/README.md) for board-specific
+setup, boot, and provisioning details.
 
 ## Genesys ZU-5EV (planned)
 

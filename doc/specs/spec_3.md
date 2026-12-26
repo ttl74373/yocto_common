@@ -16,7 +16,7 @@ and append to
   - AXI-Lite write/read/verify test against a PL register block.
   - AXI-MM DMA stream loopback write/read/verify test.
 - Repo layout is `mpsoc/{pl,ps}/common` + `mpsoc/{pl,ps}/<target>` so
-  `zcu102`, `genesyszuev5`, etc. can be added beside `kr260` later.
+  additional targets can be added beside `kr260` later.
 - Non-Linux users can follow ELI5 docs and are prompted for required hardware steps
   (SD card device, board serial/network settings, Xilinx tools, etc.).
 - KR260 is the first working target; all infra is target-parameterized rather than KR260-specific.
@@ -51,12 +51,10 @@ mpsoc/
     kr260/                  # kr260 board files, design scripts, XSA output
       scripts/
       design -> generates build artifacts (gitignored or clearly ignored)
-    zcu102/                 # placeholder for later
     genesyszuev5/           # placeholder for later
   ps/
     common/                 # shared Yocto setup/build/deploy/SD/NFS/SSH scripts, common app recipe
     kr260/                  # kr260 machine/local.conf fragments, DT/user DTS, board profile
-    zcu102/                 # placeholder for later
     genesyszuev5/           # placeholder for later
 ```
 - Move `Kria_KR260_boardaware3/scripts/*` under `mpsoc/pl/kr260/scripts/`.
@@ -141,7 +139,7 @@ mpsoc/
     clear PASS/FAIL output and error diagnostics.
   - DMA test allocates a buffer, performs MM2S/S2MM loopback, verifies data pattern and
     reports PASS/FAIL; handle cache/coherency and error/timeout paths.
-  - Device selection/init abstraction so future targets (zcu102, genesyszuev5) can
+  - Device selection/init abstraction so future targets (for example genesyszuev5) can
     supply different addresses/drivers without changing the app.
 - Add a Yocto recipe/layer (or bbappend) to package and install the app into the image;
   add to `IMAGE_INSTALL` in the target profile. Ensure `g++`/toolchain availability in
@@ -176,8 +174,7 @@ mpsoc/
 - Update existing comments in scripts to match the new structure and command names.
 
 ### 9. Multi-target extensibility
-- Add stub/placeholder target profiles and directories for `zcu102` and
-  `genesyszuev5` with documented required fields, without implementing their builds yet.
+- Add stub/placeholder target profiles and directories for `genesyszuev5` with documented required fields, without implementing their builds yet.
 - Verify common scripts contain no KR260-only paths, machine names, or device names
   (grep-based check in review/CI where practical).
 - Provide a documented checklist for adding a new target: PL scripts/XSA, PS machine
@@ -208,7 +205,7 @@ mpsoc/
 4. **M4 – PL demo + hello-world**: add AXI-DMA loopback and app recipe; validate
    AXI-Lite and DMA tests on hardware.
 5. **M5 – ELI5 docs + prompts + extensibility**: finish documentation, interactive
-   prompts, optional NFS, and target-extension stubs/checklist for zcu102/genesyszuev5.
+   prompts, optional NFS, and target-extension stubs/checklist for genesyszuev5.
 6. **M6 – Final clean-room verification**: run end-to-end from clean checkout and record
    results/known limitations.
 

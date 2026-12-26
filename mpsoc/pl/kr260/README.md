@@ -13,6 +13,8 @@ Vivado PL scripts for the AMD/Xilinx Kria KR260.
 The design adds an AXI-Lite register block at `0x80020000` and a simple-mode
 AXI DMA with stream loopback at `0x80030000`; see
 [`mpsoc/ps/kr260/README.md`](../../ps/kr260/README.md) for the full address map.
+Generic build and boot steps are in [`doc/getting_started.md`](../../../doc/getting_started.md)
+and [`doc/build.md`](../../../doc/build.md).
 
 ## Build notes
 

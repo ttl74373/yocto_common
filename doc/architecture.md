@@ -32,8 +32,7 @@ mpsoc/
     <board>/       # Board-specific profile, Yocto conf fragment, U-Boot scripts
 ```
 
-`<board>` is currently `kr260`, with placeholders for `zcu102` and
-`genesyszuev5`.
+`<board>` is currently `kr260`, with a placeholder for `genesyszuev5`.
 
 ### What belongs in `modules`, `common`, and target folders
 
@@ -78,8 +77,9 @@ PS common:
   `mpsoc-hello`), which consume module libraries from `modules/<module>/sw/cpp`
   and/or `sw/python`.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
-- `python/`: `webserver.py` + `static/` (shared register GUI webserver),
-  `module_registry.py` (descriptor discovery), and host tests.
+- `python/`: `mpsoc_webserver.py` + `static/` (shared register GUI webserver),
+  `module_registry.py` (descriptor discovery), and host tests. See
+  [webserver.md](webserver.md) for the architecture and data flow.
   Module-specific helpers/adapters live in the module's `sw/` tree (for example
   `modules/my_module/sw/python/my_module.py`, which reads `module.json` for register
   metadata, device-tree discovery, UIO mapping, and `test_my_module.py`).

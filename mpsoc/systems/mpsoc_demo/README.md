@@ -29,3 +29,14 @@ system_build mpsoc_demo kr260
 system_test mpsoc_demo kr260
 ci kr260
 ```
+
+## Documentation
+
+- [`doc/dma.md`](doc/dma.md) — `mpsoc-hello` AXI-Lite/DMA self-test and the
+  `mpsoc-dma` kernel module.
+- [`doc/webserver.md`](../../../doc/webserver.md) — shared register webserver
+  architecture, data flow, device-tree access, and Yocto enablement.
+- [`doc/testing.md`](../../../doc/testing.md) — host simulation/checks and
+  on-board tests.
+- [`doc/modules.md`](../../../doc/modules.md) — module/system philosophy and
+  contracts.

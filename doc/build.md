@@ -58,35 +58,7 @@ build_all <target>
   - Refreshes the NFS export (skipped when invoked from `build_ps` after the
     image publish).
 
-## Example - change/build/test software
-* Add the following to `my_module_cli.cpp`
-```c
-for (int k=0;k<10;k++) {
-  std::cout << "    Hello world!\n";
-}
-```
-* Build and reboot the target
-```bash
-setupProj_yocto_common
-build_yocto_project kr260
-ssh root@kr260.local reboot
-```
-* ssh into target and run my_module
-```bash
-ssh root@kr260.local
-my_module
-```
-* Verify expected result
-```
-    backend: UIO /dev/uio4
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-    Hello world!
-```
+## Examples
+
+For step-by-step how-tos (for example changing and testing `my_module` C++
+software), see [examples/README.md](examples/README.md).
