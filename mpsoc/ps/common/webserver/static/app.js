@@ -1,5 +1,8 @@
 "use strict";
 
+const MODULE = window.MPSOC_MODULE || {};
+const API_BASE = MODULE.apiBase || "/api";
+
 const els = {
   status: document.getElementById("connection-status"),
   base: document.getElementById("info-base"),
@@ -10,25 +13,22 @@ const els = {
   message: document.getElementById("message"),
   refresh: document.getElementById("refresh-button"),
   autoRefresh: document.getElementById("auto-refresh"),
-  counterAddress: document.getElementById("counter-address"),
-  counterValue: document.getElementById("counter-value"),
-  counterDecimal: document.getElementById("counter-decimal"),
-  counterLoad: document.getElementById("counter-load"),
-  counterLoadButton: document.getElementById("counter-load-button"),
-  counterReadButton: document.getElementById("counter-read-button"),
-  counterMessage: document.getElementById("counter-message"),
 };
 
 const rowByIndex = new Map();
+const uiHooks = [];
 let refreshTimer = null;
-let counterRegister = null;
+let lastPayload = null;
+let currentMagicHex = null;
 
 function setMessage(text, kind) {
+  if (!els.message) return;
   els.message.textContent = text;
   els.message.className = "message-area" + (kind ? " " + kind : "");
 }
 
 function setStatus(text, kind) {
+  if (!els.status) return;
   els.status.textContent = text;
   els.status.className = "status-pill" + (kind ? " " + kind : "");
 }
@@ -38,6 +38,12 @@ function hex32(value) {
 }
 
 function parseValue(text) {
+  if (typeof text === "number") {
+    if (!Number.isInteger(text) || text < 0 || text > 0xffffffff) {
+      throw new Error("value must fit in 32 bits");
+    }
+    return text >>> 0;
+  }
   const trimmed = String(text).trim();
   if (!trimmed) {
     throw new Error("enter a register value");
@@ -99,7 +105,7 @@ function createRow(reg) {
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && reg.writable) {
-      writeRegister(reg.index, input);
+      submitRowWrite(reg.index, input);
     }
   });
   newValue.appendChild(input);
@@ -110,7 +116,7 @@ function createRow(reg) {
     button.type = "button";
     button.className = "btn";
     button.textContent = "Write";
-    button.addEventListener("click", () => writeRegister(reg.index, input));
+    button.addEventListener("click", () => submitRowWrite(reg.index, input));
     action.appendChild(button);
   } else {
     action.className = "readonly-tag";
@@ -122,12 +128,15 @@ function createRow(reg) {
   rowByIndex.set(reg.index, { tr, reg, current, input });
 }
 
-function updateRow(reg) {
+function updateRow(reg, magicHex) {
   const existing = rowByIndex.get(reg.index);
   if (!existing) return;
   existing.reg = reg;
   existing.current.textContent = reg.value_hex;
-  existing.current.classList.toggle("magic-bad", reg.index === 0 && reg.value_hex !== "0x4d50534f");
+  existing.current.classList.toggle(
+    "magic-bad",
+    reg.index === 0 && magicHex && reg.value_hex !== magicHex
+  );
   if (document.activeElement !== existing.input && existing.input.dataset.dirty !== "1") {
     existing.input.value = reg.value_hex;
   }
@@ -135,6 +144,7 @@ function updateRow(reg) {
 
 function renderRegisters(payload) {
   const regs = payload.registers || [];
+  const magicHex = payload.magic_hex || null;
   const expected = new Set(regs.map((reg) => reg.index));
   let rebuild = rowByIndex.size !== regs.length;
   if (!rebuild) {
@@ -151,52 +161,44 @@ function renderRegisters(payload) {
     for (const reg of regs) {
       createRow(reg);
     }
-  } else {
-    for (const reg of regs) {
-      updateRow(reg);
-    }
   }
   for (const reg of regs) {
-    updateRow(reg);
+    updateRow(reg, magicHex);
   }
 }
 
 function updateInfo(payload) {
-  els.base.textContent = payload.base_hex;
-  els.count.textContent = String(payload.count);
-  els.magic.textContent = payload.magic_read_hex;
-  els.magic.classList.toggle("magic-bad", !payload.magic_ok);
-  els.source.textContent = payload.source;
+  if (els.base) els.base.textContent = payload.base_hex;
+  if (els.count) els.count.textContent = String(payload.count);
+  if (els.magic) els.magic.textContent = payload.magic_read_hex;
+  if (els.magic) els.magic.classList.toggle("magic-bad", !payload.magic_ok);
+  if (els.source) els.source.textContent = payload.source;
 }
 
-function setCounterMessage(text, kind) {
-  els.counterMessage.textContent = text;
-  els.counterMessage.className = "message-area" + (kind ? " " + kind : "");
-}
-
-function updateCounter(payload) {
-  const regs = payload.registers || [];
-  const reg = regs.find((item) => item.kind === "counter" || item.index === payload.counter_index);
-  if (!reg) {
-    counterRegister = null;
-    els.counterAddress.textContent = "-";
-    els.counterValue.textContent = "-";
-    els.counterDecimal.textContent = "-";
-    return;
+function runHooks(name, ...args) {
+  for (const hooks of uiHooks) {
+    const callback = hooks && hooks[name];
+    if (typeof callback === "function") {
+      try {
+        callback(uiContext, ...args);
+      } catch (err) {
+        setMessage("Module UI error: " + err.message, "error");
+      }
+    }
   }
-  counterRegister = reg;
-  els.counterAddress.textContent = reg.address_hex;
-  els.counterValue.textContent = reg.value_hex;
-  els.counterDecimal.textContent = String(reg.value);
 }
 
 async function refresh() {
   try {
-    const payload = await apiFetch("/api/registers");
+    const payload = await apiFetch(`${API_BASE}/registers`);
+    lastPayload = payload;
+    currentMagicHex = payload.magic_hex || null;
     updateInfo(payload);
     renderRegisters(payload);
-    updateCounter(payload);
-    setStatus(payload.magic_ok ? "connected" : "ID mismatch", payload.magic_ok ? "ok" : "error");
+    setStatus(
+      payload.magic_ok ? "connected" : "ID mismatch",
+      payload.magic_ok ? "ok" : "error"
+    );
     if (!payload.magic_ok) {
       setMessage(
         "Register 0 read " + payload.magic_read_hex + ", expected " + payload.magic_hex +
@@ -204,13 +206,30 @@ async function refresh() {
         "error"
       );
     }
+    runHooks("onRefresh", payload);
   } catch (err) {
     setStatus("disconnected", "error");
     setMessage(err.message, "error");
+    runHooks("onError", err);
   }
 }
 
-async function writeRegister(index, input) {
+async function writeRegister(index, rawValue) {
+  const value = parseValue(rawValue);
+  const payload = await apiFetch(`${API_BASE}/registers/${index}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  const reg = payload.register;
+  if (reg) {
+    updateRow(reg, currentMagicHex);
+    runHooks("onWrite", reg, payload);
+  }
+  return payload;
+}
+
+async function submitRowWrite(index, input) {
   let value;
   try {
     value = parseValue(input.value);
@@ -220,15 +239,10 @@ async function writeRegister(index, input) {
   }
   input.disabled = true;
   try {
-    const payload = await apiFetch("/api/registers/" + index, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value }),
-    });
+    const payload = await writeRegister(index, value);
     const reg = payload.register;
     input.dataset.dirty = "";
     input.value = reg.value_hex;
-    updateRow(reg);
     setMessage(reg.name + " wrote " + reg.value_hex + " at " + reg.address_hex, "ok");
   } catch (err) {
     setMessage("Register " + index + ": " + err.message, "error");
@@ -237,60 +251,73 @@ async function writeRegister(index, input) {
   }
 }
 
-async function loadCounter() {
-  if (!counterRegister) {
-    setCounterMessage("Counter register is not available in this bitstream/device tree.", "error");
-    return;
-  }
-  let value;
-  try {
-    value = parseValue(els.counterLoad.value);
-  } catch (err) {
-    setCounterMessage("Counter: " + err.message, "error");
-    return;
-  }
-  els.counterLoadButton.disabled = true;
-  try {
-    const payload = await apiFetch("/api/registers/" + counterRegister.index, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value }),
-    });
-    const reg = payload.register;
-    counterRegister = reg;
-    updateRow(reg);
-    els.counterAddress.textContent = reg.address_hex;
-    els.counterValue.textContent = reg.value_hex;
-    els.counterDecimal.textContent = String(reg.value);
-    setCounterMessage(
-      "COUNTER loaded " + payload.loaded_hex + "; read back " + reg.value_hex,
-      "ok"
-    );
-  } catch (err) {
-    setCounterMessage("Counter: " + err.message, "error");
-  } finally {
-    els.counterLoadButton.disabled = false;
-  }
-}
-
 function configureAutoRefresh() {
   if (refreshTimer) {
     clearInterval(refreshTimer);
     refreshTimer = null;
   }
-  if (els.autoRefresh.checked) {
+  if (els.autoRefresh && els.autoRefresh.checked) {
     refreshTimer = setInterval(refresh, 1000);
   }
 }
 
-els.refresh.addEventListener("click", refresh);
-els.autoRefresh.addEventListener("change", configureAutoRefresh);
-els.counterLoadButton.addEventListener("click", loadCounter);
-els.counterReadButton.addEventListener("click", refresh);
-els.counterLoad.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    loadCounter();
-  }
-});
+function initPageNavigation() {
+  const buttons = Array.from(document.querySelectorAll("[data-page-target]"));
+  const pages = Array.from(document.querySelectorAll("[data-module-page]"));
+  if (!pages.length) return;
 
+  const pageIds = new Set(pages.map((page) => page.dataset.modulePage));
+  let initial = MODULE.defaultPage || "registers";
+  if (!pageIds.has(initial)) {
+    initial = pages[0].dataset.modulePage;
+  }
+
+  function activate(pageId) {
+    for (const page of pages) {
+      page.hidden = page.dataset.modulePage !== pageId;
+    }
+    for (const button of buttons) {
+      const active = button.dataset.pageTarget === pageId;
+      button.classList.toggle("page-tab-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+  }
+
+  for (const button of buttons) {
+    button.addEventListener("click", () => activate(button.dataset.pageTarget));
+  }
+  activate(initial);
+}
+
+const uiContext = {
+  module: MODULE,
+  parseValue,
+  hex32,
+  refresh,
+  writeRegister,
+  setMessage,
+  setStatus,
+  apiFetch,
+  register(hooks) {
+    if (!hooks) return;
+    uiHooks.push(hooks);
+    if (typeof hooks.init === "function") {
+      hooks.init(uiContext);
+    }
+    if (lastPayload && typeof hooks.onRefresh === "function") {
+      hooks.onRefresh(uiContext, lastPayload);
+    }
+  },
+};
+
+window.MpsocUI = uiContext;
+
+if (els.refresh) {
+  els.refresh.addEventListener("click", refresh);
+}
+if (els.autoRefresh) {
+  els.autoRefresh.addEventListener("change", configureAutoRefresh);
+}
+
+initPageNavigation();
 refresh();

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MPSOC Modules</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">MPSOC PL/PS control panel</p>
+        <h1>Modules</h1>
+        <p class="subtitle">Choose a module to open its register page</p>
+      </div>
+      <div class="status-pill" id="connection-status">connecting...</div>
+    </header>
+
+    <section class="panel">
+      <div class="module-list" id="module-list">
+        <p class="empty">Loading modules...</p>
+      </div>
+      <div class="message-area" id="message" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <script src="/static/modules.js"></script>
+</body>
+</html>

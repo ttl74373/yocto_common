@@ -1,0 +1,12 @@
+.counter-panel {
+  margin-bottom: 1.25rem;
+}
+
+.counter-load-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

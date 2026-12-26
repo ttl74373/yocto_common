@@ -17,8 +17,9 @@ for detailed component diagrams.
 
 | Component | Location | Installed as |
 | --- | --- | --- |
-| Browser GUI markup | `mpsoc/ps/common/webserver/static/index.html` | `/usr/lib/mpsoc-python/static/` |
-| Browser GUI logic/styles | `mpsoc/ps/common/webserver/static/app.js`, `style.css` | `/usr/lib/mpsoc-python/static/` |
+| Shared browser shell | `mpsoc/ps/common/webserver/static/index.html`, `app.js`, `style.css` | `/usr/lib/mpsoc-python/static/` |
+| Module index GUI | `mpsoc/ps/common/webserver/static/modules.html`, `modules.js` | `/usr/lib/mpsoc-python/static/` |
+| Module-owned UI | `mpsoc/modules/my_module/sw/web/` (`app.js`, `style.css`, `pages/counter.html`) | `/usr/share/mpsoc/modules/my_module/web/` |
 | Webserver + HTTP/JSON API | `mpsoc/ps/common/webserver/mpsoc_webserver.py` | `/usr/lib/mpsoc-python/mpsoc_webserver.py`; launcher `/usr/bin/mpsoc-webserver` |
 | Shared module registry | `mpsoc/ps/common/webserver/module_registry.py` | `/usr/lib/mpsoc-python/` |
 | Host tests | `mpsoc/ps/common/webserver/tests/test_webserver.py` | host only |
@@ -136,8 +137,11 @@ source setupProj.sh
 MPSOC_BOARD_IP=192.168.1.170 webserver kr260 --open
 ```
 
-The GUI shows the base address, register count, magic value, and a table of all
-registers with current values, hex/decimal input boxes, and write buttons.
+The GUI shows a module index at `/modules/`, then per-module pages with the base
+address, register count, magic value, generic register table, and any
+module-owned pages/sections. Modules declare their UI in `module.json` (`ui`
+metadata) and keep fragments/assets in `sw/web/`; `my_module` owns the Counter
+page there.
 
 ## Host helpers
 
@@ -168,11 +172,17 @@ without overriding the device-tree base/count.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/` | Browser GUI |
-| `GET` | `/static/...` | GUI static assets |
-| `GET` | `/api/info` | Base address, node path, count, magic status |
-| `GET` | `/api/registers` | Info plus current value of every register |
-| `POST` | `/api/registers/<index>` | Write a register; body `{"value": "0x12345678"}` or `{"value": 42}` |
+| `GET` | `/` | Default module's browser GUI |
+| `GET` | `/modules/` | Module index page |
+| `GET` | `/modules/<name>/` | Module-specific page with module pages/sections |
+| `GET` | `/modules/<name>/ui/<path>` | Module-owned UI assets/fragments |
+| `GET` | `/static/...` | Shared GUI static assets |
+| `GET` | `/api/modules` | Module list + UI metadata |
+| `GET` | `/api/modules/<name>/info` | Base address, node path, count, magic status |
+| `GET` | `/api/modules/<name>/registers` | Info plus current value of every register |
+| `POST` | `/api/modules/<name>/registers/<index>` | Write a module register |
+| `GET` | `/api/info`, `/api/registers` | Legacy default-module aliases |
+| `POST` | `/api/registers/<index>` | Legacy default-module write |
 
 Example:
 

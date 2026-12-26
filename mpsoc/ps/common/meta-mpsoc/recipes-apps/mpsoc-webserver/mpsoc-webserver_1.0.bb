@@ -14,6 +14,11 @@ SRC_URI = " \
     file://static/index.html \
     file://static/app.js \
     file://static/style.css \
+    file://static/modules.html \
+    file://static/modules.js \
+    file://web/app.js \
+    file://web/style.css \
+    file://web/pages/counter.html \
     file://mpsoc-webserver.service \
 "
 
@@ -37,7 +42,8 @@ MPSOC_PYTHON_DIR = "${libdir}/mpsoc-python"
 do_compile[noexec] = "1"
 
 do_install() {
-    install -d ${D}${MPSOC_PYTHON_DIR}/static ${D}${bindir} ${D}${datadir}/mpsoc/modules/my_module
+    install -d ${D}${MPSOC_PYTHON_DIR}/static ${D}${bindir} \
+        ${D}${datadir}/mpsoc/modules/my_module/web/pages
     install -m 0644 ${WORKDIR}/module.json ${D}${datadir}/mpsoc/modules/my_module/module.json
     install -m 0644 ${WORKDIR}/python/my_module.py ${D}${MPSOC_PYTHON_DIR}/
     install -m 0644 ${WORKDIR}/module_registry.py ${D}${MPSOC_PYTHON_DIR}/
@@ -46,6 +52,12 @@ do_install() {
     install -m 0644 ${WORKDIR}/static/index.html ${D}${MPSOC_PYTHON_DIR}/static/
     install -m 0644 ${WORKDIR}/static/app.js ${D}${MPSOC_PYTHON_DIR}/static/
     install -m 0644 ${WORKDIR}/static/style.css ${D}${MPSOC_PYTHON_DIR}/static/
+    install -m 0644 ${WORKDIR}/static/modules.html ${D}${MPSOC_PYTHON_DIR}/static/
+    install -m 0644 ${WORKDIR}/static/modules.js ${D}${MPSOC_PYTHON_DIR}/static/
+    install -m 0644 ${WORKDIR}/web/app.js ${D}${datadir}/mpsoc/modules/my_module/web/app.js
+    install -m 0644 ${WORKDIR}/web/style.css ${D}${datadir}/mpsoc/modules/my_module/web/style.css
+    install -m 0644 ${WORKDIR}/web/pages/counter.html \
+        ${D}${datadir}/mpsoc/modules/my_module/web/pages/counter.html
 
     printf '#!/bin/sh\nexec python3 %s/mpsoc_webserver.py "$@"\n' "${MPSOC_PYTHON_DIR}" \
         > ${D}${bindir}/mpsoc-webserver

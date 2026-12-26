@@ -24,8 +24,8 @@ def descriptor_roots() -> list[Path]:
     return roots
 
 
-def list_descriptors() -> list[dict]:
-    found: list[dict] = []
+def discover_descriptors() -> list[tuple[dict, Path]]:
+    found: list[tuple[dict, Path]] = []
     seen: set[str] = set()
     for root in descriptor_roots():
         if not root.is_dir():
@@ -39,8 +39,12 @@ def list_descriptors() -> list[dict]:
             if not name or name in seen:
                 continue
             seen.add(name)
-            found.append(meta)
+            found.append((meta, meta_path.parent))
     return found
+
+
+def list_descriptors() -> list[dict]:
+    return [meta for meta, _module_dir in discover_descriptors()]
 
 
 def select_module_descriptor(name: str | None = None) -> dict:

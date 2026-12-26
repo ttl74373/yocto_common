@@ -37,5 +37,17 @@
       "kind": "counter",
       "description": "Free-running 32-bit counter; writes load a new value"
     }
-  ]
+  ],
+  "ui": {
+    "title": "my_module Registers",
+    "styles": ["style.css"],
+    "scripts": ["app.js"],
+    "pages": [
+      {
+        "id": "counter",
+        "title": "Counter",
+        "fragment": "pages/counter.html"
+      }
+    ]
+  }
 }

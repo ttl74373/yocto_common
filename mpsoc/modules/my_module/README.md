@@ -31,7 +31,10 @@ mpsoc/modules/my_module/
   sw/cpp/include/my_module.hpp reusable C++ API/constants
   sw/cpp/my_module.cpp         reusable C++ DT/UIO/register library
   sw/tests/test_my_module.py   CLI register test (--simulate on host)
-  sw/apps/my_module_cli.cpp        thin C++ demo app using the library
+  sw/apps/my_module_cli.cpp    thin C++ demo app using the library
+  sw/web/app.js                module-owned counter page logic
+  sw/web/style.css             module-owned counter page styles
+  sw/web/pages/counter.html    module-owned counter page fragment
   scripts/my_module.sh         host SSH helper and mpsoc command
 ```
 
@@ -242,21 +245,19 @@ my_module kr260 --load 0x1000 --iterations 5
 `setupProj.sh` sources `modules.sh`, which loads helper scripts for the modules
 enabled by `MPSOC_MODULES`. `main.sh` exposes `my_module`.
 
-### Webserver debug section
+### Module-owned webserver page
 
-The shared webserver adds a **Counter register** panel (in addition to the
-full register table):
+The webserver's shared shell provides module navigation and the generic
+register table; this module owns its extra **Counter** page under `sw/web/`:
 
-- `mpsoc/ps/common/webserver/mpsoc_webserver.py`: names/kind for register 8,
-  `counter_index` in `/api/info`, and counter load responses with `loaded` /
-  `loaded_hex` (no exact readback match required because the counter keeps
-  counting).
-- `mpsoc/ps/common/webserver/static/index.html`: counter panel with address,
-  current hex/decimal value, load input/button, Read once, and message area.
-- `mpsoc/ps/common/webserver/static/app.js`: `updateCounter()`,
-  `loadCounter()`, and refresh/listener wiring.
-- `mpsoc/ps/common/webserver/static/style.css`: `.counter-panel` and
-  `.counter-load-row` styles.
+- `module.json` `ui` metadata names the Counter page and its fragment.
+- `sw/web/pages/counter.html` defines the Counter register panel.
+- `sw/web/app.js` registers `init`/`onRefresh`/`onWrite` hooks via
+  `window.MpsocUI` and handles counter load/read interactions.
+- `sw/web/style.css` contains the counter panel styles.
+- `mpsoc/ps/common/webserver/mpsoc_webserver.py` still provides generic
+  `counter_index` and counter-load responses based on the module adapter
+  (`loaded` / `loaded_hex`, since the counter keeps counting).
 
 Open it with `webserver kr260 --open` or use the JSON API:
 

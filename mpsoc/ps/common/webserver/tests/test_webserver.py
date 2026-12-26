@@ -247,6 +247,87 @@ class WebserverTests(unittest.TestCase):
         status, _headers, _body = self._request("/static/../mpsoc_webserver.py")
         self.assertEqual(status, 404)
 
+    def test_module_list_and_per_module_page(self):
+        status, headers, body = self._request("/modules/")
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers["Content-Type"])
+        self.assertIn(b"Modules", body)
+
+        status, _headers, body = self._request("/api/modules")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["default"], "my_module")
+        modules = {item["name"]: item for item in payload["modules"]}
+        self.assertIn("my_module", modules)
+        module = modules["my_module"]
+        self.assertTrue(module["available"])
+        self.assertEqual(module["url"], "/modules/my_module/")
+        self.assertEqual(module["ui"]["title"], "my_module Registers")
+        page_ids = [page["id"] for page in module["ui"]["pages"]]
+        self.assertIn("counter", page_ids)
+
+        status, headers, body = self._request("/modules/my_module/")
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers["Content-Type"])
+        self.assertIn(b"my_module Registers", body)
+        self.assertIn(b"Counter register", body)
+        self.assertIn(b'data-page-target="counter"', body)
+        self.assertIn(b"/modules/my_module/ui/app.js", body)
+        self.assertIn(b"/modules/my_module/ui/style.css", body)
+
+        for asset in (
+            "/modules/my_module/ui/app.js",
+            "/modules/my_module/ui/style.css",
+            "/modules/my_module/ui/pages/counter.html",
+        ):
+            status, _headers, _body = self._request(asset)
+            self.assertEqual(status, 200, asset)
+
+        status, _headers, _body = self._request("/modules/unknown/")
+        self.assertEqual(status, 404)
+
+        for bad in (
+            "/modules/my_module/ui/../module.json",
+            "/modules/my_module/ui/%2e%2e/module.json",
+            "/modules/my_module/ui/%2e%2e%2fmodule.json",
+        ):
+            status, _headers, _body = self._request(bad)
+            self.assertEqual(status, 404, bad)
+
+    def test_module_scoped_api(self):
+        status, _headers, body = self._request("/api/modules/my_module/info")
+        self.assertEqual(status, 200)
+        info = json.loads(body)
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["module"], "my_module")
+        self.assertEqual(info["ui"]["title"], "my_module Registers")
+
+        status, _headers, body = self._request("/api/modules/my_module/registers")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertEqual(len(payload["registers"]), DEFAULT_REG_COUNT)
+
+        status, _headers, body = self._request(
+            "/api/modules/my_module/registers/3",
+            method="POST",
+            body={"value": "0xabcdef01"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["register"]["value_hex"], "0xabcdef01")
+
+        status, _headers, _body = self._request(
+            "/api/modules/my_module/registers/0",
+            method="POST",
+            body={"value": 1},
+        )
+        self.assertEqual(status, 400)
+
+        status, _headers, _body = self._request(
+            "/api/modules/unknown/info"
+        )
+        self.assertEqual(status, 404)
+
 
 if __name__ == "__main__":
     unittest.main()
