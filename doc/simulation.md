@@ -7,7 +7,7 @@ out-of-range read response (`0xDEADBEEF`).
 Steps:
 
 ```bash
-cd mpsoc/modules/my_module/sim
+cd mpsoc/pl/modules/my_module/sim
 ./run_ghdl.sh
 # optional: also write tb_my_module.vcd
 ./run_ghdl.sh --wave

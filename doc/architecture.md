@@ -7,53 +7,82 @@ board, so adding a board does not copy/paste the whole flow.
 
 ```text
 mpsoc/
-  modules/         # Reusable HW + unit-SW products (one per RTL module)
-    <module>/
-      README.md    # Single module overview and copy/modify instructions
-      module.json  # Register/interface/owner descriptor (single source of truth)
-      <module>.dtso # Generated PL<->PS device-tree overlay metadata
-      rtl/         # RTL
-      sim/         # GHDL unit simulation
-      sw/          # Unit SW: metadata-driven helpers, tests, optional demo app
-      scripts/     # Host helper scripts
-  systems/         # Integration products composing modules
-    <system>/
-      README.md    # System overview
-      system.conf  # Modules, version requirements, overlays, packages, tests, owner
-      sw/app/      # Integration app/service sources
-      sw/tests/    # System tests (optional)
-      rtl/ dt/ scripts/  # Optional system-level PL wiring/DT/helpers
   pl/
+    modules/       # Target-agnostic reusable PL modules/units
+      my_module/
+        README.md
+        my_module.dtso
+        rtl/
+        sim/
+      mpsoc_0_top/ # Target-agnostic top level for the mpsoc_0_top image
+        README.md
+        rtl/mpsoc_0_top.vhd
+    images/        # Target-specific PL wrappers, mirroring images/<image>/<target>/
+      mpsoc_0_top/
+        kr260/
+          README.md
+          scripts/syn_par.tcl
+          scripts/build_targets.tcl
+          scripts/build.sh
+          src/mpsoc_0_top_kr260.vhd
+        zcu102/ genesyszuev5/  # planned target placeholders
     common/        # Shared PL docs and Tcl/build conventions
-    <board>/       # Board-specific Vivado scripts, part number, board flow, XSA
   ps/
+    modules/       # Reusable PS modules (same names as PL modules)
+      my_module/
+        README.md
+        module.json
+        sw/
+        scripts/
+    images/        # Images: target-agnostic composition + target wrappers
+      mpsoc_0_top/
+        README.md
+        image.conf
+        sw/app/    # Integration app/service sources
+        kr260/     # Target-specific PS wrapper
+          profile.sh
+          conf/mpsoc-target.conf.in
+          boot/cmd.scr boot/cmd-nfs.scr
+          README.md
+        zcu102/ genesyszuev5/  # planned target placeholders
     common/        # Shared scripts, config templates, Yocto layer, shared apps
     python/        # Shared webserver/GUI and host tests
-    <board>/       # Board-specific profile, Yocto conf fragment, U-Boot scripts
 ```
 
 `<board>` is currently `kr260`, with placeholders for `zcu102` and
-`genesyszuev5`.
+`genesyszuev5`. Images may add target wrappers as they are ported.
 
-### What belongs in `modules`, `common`, and target folders
+### What belongs in modules, images, common, and target folders
 
-Unified modules (`mpsoc/modules/<module>/`):
+Modules (`mpsoc/pl/modules/<module>/` + `mpsoc/ps/modules/<module>/`):
 
-- A module is one reusable HW + unit-SW product owned end-to-end by the same
-  person/team. Convention: `module.json`, `rtl/<module>.vhd`, `<module>.dtso`,
-  `sim/`, `sw/`, `scripts/`, and one root `README.md`. `module.json` holds the
-  logical register map/interface; physical base/size and clock live in board
-  profile settings (`MPSOC_AXI_LITE_BASE/SIZE`, `MPSOC_PL_CLOCK_HZ`).
-- A system (`mpsoc/systems/<system>/`) composes modules into an integration
-  product: `system.conf` lists modules/version requirements/overlays/packages/
-  test commands/owner, and `sw/app/` holds the integration app/service/tests.
-  Systems should be board-agnostic.
-- Targets select a system via `MPSOC_SYSTEM` in their profile;
-  `ps/common/scripts/systems.sh` loads `system.conf`, which enables modules
-  through `MPSOC_MODULES`. `modules.sh` resolves module paths and loads enabled
-  host scripts. No per-module manifest is required for the standard layout.
+- A module is a reusable functional unit, split along the PL/PS boundary with
+  the module name as the shared key. On the PL side: `README.md`,
+  `rtl/<module>.vhd`, optional `<module>.dtso`, `sim/`. On the PS side:
+  `README.md`, `module.json` (for register blocks), `sw/`, `scripts/`.
+  The PL top-level module (`mpsoc_0_top`) is target-agnostic and has no
+  register contract; block contracts such as `my_module` carry `module.json`
+  and `module.dtso`. `module.json` holds the logical register map/interface;
+  physical base/size and clock live in board profile settings
+  (`MPSOC_AXI_LITE_BASE/SIZE`, `MPSOC_PL_CLOCK_HZ`).
+- Images (`mpsoc/ps/images/<image>/`) compose modules into a product:
+  `image.conf` lists modules/version requirements/overlays/packages/test
+  commands/owner, and `sw/app/` holds the integration app/service/tests.
+  Images are board-agnostic; target-specific wrappers live under
+  `mpsoc/ps/images/<image>/<target>/` (PS profile/conf/boot) and
+  `mpsoc/pl/images/<image>/<target>/` (Vivado `syn_par.tcl` + target VHDL
+  wrapper such as `mpsoc_0_top_kr260.vhd`).
+- The PL wrapper instantiates the target-agnostic top module of the same name
+  (`mpsoc/pl/modules/<image>/rtl/<image>.vhd`), following the same pattern as
+  the `modules/` + `images/<image>/<target>/` layout.
+- Targets select an image via the target wrapper's `profile.sh` (`MPSOC_IMAGE`);
+  `ps/common/scripts/images.sh` loads `image.conf`, which enables modules
+  through `MPSOC_MODULES`. `modules.sh` resolves PL/PS module paths and loads
+  enabled host scripts.
 - Yocto recipes stay in the `meta-mpsoc` layer as thin packaging wrappers that
-  reference `${MPSOC_MODULES_DIR}/<module>/...` or `${MPSOC_SYSTEMS_DIR}/...`.
+  reference `${MPSOC_PL_MODULES_DIR}/<module>/...`,
+  `${MPSOC_PS_MODULES_DIR}/<module>/...`, `${MPSOC_PL_IMAGES_DIR}/<image>/...`,
+  `${MPSOC_IMAGES_DIR}/<image>/...`, or target wrapper paths.
 - No board-specific part numbers, XDC files, or board IP config in modules.
 
 PS common:
@@ -67,28 +96,28 @@ PS common:
 - `scripts/sdcard.sh`: safe SD-card device selection and flashing.
 - `scripts/hello.sh`: serial console, board prompts, on-target hello test.
 - `scripts/webserver.sh`: host helpers for the AXI-Lite register webserver.
-- `scripts/main.sh`: canonical top-level commands (`build_all`, `build_pl`, `build_ps`, `build_*`, `system_build`, `validate`, `ci`, ...).
+- `scripts/main.sh`: canonical top-level commands (`build_all`, `build_pl`, `build_ps`, `build_*`, `image_build`, `validate`, `ci`, ...).
 - `scripts/module_meta.py`: module metadata validation and DT overlay generation.
-- `scripts/systems.sh`: system.conf discovery/loading/validation.
+- `scripts/images.sh`: image.conf discovery/loading/validation.
 - `scripts/quality.sh`: `module_test`, `validate`, `ci`,
-  `system_build`, and `system_test`.
+  `image_build`, and `image_test`.
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template
-  (renders `@MPSOC_SYSTEM_PACKAGES@` from the selected system).
-- `systems/<system>/sw/app/`: system integration apps/services (for example
-  `mpsoc-hello`), which consume module libraries from `modules/<module>/sw/cpp`
+  (renders `@MPSOC_IMAGE_PACKAGES@` from the selected image).
+- `images/<image>/sw/app/`: image integration apps/services (for example
+  `mpsoc-hello`), which consume module libraries from `ps/modules/<module>/sw/cpp`
   and/or `sw/python`.
 - `apps/mpsoc-dma/mpsoc_dma.c`: generic AXI DMA loopback kernel helper.
 - `python/`: `webserver.py` + `static/` (shared register GUI webserver),
   `module_registry.py` (descriptor discovery), and host tests.
   Module-specific helpers/adapters live in the module's `sw/` tree (for example
-  `modules/my_module/sw/python/my_module.py`, which reads `module.json` for register
-  metadata, device-tree discovery, UIO mapping, and `test_my_module.py`).
+  `ps/modules/my_module/sw/python/my_module.py`, which reads `module.json` for
+  register metadata, device-tree discovery, UIO mapping, and `test_my_module.py`).
 - `meta-mpsoc/`: Yocto layer packaging the common app and kernel module plus:
   - `recipes-bsp/hdf/external-hdf_%.bbappend`, which points `HDF_URI` at the
     target's locally built XSA (`MPSOC_XSA_PATH`).
   - `recipes-bsp/device-tree/device-tree.bbappend`, which builds the enabled
     module overlay (currently `my_module.dtso` from
-    `${MPSOC_MODULES_DIR}/my_module`) and bundles it into the generated
+    `${MPSOC_PL_MODULES_DIR}/my_module`) and bundles it into the generated
     board DTB (adding `xlnx,num-regs` and providing the register node if the
     XSA generator does not emit it).
   - `recipes-bsp/bitstream/mpsoc-bitstream_1.0.bb`, which extracts the PL
@@ -126,13 +155,15 @@ first PL register access.
 
 ### What belongs in a board folder
 
-PL board folder:
+PL target wrapper folder (`mpsoc/pl/images/<image>/<board>/`):
 
 - `scripts/syn_par.tcl` (or equivalent) that builds the board's PL and exports
   an XSA.
+- `src/<image>_<board>.vhd`: board wrapper instantiating the target-agnostic
+  top module `mpsoc/pl/modules/<image>/rtl/<image>.vhd`.
 - Any board-specific constraints, Tcl, or block-design settings.
 
-PS board folder:
+PS target wrapper folder (`mpsoc/ps/images/<image>/<board>/`):
 
 - `profile.sh`: the single source of truth for the board. Defines at least:
   - `MPSOC_IMPLEMENTED=1`
@@ -153,9 +184,10 @@ PS board folder:
 ## Target profile mechanism
 
 `source setupProj.sh` loads the common libraries. Any top-level command first
-calls `select_target`, which sources `mpsoc/ps/<target>/profile.sh` and
-validates required variables. Common code must never mention a board name,
-machine name, or device path directly.
+calls `select_target`, which locates the target wrapper profile at
+`mpsoc/ps/images/<image>/<target>/profile.sh` and validates required variables.
+Common code must never mention a board name, machine name, or device path
+directly.
 
 The Yocto configuration is not edited by regex against `conf/local.conf`.
 Instead:
@@ -192,21 +224,30 @@ polls the DMA status registers with a timeout, so no extra device-tree
 interrupt changes are required for the demo. The `mpsoc-webserver` GUI and
 `test-my-module` script also locate the register block from the `my_module`
 device-tree node and share the module's register access code
-(`mpsoc/modules/my_module/sw/python/my_module.py`). Overrides (`--base`,
+(`mpsoc/ps/modules/my_module/sw/python/my_module.py`). Overrides (`--base`,
 `--count`, `dma_base=...`) remain available for debugging.
 
 ## Adding a new board (checklist)
 
-1. Create `mpsoc/pl/<board>/scripts/` and add board-specific Vivado scripts
-   that output an XSA. Reuse `mpsoc/modules/` where useful.
-2. Create `mpsoc/ps/<board>/profile.sh` based on `kr260/profile.sh`; set
-   `MPSOC_IMPLEMENTED=1` only when the target actually builds.
-3. Add `mpsoc/ps/<board>/conf/mpsoc-target.conf.in` with `MACHINE` and
-   `MPSOC_XSA_PATH` placeholders (plus any board-specific image/boot overrides).
-4. Add U-Boot script template(s) under `mpsoc/ps/<board>/boot/`.
+1. Create the display target wrapper on the PL side:
+   `mpsoc/pl/images/<image>/<board>/` with `scripts/syn_par.tcl`,
+   `scripts/build_targets.tcl`, `scripts/build.sh`, and
+   `src/<image>_<board>.vhd` instantiating the target-agnostic top module
+   `mpsoc/pl/modules/<image>/rtl/<image>.vhd`. Reuse the split
+   `pl/modules/` and `ps/modules/` trees where useful.
+2. Create the target wrapper on the PS side:
+   `mpsoc/ps/images/<image>/<board>/profile.sh` based on
+   `kr260/profile.sh`; set `MPSOC_IMPLEMENTED=1` only when the target actually
+   builds.
+3. Add `mpsoc/ps/images/<image>/<board>/conf/mpsoc-target.conf.in` with
+   `MACHINE` and `MPSOC_XSA_PATH` placeholders (plus any board-specific
+   image/boot overrides).
+4. Add U-Boot script template(s) under
+   `mpsoc/ps/images/<image>/<board>/boot/`.
 5. Put the board's AXI-Lite/DMA addresses into the profile; adjust the app only
    if the board needs a different driver/access mechanism.
-6. Add `mpsoc/ps/<board>/README.md` and update `doc/targets.md`.
+6. Add `mpsoc/ps/images/<image>/<board>/README.md` and update
+   `doc/targets.md`.
 7. Validate with `status <board>`, `build_pl <board>`, Yocto build and boot,
    then `hello <board>`.
 

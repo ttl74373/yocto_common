@@ -2,12 +2,15 @@
 
 | Variable | Purpose |
 | --- | --- |
-| `MPSOC_SYSTEM` | System composition selected by target profile (default `mpsoc_demo`) |
-| `MPSOC_MODULES` | Explicit module list override (defaults to system's `MPSOC_SYSTEM_MODULES`) |
-| `MPSOC_MODULES_DIR` | Override unified modules directory (default `mpsoc/modules`) |
-| `MPSOC_SYSTEMS_DIR` | Override unified systems directory (default `mpsoc/systems`) |
-| `MPSOC_AXI_LITE_BASE` | Board/system AXI-Lite base used to render/validate module DT overlays (KR260 default `0x80020000`) |
-| `MPSOC_AXI_LITE_SIZE` | Board/system AXI-Lite aperture size (KR260 default `0x10000`) |
+| `MPSOC_IMAGE` | Image composition selected by target wrapper profile (default `mpsoc_0_top`) |
+| `MPSOC_MODULES` | Explicit module list override (defaults to image's `MPSOC_IMAGE_MODULES`) |
+| `MPSOC_PL_MODULES_DIR` | Override PL modules directory (default `mpsoc/pl/modules`) |
+| `MPSOC_PS_MODULES_DIR` | Override PS modules directory (default `mpsoc/ps/modules`) |
+| `MPSOC_IMAGES_DIR` | Override PS images directory (default `mpsoc/ps/images`) |
+| `MPSOC_PL_IMAGES_DIR` | Override PL images directory (default `mpsoc/pl/images`) |
+| `MPSOC_IMAGE_TOP` | Target-agnostic PL top module name for an image (default `mpsoc_0_top`) |
+| `MPSOC_AXI_LITE_BASE` | Board/image AXI-Lite base used to render/validate module DT overlays (KR260 default `0x80020000`) |
+| `MPSOC_AXI_LITE_SIZE` | Board/image AXI-Lite aperture size (KR260 default `0x10000`) |
 | `MPSOC_PL_CLOCK_HZ` | Board PL clock validated against module VHDL `FREQ_HZ` (KR260 default `99999000`) |
 | `MPSOC_YOCTO_DIR` | Yocto build area (default set by target profile) |
 | `MPSOC_BOARD_HOST` | Hostname/address used by SSH/webserver helpers (default mDNS name `kr260.local`; override with the bare router-DNS hostname or an IP) |

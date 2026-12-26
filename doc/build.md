@@ -24,7 +24,7 @@ build_all <target>
 
 - `build_pl`
   - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
-  - Runs `tclsh build_targets.tcl` in `mpsoc/pl/<target>/scripts/`.
+  - Runs `tclsh build_targets.tcl` in `mpsoc/pl/images/<image>/<target>/scripts/`.
   - Runs Vivado synthesis + implementation and exports the XSA to `MPSOC_XSA_FILE`.
 - `install_yocto`
   - Checks Ubuntu host packages needed by Vivado/Yocto.
@@ -42,7 +42,7 @@ build_all <target>
 - `build_yocto_project`
   - Verifies the Yocto tree is configured.
   - Sources `setupsdk`.
-  - Runs `bitbake ${MPSOC_IMAGE_NAME}` to build image, kernel, U-Boot,
+  - Runs `bitbake ${MPSOC_YOCTO_IMAGE_NAME}` to build image, kernel, U-Boot,
     device tree, bitstream, and apps.
   - Publishes TFTP artifacts (`Image`, `system.dtb`, `system.bit`, boot scripts,
     rootfs, boot firmware).

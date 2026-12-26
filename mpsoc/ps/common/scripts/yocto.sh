@@ -193,7 +193,7 @@ mpsoc_build_image() {
   mpsoc_require_xsa || return 1
   mpsoc_yocto_check_configured || return 1
 
-  mpsoc_log ">>> Building Yocto image ${MPSOC_IMAGE_NAME} for ${MPSOC_MACHINE}..."
+  mpsoc_log ">>> Building Yocto image ${MPSOC_YOCTO_IMAGE_NAME} for ${MPSOC_MACHINE}..."
   mpsoc_log "    This can take 1.5 to 4 hours on a clean build."
   (
     cd "${MPSOC_YOCTO_DIR}" || exit 1
@@ -206,7 +206,7 @@ mpsoc_build_image() {
     fi
     mpsoc_prepare_host_tar || exit 1
     date
-    time bitbake "${MPSOC_IMAGE_NAME}"
+    time bitbake "${MPSOC_YOCTO_IMAGE_NAME}"
   ) || {
     mpsoc_err "Yocto build failed."
     return 1

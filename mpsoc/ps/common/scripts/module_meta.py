@@ -21,15 +21,30 @@ def mpsoc_dir() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
-def modules_dir() -> Path:
-    env = os.environ.get("MPSOC_MODULES_DIR")
+def pl_modules_dir() -> Path:
+    env = os.environ.get("MPSOC_PL_MODULES_DIR")
     if env:
         return Path(env)
-    return mpsoc_dir() / "modules"
+    return mpsoc_dir() / "pl" / "modules"
+
+
+def ps_modules_dir() -> Path:
+    env = os.environ.get("MPSOC_PS_MODULES_DIR")
+    if env:
+        return Path(env)
+    return mpsoc_dir() / "ps" / "modules"
+
+
+def module_names() -> list[str]:
+    names: set[str] = set()
+    root = ps_modules_dir()
+    if root.is_dir():
+        names.update(path.name for path in root.iterdir() if path.is_dir())
+    return sorted(names)
 
 
 def load_module(name: str) -> tuple[Path, dict]:
-    mod_dir = modules_dir() / name
+    mod_dir = ps_modules_dir() / name
     meta_path = mod_dir / "module.json"
     if not meta_path.is_file():
         raise ValueError(f"missing module metadata: {meta_path}")
@@ -103,14 +118,14 @@ def expected_dtso(meta: dict, base: int, size: int) -> str:
  * Do not edit by hand; regenerate with:
  *   module_meta.py render-dt {name} --base 0x{base:x} --size 0x{size:x} --output <path>
  *
- * Physical base/size come from the system/board mapping, not the module.
+ * Physical base/size come from the image/board mapping, not the module.
  *
  * Register map (32-bit, offsets from the block base):
 {reg_map}
  *
  * The XSA device-tree generator normally emits this node under /pl-bus.
  * This overlay adds the register count and UIO metadata consumed by
- * mpsoc/modules/{name}/sw/python/{name}.py and provides the node itself if a future
+ * mpsoc/ps/modules/{name}/sw/python/{name}.py and provides the node itself if a future
  * device-tree flow does not auto-generate it.
  */
 / {{
@@ -146,6 +161,8 @@ def check_contains(path: Path, patterns: list[tuple[str, str]]) -> list[str]:
 
 def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]:
     mod_dir, meta = load_module(name)
+    pl_dir = pl_modules_dir() / name
+    ps_dir = mod_dir
     errors = validate_schema(meta)
     if errors:
         return [f"{name}: {e}" for e in errors]
@@ -159,19 +176,21 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
     counter_index = counter_regs[0]["index"] if counter_regs else None
 
     required = [
-        mod_dir / "README.md",
-        mod_dir / f"{name}.dtso",
-        mod_dir / "rtl" / f"{name}.vhd",
-        mod_dir / "sw" / "python" / f"{name}.py",
-        mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp",
-        mod_dir / "sw" / "cpp" / f"{name}.cpp",
-        mod_dir / "sw" / "apps" / f"{name}_cli.cpp",
+        pl_dir / "README.md",
+        pl_dir / f"{name}.dtso",
+        pl_dir / "rtl" / f"{name}.vhd",
+        ps_dir / "README.md",
+        ps_dir / "module.json",
+        ps_dir / "sw" / "python" / f"{name}.py",
+        ps_dir / "sw" / "cpp" / "include" / f"{name}.hpp",
+        ps_dir / "sw" / "cpp" / f"{name}.cpp",
+        ps_dir / "sw" / "apps" / f"{name}_cli.cpp",
     ]
     for path in required:
         if not path.is_file():
             errors.append(f"{name}: missing required file {path}")
 
-    vhdl_path = mod_dir / "rtl" / f"{name}.vhd"
+    vhdl_path = pl_dir / "rtl" / f"{name}.vhd"
     if vhdl_path.is_file():
         vhdl = vhdl_path.read_text()
         m = re.search(r"constant\s+NUM_REGS\s*:\s*integer\s*:=\s*(\d+)", vhdl)
@@ -189,13 +208,13 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
             if int(freq) != clock_hz:
                 errors.append(f"{name}: VHDL FREQ_HZ {freq} != expected board clock {clock_hz}")
 
-    sw_py = mod_dir / "sw" / "python" / f"{name}.py"
+    sw_py = ps_dir / "sw" / "python" / f"{name}.py"
     if sw_py.is_file():
         py = sw_py.read_text()
         if "load_module_descriptor" not in py:
             errors.append(f"{name}: Python helper does not consume module.json metadata")
 
-    header = mod_dir / "sw" / "cpp" / "include" / f"{name}.hpp"
+    header = ps_dir / "sw" / "cpp" / "include" / f"{name}.hpp"
     if header.is_file():
         text = header.read_text()
         m = re.search(r"kDefaultRegCount\s*=\s*(\d+)", text)
@@ -210,15 +229,15 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
             if not m or int(m.group(1), 16) != magic:
                 errors.append(f"{header}: kRegMagic does not match module.json reset")
 
-    systems_dir = Path(os.environ.get("MPSOC_SYSTEMS_DIR", mpsoc_dir() / "systems"))
-    if systems_dir.is_dir():
-        for cpp in sorted(systems_dir.glob("*/sw/app/*.cpp")):
+    images_dir = Path(os.environ.get("MPSOC_IMAGES_DIR", mpsoc_dir() / "ps" / "images"))
+    if images_dir.is_dir():
+        for cpp in sorted(images_dir.glob("*/sw/app/*.cpp")):
             text = cpp.read_text()
             if name in meta.get("used_by_systems", []) or f'#include "{name}.hpp"' in text:
                 if f'#include "{name}.hpp"' not in text:
-                    errors.append(f"{cpp}: system app does not use module library {name}.hpp")
+                    errors.append(f"{cpp}: image app does not use module library {name}.hpp")
 
-    dtso_path = mod_dir / f"{name}.dtso"
+    dtso_path = pl_dir / f"{name}.dtso"
     if dtso_path.is_file():
         expected = expected_dtso(meta, base, size)
         actual = dtso_path.read_text()
@@ -232,7 +251,7 @@ def validate_module(name: str, base: int, size: int, clock_hz: int) -> list[str]
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    names = args.modules or [p.name for p in modules_dir().iterdir() if p.is_dir()]
+    names = args.modules or module_names()
     errors: list[str] = []
     for name in names:
         try:

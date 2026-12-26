@@ -1,8 +1,8 @@
-FILESEXTRAPATHS:prepend := "${@':'.join(os.path.join(d.getVar('MPSOC_MODULES_DIR'), m) for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}:"
+FILESEXTRAPATHS:prepend := "${@':'.join(os.path.join(d.getVar('MPSOC_PL_MODULES_DIR'), m) for m in (d.getVar('MPSOC_IMAGE_MODULES') or '').split())}:"
 
 # Compile each enabled module overlay to <module>.dtbo and deploy it alongside
 # the other device-tree blobs.
-EXTRA_DT_FILES += "${@' '.join(m + '.dtso' for m in (d.getVar('MPSOC_SYSTEM_MODULES') or '').split())}"
+EXTRA_DT_FILES += "${@' '.join(m + '.dtso' for m in (d.getVar('MPSOC_IMAGE_MODULES') or '').split())}"
 
 # Apply the overlay to the generated base DTB and to the final board DTBs
 # produced by meta-kria's UBOOT_DTFILES_BUNDLE step. This works regardless of
@@ -12,7 +12,7 @@ devicetree_do_compile:append() {
 
     b = d.getVar("B") or "."
     overlays = []
-    for module in (d.getVar("MPSOC_SYSTEM_MODULES") or "").split():
+    for module in (d.getVar("MPSOC_IMAGE_MODULES") or "").split():
         overlay = os.path.join(b, module + ".dtbo")
         if not os.path.isfile(overlay):
             bb.warn("%s.dtbo was not built; skipping overlay" % module)

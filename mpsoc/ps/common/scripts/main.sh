@@ -2,8 +2,9 @@ help() {
   cat <<'EOF'
 MPSOC product helpers (source setupProj.sh first)
 
-Targets:
+Targets and images:
   list_targets              List available target profiles
+  list_images               List available images
   select_target <target>    Load a target profile (kr260)
   status <target>            Show the target settings
 
@@ -13,7 +14,7 @@ Build hierarchy:
   build_ps <target>               Build PS only: install_yocto -> build_yocto_repo
                                   -> config_yocto_project -> build_yocto_project
                                   -> create_bootbin -> deploy_buildartifacts; standalone
-  system_build <system> <target>  Select system and run build_all
+  image_build <image> <target>  Select image and run build_all
 
 Build primitives:
   install_yocto                   Install Ubuntu host dependencies and repo tool
@@ -38,10 +39,10 @@ Deploy / boot:
 
 Product tests / CI:
   module_test <module>      Validate metadata + GHDL + SW unit tests + C++ compile
-  validate <target>         Validate module contracts, system composition, no board leakage
+  validate <target>         Validate module contracts, image composition, no board leakage
   ci <target>               Run all host-side CI checks
-  system_test <system> <target>
-                                  Run the system's configured on-board test commands
+  image_test <image> <target>
+                                  Run the image's configured on-board test commands
 
 Hardware / test:
   serial <target>           Open minicom on the target serial port
@@ -75,10 +76,13 @@ status() {
   mpsoc_log "Description:   ${MPSOC_TARGET_DESCRIPTION:-}"
   mpsoc_log "Machine:       ${MPSOC_MACHINE}"
   mpsoc_log "Yocto dir:     ${MPSOC_YOCTO_DIR}"
-  mpsoc_log "Yocto image:   ${MPSOC_IMAGE_NAME}"
+  mpsoc_log "Yocto image:   ${MPSOC_YOCTO_IMAGE_NAME}"
   mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
   mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
-  mpsoc_log "System:        ${MPSOC_SYSTEM:-}"
+  mpsoc_log "Image:         ${MPSOC_IMAGE:-}"
+  mpsoc_log "Image dir:     $(mpsoc_image_dir "${MPSOC_IMAGE:-}")"
+  mpsoc_log "PL image dir:  $(mpsoc_pl_image_dir "${MPSOC_IMAGE:-}")"
+  mpsoc_log "PL top module: ${MPSOC_IMAGE_TOP:-}"
   mpsoc_log "Modules:       ${MPSOC_MODULES:-}"
   mpsoc_log "Modules dir:   $(mpsoc_modules_dir)"
   mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
@@ -147,11 +151,12 @@ mpsoc_build_all_run() {
 
 # Canonical top-level commands.
 list_targets() { mpsoc_list_targets "$@"; }
+list_images() { mpsoc_list_images "$@"; }
 select_target() { mpsoc_select_target "$@"; }
 build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_build_pl_run "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
-system_build() { mpsoc_system_build_run "$@"; }
+image_build() { mpsoc_image_build_run "$@"; }
 install_yocto() { mpsoc_install_dependencies "$@"; }
 build_yocto_repo() { mpsoc_repo_init_sync "$@"; }
 config_yocto_project() { mpsoc_configure_yocto "$@"; }
@@ -186,7 +191,7 @@ webserver_test() { mpsoc_webserver_test_run "$@"; }
 module_test() { mpsoc_module_test_run "$@"; }
 validate() { mpsoc_validate_run "$@"; }
 ci() { mpsoc_ci_run "$@"; }
-system_test() { mpsoc_system_test_run "$@"; }
+image_test() { mpsoc_image_test_run "$@"; }
 
 _mpsoc_complete_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -199,12 +204,12 @@ _mpsoc_complete_targets() {
   fi
 }
 
-_mpsoc_complete_system_targets() {
+_mpsoc_complete_image_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   if [ "${COMP_CWORD}" -eq 1 ]; then
-    local systems
-    systems=$(mpsoc_list_systems 2>/dev/null || true)
-    COMPREPLY=($(compgen -W "${systems}" -- "${cur}"))
+    local images
+    images=$(mpsoc_list_images 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${images}" -- "${cur}"))
   elif [ "${COMP_CWORD}" -eq 2 ]; then
     local targets
     targets=$(mpsoc_list_targets 2>/dev/null || true)
@@ -221,11 +226,11 @@ if command -v complete >/dev/null 2>&1; then
                    boot_status boot boot_scr sd qspi kr260_provision \
                    qspi_recover nfs serial board hello my_module webserver \
                    webserver_restart webserver_test validate ci select_target \
-                   status; do
+                   status list_images; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
-  for _mpsoc_cmd in system_build system_test; do
-    complete -F _mpsoc_complete_system_targets "${_mpsoc_cmd}" 2>/dev/null || true
+  for _mpsoc_cmd in image_build image_test; do
+    complete -F _mpsoc_complete_image_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
   unset _mpsoc_cmd
 fi

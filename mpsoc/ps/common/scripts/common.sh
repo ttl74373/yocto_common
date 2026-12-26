@@ -93,8 +93,8 @@ mpsoc_render_template() {
              MPSOC_BITSTREAM_ADDR MPSOC_QSPI_UPDATE_NAME \
              MPSOC_QSPI_ERASE_SIZE MPSOC_QSPI_FLASH_SIZE \
              MPSOC_QSPI_UPDATE_OFFSET MPSOC_TFTP_PATH_PREFIX \
-             MPSOC_SYSTEM_NAME MPSOC_SYSTEM_DESCRIPTION MPSOC_SYSTEM_OWNER \
-             MPSOC_SYSTEM_MODULES MPSOC_SYSTEM_PACKAGES; do
+             MPSOC_IMAGE_NAME MPSOC_IMAGE_DESCRIPTION MPSOC_IMAGE_OWNER \
+             MPSOC_IMAGE_MODULES MPSOC_IMAGE_PACKAGES; do
     value="${!var:-}"
     escaped=$(mpsoc_sed_escape "${value}")
     content="${content//@${var}@/${escaped}}"
@@ -140,17 +140,21 @@ mpsoc_ensure_repo_tool() {
 }
 
 mpsoc_list_targets() {
-  local profile target
-  for profile in "${DIR_MPSOC}"/ps/*/profile.sh; do
+  local profile target seen=" "
+  for profile in "$(mpsoc_images_dir)"/*/*/profile.sh; do
     [ -f "${profile}" ] || continue
     target=$(basename "$(dirname "${profile}")")
+    case "${seen}" in
+      *" ${target} "*) continue ;;
+    esac
+    seen="${seen}${target} "
     printf '%s\n' "${target}"
   done
 }
 
 mpsoc_default_target() {
-  local profile target
-  for profile in "${DIR_MPSOC}"/ps/*/profile.sh; do
+  local profile
+  for profile in "$(mpsoc_images_dir)"/*/*/profile.sh; do
     [ -f "${profile}" ] || continue
     if grep -q '^MPSOC_IMPLEMENTED=1' "${profile}"; then
       basename "$(dirname "${profile}")"
@@ -164,7 +168,7 @@ mpsoc_prompt_target() {
   local targets=() t
   mapfile -t targets < <(mpsoc_list_targets)
   if [ "${#targets[@]}" -eq 0 ]; then
-    mpsoc_err "No target profiles found under ${DIR_MPSOC}/ps"
+    mpsoc_err "No target profiles found under $(mpsoc_images_dir)"
     return 1
   fi
   mpsoc_log "Available targets:"
@@ -189,11 +193,12 @@ mpsoc_load_target() {
     mpsoc_err "No target specified."
     return 1
   fi
-  local profile="${DIR_MPSOC}/ps/${target}/profile.sh"
-  if [ ! -f "${profile}" ]; then
-    mpsoc_err "Target '${target}' not found (missing ${profile})."
+  local profile image
+  profile=$(mpsoc_target_profile_path "${target}") || {
+    mpsoc_err "Target '${target}' not found under $(mpsoc_images_dir)."
     return 1
-  fi
+  }
+  image=$(basename "$(dirname "$(dirname "${profile}")")")
 
   # Clear previous target state, keeping explicit user controls/overrides.
   local _v
@@ -208,15 +213,15 @@ mpsoc_load_target() {
       MPSOC_YOCTO_DIR|MPSOC_XSA_FILE|MPSOC_DMA_BASE|MPSOC_DMA_DEV|\
       MPSOC_AXI_LITE_BASE|MPSOC_AXI_LITE_SIZE|MPSOC_AXI_LITE_REG_COUNT|\
       MPSOC_WEBSERVER_PORT|MPSOC_UBOOT_BOOTARGS|\
-      MPSOC_XILINX_TOOLS_PATH|MPSOC_PL_SCRIPT_DIR|MPSOC_IMAGE_NAME|\
+      MPSOC_XILINX_TOOLS_PATH|MPSOC_PL_SCRIPT_DIR|MPSOC_YOCTO_IMAGE_NAME|\
       MPSOC_YOCTO_MANIFEST_URL|MPSOC_YOCTO_MANIFEST_BRANCH|\
       MPSOC_BITSTREAM_NAME|MPSOC_BITSTREAM_ADDR|\
       MPSOC_QSPI_UPDATE_NAME|MPSOC_QSPI_ERASE_SIZE|MPSOC_QSPI_FLASH_SIZE|MPSOC_QSPI_UPDATE_OFFSET|MPSOC_BOOT_MOUNT|\
       MPSOC_RECOVER_STAGE_ONLY|MPSOC_RECOVER_TIMEOUT|MPSOC_QSPI_RECOVER_LOG|MPSOC_MTD_UTILS_DIR|\
-      MPSOC_MODULES|MPSOC_MODULES_DIR|\
-      MPSOC_SYSTEM|MPSOC_SYSTEMS_DIR|MPSOC_SYSTEM_NAME|MPSOC_SYSTEM_DESCRIPTION|MPSOC_SYSTEM_OWNER|\
-      MPSOC_SYSTEM_MODULES|MPSOC_SYSTEM_MODULE_REQUIREMENTS|MPSOC_SYSTEM_DT_OVERLAYS|\
-      MPSOC_SYSTEM_PACKAGES|MPSOC_SYSTEM_TEST_COMMANDS|MPSOC_PL_CLOCK_HZ|\
+      MPSOC_MODULES|MPSOC_MODULES_DIR|MPSOC_PL_MODULES_DIR|MPSOC_PS_MODULES_DIR|\
+      MPSOC_IMAGE|MPSOC_IMAGES_DIR|MPSOC_PL_IMAGES_DIR|MPSOC_IMAGE_NAME|MPSOC_IMAGE_TOP|\
+      MPSOC_IMAGE_DESCRIPTION|MPSOC_IMAGE_OWNER|MPSOC_IMAGE_MODULES|MPSOC_IMAGE_MODULE_REQUIREMENTS|\
+      MPSOC_IMAGE_DT_OVERLAYS|MPSOC_IMAGE_PACKAGES|MPSOC_IMAGE_TEST_COMMANDS|MPSOC_PL_CLOCK_HZ|\
       MPSOC_HOSTNAME)
         ;;
       *)
@@ -226,11 +231,12 @@ mpsoc_load_target() {
   done
 
   MPSOC_TARGET="${target}"
+  MPSOC_IMAGE="${image}"
   # shellcheck disable=SC1090
   source "${profile}" || return 1
 
-  if [ -n "${MPSOC_SYSTEM:-}" ]; then
-    mpsoc_load_system "${MPSOC_SYSTEM}" || return 1
+  if [ -n "${MPSOC_IMAGE:-}" ]; then
+    mpsoc_load_image "${MPSOC_IMAGE}" || return 1
   fi
 
   if [ "${MPSOC_IMPLEMENTED:-0}" != "1" ]; then
@@ -241,7 +247,7 @@ mpsoc_load_target() {
 
   local required
   for required in MPSOC_MACHINE MPSOC_YOCTO_DIR MPSOC_YOCTO_MANIFEST_URL \
-                  MPSOC_YOCTO_MANIFEST_BRANCH MPSOC_IMAGE_NAME MPSOC_XSA_FILE \
+                  MPSOC_YOCTO_MANIFEST_BRANCH MPSOC_YOCTO_IMAGE_NAME MPSOC_XSA_FILE \
                   MPSOC_PL_SCRIPT_DIR MPSOC_BOOT_SCRIPT MPSOC_DTB_NAME \
                   MPSOC_KERNEL_IMAGE_NAME; do
     if [ -z "${!required:-}" ]; then
@@ -258,7 +264,7 @@ mpsoc_load_target() {
     esac
   fi
 
-  : "${MPSOC_SD_IMAGE_GLOB:=${MPSOC_IMAGE_NAME}-${MPSOC_MACHINE}*.wic}"
+  : "${MPSOC_SD_IMAGE_GLOB:=${MPSOC_YOCTO_IMAGE_NAME}-${MPSOC_MACHINE}*.wic}"
   : "${MPSOC_BOOT_SCR_NAME:=boot.scr}"
   : "${MPSOC_BOOT_SCR_SD_NAME:=boot-sd.scr}"
   : "${MPSOC_LOCAL_BOOT_SCR_NAME:=boot-local.scr}"

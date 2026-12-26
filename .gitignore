@@ -10,13 +10,15 @@
 vivado*.log
 vivado*.jou
 
-# Per-target PL build tree and generated project files
+# Per-target PL image build tree and generated project files
 mpsoc/pl/*/syn/
 mpsoc/pl/*/scripts/*.xsa
 mpsoc/pl/*/scripts/*.jou
 mpsoc/pl/*/scripts/*.log
 mpsoc/pl/*/scripts/*.str
 mpsoc/pl/*/scripts/util_*.txt
+mpsoc/pl/images/*/*/syn/
+mpsoc/pl/images/*/*/scripts/util_*.txt
 
 # Generated boot scripts (source templates are tracked)
 boot.scr

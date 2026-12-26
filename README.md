@@ -5,7 +5,7 @@
 - [Prerequisites](doc/prerequisites.md)
 - [Boot options](doc/boot.md)
 - [Apps](doc/apps.md)
-- [Modules + systems](doc/modules.md)
+- [Modules + images](doc/modules.md)
 - [Hardware tests](doc/hwtest.md)
 - [Repository layout](doc/repository_layout.md)
 - [Useful overrides](doc/useful_overrides.md)

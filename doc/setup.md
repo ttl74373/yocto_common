@@ -13,22 +13,26 @@ Think of the flow in five big steps:
 
 The scripts do the repetitive parts and ask before doing anything destructive.
 
-## How the repo is organized (modules + systems)
+## How the repo is organized (modules + images)
 
 This repo treats PS and PL as one product:
 
-- `mpsoc/modules/<module>/` is a reusable product unit: RTL, unit simulation,
-  `module.json` metadata, reusable C++/Python libraries, and unit tests.
-- `mpsoc/systems/<system>/` composes modules into an integration product via
-  `system.conf` (modules, overlays, packages, tests, owner) and owns integration
-  apps like `mpsoc-hello`.
-- `mpsoc/pl/<board>/` and `mpsoc/ps/<board>/` are board-specific PL/PS
-  build/profile wiring. KR260 selects system `mpsoc_demo`.
+- `mpsoc/pl/modules/<module>/` is the PL side: RTL, unit simulation, and the
+  generated device-tree overlay; `mpsoc/ps/modules/<module>/` is the PS side:
+  `module.json` metadata, reusable C++/Python libraries, tests, and scripts.
+- `mpsoc/ps/images/<image>/` composes modules into an integration product via
+  `image.conf` (modules, overlays, packages, tests, owner) and owns integration
+  apps like `mpsoc-hello`. Target-specific wrappers live under
+  `mpsoc/ps/images/<image>/<target>/` (profile/conf/boot) and
+  `mpsoc/pl/images/<image>/<target>/` (Vivado `syn_par.tcl` + target VHDL
+  wrapper such as `mpsoc_0_top_kr260.vhd`).
+- The target-agnostic PL top level lives in
+  `mpsoc/pl/modules/mpsoc_0_top/`; KR260 selects image `mpsoc_0_top`.
 
 You can verify the whole composition on the host without a board or Vivado:
 
 ```bash
-validate kr260     # metadata/contracts + system composition
+validate kr260     # metadata/contracts + image composition
 ci kr260           # shell checks, Python tests, GHDL, C++ compiles, validation
 ```
 
@@ -46,7 +50,7 @@ new terminal, run `source setupProj.sh` again.
 
 The help target is `/opt/Xilinx/Vivado/2024.2/settings64.sh`. If your Vivado is
 somewhere else, edit `MPSOC_XILINX_TOOLS_PATH` in
-`mpsoc/ps/kr260/profile.sh` (or export it before building).
+`mpsoc/ps/images/mpsoc_0_top/kr260/profile.sh` (or export it before building).
 
 Install host packages and the Google `repo` tool:
 
@@ -66,16 +70,19 @@ build_pl kr260
 What this does:
 
 - Sources Vivado 2024.2.
-- Runs `mpsoc/pl/kr260/scripts/build_targets.tcl`, which runs `syn_par.tcl`.
+- Runs `mpsoc/pl/images/mpsoc_0_top/kr260/scripts/build_targets.tcl`, which runs
+  the target wrapper `syn_par.tcl` (the wrapper instantiates the target-agnostic
+  PL top module `mpsoc/pl/modules/mpsoc_0_top/rtl/mpsoc_0_top.vhd`).
 - Synthesizes/implementation the KR260 design and writes:
-  `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa`.
+  `mpsoc/pl/images/mpsoc_0_top/kr260/scripts/mpsoc_0_top_kr260.xsa`.
 
 The design includes:
 
 - Existing KR260 PS + GPIO + interrupt controller setup.
 - `my_module` VHDL AXI-Lite register block at `0x80020000` (magic register,
   seven scratch registers, and a free-running loadable counter; defined by
-  `mpsoc/modules/my_module/module.json` and the module RTL). The XSA-generated
+  `mpsoc/ps/modules/my_module/module.json` and the module RTL at
+  `mpsoc/pl/modules/my_module/rtl/my_module.vhd`). The XSA-generated
   device tree plus the generated `my_module.dtso` overlay expose this node to
   Linux.
 - AXI DMA in simple mode at `0x80030000`, MM2S -> stream loopback -> S2MM,
@@ -84,7 +91,7 @@ The design includes:
 If you already have a working `.xsa`, skip this step and point the scripts at it:
 
 ```bash
-export MPSOC_XSA_FILE=/path/to/your/design_1_wrapper.xsa
+export MPSOC_XSA_FILE=/path/to/your/mpsoc_0_top_kr260.xsa
 ```
 
 ## 3. Get and configure the Yocto source tree
@@ -100,16 +107,16 @@ runs `repo sync`. Override the directory with `export MPSOC_YOCTO_DIR=...` if
 you want it somewhere else.
 
 Configure the build and add the `meta-mpsoc` layer (which contains thin package
-recipes for module/system sources such as `my-module`, `mpsoc-hello`, and
+recipes for module/image sources such as `my-module`, `mpsoc-hello`, and
 `mpsoc-dma`). Image package composition comes from
-`mpsoc/systems/mpsoc_demo/system.conf` via `MPSOC_SYSTEM_PACKAGES`:
+`mpsoc/ps/images/mpsoc_0_top/image.conf` via `MPSOC_IMAGE_PACKAGES`:
 
 ```bash
 config_yocto_project kr260
 ```
 
 This generates `conf/mpsoc-local.conf` inside the Yocto build directory from
-the templates in `mpsoc/ps/common/conf/` and `mpsoc/ps/kr260/conf/`, and adds a
+the templates in `mpsoc/ps/common/conf/` and `mpsoc/ps/images/mpsoc_0_top/kr260/conf/`, and adds a
 single `include conf/mpsoc-local.conf` line to `conf/local.conf`. It also runs
 `bitbake-layers add-layer` for `mpsoc/ps/common/meta-mpsoc` if needed.
 
@@ -322,8 +329,8 @@ This renders both U-Boot scripts with `mkimage` and publishes all netboot
 artifacts into `/var/lib/tftpboot/Kria_KR260_yocto` (override with
 `MPSOC_NETBOOT_DIR` or `MPSOC_TFTP_DIR`):
 
-- `boot.scr` — from `mpsoc/ps/kr260/boot/cmd-nfs.scr` (DHCP + TFTP + NFS root)
-- `boot-sd.scr` — from `mpsoc/ps/kr260/boot/cmd.scr` (TFTP + SD root fallback)
+- `boot.scr` — from `mpsoc/ps/images/mpsoc_0_top/kr260/boot/cmd-nfs.scr` (DHCP + TFTP + NFS root)
+- `boot-sd.scr` — from `mpsoc/ps/images/mpsoc_0_top/kr260/boot/cmd.scr` (TFTP + SD root fallback)
 - `Image`, `system.dtb`, `system.bit`
 - `rootfs.tar.gz`, plus `boot.bin`/`qspi_update.bin` when available (staged,
   never auto-flashed)
@@ -377,7 +384,7 @@ Board bring-up (after provisioning; see step 5):
    ```
 
    Here the host uses `192.168.0.100` (U-Boot `serverip`) and the board uses
-   `192.168.0.50` (U-Boot `ipaddr`). Adjust `mpsoc/ps/kr260/profile.sh` if your
+   `192.168.0.50` (U-Boot `ipaddr`). Adjust `mpsoc/ps/images/mpsoc_0_top/kr260/profile.sh` if your
    network differs.
 
 6. Test the network and SSH:
@@ -463,7 +470,7 @@ ssh root@<board-ip> "systemctl status mpsoc-webserver"
 For local GUI testing on the host without hardware:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/sw/python \
+PYTHONPATH=mpsoc/ps/modules/my_module/sw/python \
   python3 mpsoc/ps/python/webserver.py --simulate --host 127.0.0.1 --port 8080
 ```
 
@@ -545,10 +552,10 @@ safe to repeat.
 
 ### Vivado or `settings64.sh` not found
 
-- Check `MPSOC_XILINX_TOOLS_PATH` in `mpsoc/ps/kr260/profile.sh`.
+- Check `MPSOC_XILINX_TOOLS_PATH` in `mpsoc/ps/images/mpsoc_0_top/kr260/profile.sh`.
 - Run `source /opt/Xilinx/Vivado/2024.2/settings64.sh` manually and retry.
 
-### `design_1_wrapper.xsa` missing
+### `mpsoc_0_top_kr260.xsa` missing
 
 - Run `build_pl kr260` and check the Vivado log.
 - Check the Tcl console output for missing IPs (`axi_dma`, `xlconcat`, module
