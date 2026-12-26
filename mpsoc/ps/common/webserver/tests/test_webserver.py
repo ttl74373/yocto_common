@@ -9,9 +9,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-PYTHON_DIR = Path(__file__).resolve().parents[1]
-MODULE_PYTHON_DIR = PYTHON_DIR.parents[1] / "modules" / "my_module" / "sw" / "python"
-sys.path.insert(0, str(PYTHON_DIR))
+WEBSERVER_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(WEBSERVER_DIR))
+REPO_MPSOC_DIR = next(
+    parent for parent in WEBSERVER_DIR.parents if (parent / "modules").is_dir()
+)
+MODULE_PYTHON_DIR = REPO_MPSOC_DIR / "modules" / "my_module" / "sw" / "python"
 sys.path.insert(0, str(MODULE_PYTHON_DIR))
 
 from my_module import (  # noqa: E402

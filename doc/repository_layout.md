@@ -25,8 +25,8 @@ mpsoc/
       scripts/                Build/boot helpers, modules.sh, systems.sh, quality.sh, module_meta.py
       conf/                   Common local.conf fragment template
       apps/                   mpsoc-dma (shared non-module kernel helper)
+      webserver/              Shared webserver software module: server, registry, static GUI, tests, docs
       meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
-    python/                   Shared webserver/GUI, module_registry.py, host tests
     <target>/                 Target profile, config fragment, U-Boot scripts
 doc/
   setup.md                    ELI5 build/boot/test walkthrough
