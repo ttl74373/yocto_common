@@ -1,11 +1,6 @@
-# Script hierarchy
-
-All user-facing commands come from sourcing `setupProj.sh` once in bash. The
-public command names in `main.sh` are thin dispatchers over the internal
-`mpsoc_*` functions in the feature scripts.
-
-## Command hierarchy
-
+# Commands
+* All user-facing commands come from sourcing `setupProj.sh` once in bash
+* Commands are hierarchically related as follows
 ```text
 setupProj.sh
 ├ Build
