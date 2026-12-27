@@ -104,9 +104,6 @@ mpsoc_pl_build() {
     return 1
   fi
 
-  mpsoc_log ">>> Building PL for ${MPSOC_TARGET_DESCRIPTION:-${MPSOC_TARGET}}..."
-  mpsoc_log "    Scripts: ${MPSOC_PL_SCRIPT_DIR}"
-  mpsoc_log "    XSA output: ${MPSOC_XSA_FILE}"
   (
     cd "${MPSOC_PL_SCRIPT_DIR}" || exit 1
     export DIR_YOCTO_COMMON DIR_MPSOC MPSOC_XSA_FILE MPSOC_MODULES MPSOC_PL_MODULES_DIR MPSOC_PS_MODULES_DIR MPSOC_IMAGE MPSOC_IMAGES_DIR MPSOC_PL_IMAGES_DIR MPSOC_IMAGE_TOP

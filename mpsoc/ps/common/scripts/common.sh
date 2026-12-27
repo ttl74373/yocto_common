@@ -105,7 +105,6 @@ mpsoc_render_template() {
 mpsoc_source_xilinx() {
   local required="${1:-0}"
   if [ -n "${MPSOC_XILINX_TOOLS_PATH:-}" ] && [ -f "${MPSOC_XILINX_TOOLS_PATH}" ]; then
-    mpsoc_log ">>> Enabling Xilinx tools: ${MPSOC_XILINX_TOOLS_PATH}"
     # shellcheck disable=SC1090
     source "${MPSOC_XILINX_TOOLS_PATH}" || return 1
     return 0
