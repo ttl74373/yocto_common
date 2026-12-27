@@ -90,7 +90,7 @@ setupProj.sh
 - `build_yocto_repo <target>`
   - Selects the target and ensures `MPSOC_YOCTO_DIR` exists.
   - Runs `repo init -u <manifest> -b <branch>` if `.repo` is missing.
-  - Runs `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/kr260_yocto`).
+  - Runs `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/yocto-work`).
 - `config_yocto_project <target>`
   - Sources `${MPSOC_YOCTO_DIR}/setupsdk`.
   - Renders `mpsoc-common.conf.in` and the target

@@ -186,7 +186,7 @@ The QSPI flash must contain a `BOOT.bin` built from the same XSA as the Linux
 DTB/bitstream. Build it with `create_bootbin kr260`:
 
 ```text
-~/kr260_yocto/build/tmp/deploy/images/k26-smk-kr/boot.bin
+~/yocto-work/build/tmp/deploy/images/k26-smk-kr/boot.bin
 ```
 
 The deploy-dir files are symlinks; copy them with `cp -L`. The current

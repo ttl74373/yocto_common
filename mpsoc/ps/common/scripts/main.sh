@@ -42,7 +42,7 @@ Environment overrides:
   MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
   MPSOC_ASSUME_YES=1              Auto-confirm prompts (use carefully)
   MPSOC_SD_DEV=/dev/sdX           SD device for non-interactive flashing
-  MPSOC_YOCTO_DIR=...             Yocto build area (default ~/kr260_yocto)
+  MPSOC_YOCTO_DIR=...             Yocto build area (default ~/yocto-work)
   MPSOC_XSA_FILE=...              Reuse an existing XSA
   MPSOC_CLEAN_HEADERS=1           Clean linux-libc-headers before bitbake
 
