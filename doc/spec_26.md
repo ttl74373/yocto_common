@@ -254,3 +254,7 @@ the portable command driver, and each target needs its own wrapper files.
 
 ### Tasks
 * get rid of all Hardware / board helpers in command.md and their associated scripts
+
+
+* move build command descriptions from build.md, into command.md, and also add descriptions for all others in that file
+* move build use cases from commands.md to build.md, and combine the c++ use case with the test to add helloworld

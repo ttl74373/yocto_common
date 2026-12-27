@@ -65,49 +65,111 @@ setupProj.sh
 │ └ image_test <image> <target> -> ps/common/scripts/quality.sh:image_test — run image's on-board test commands
 ```
 
-## Use cases
 
-Minimal command sequences for common development changes.
+## Command descriptions
 
-### Update PS C++
+### Build commands
 
-After editing C++ under `mpsoc/ps/modules/<module>/sw/` or
-`mpsoc/ps/images/<image>/sw/app/`:
+- `build_all <target>`
+  - Runs `build_pl <target>` then `build_ps <target>` for the selected target.
+  - Publishes the final netboot/TFTP artifacts.
+- `build_pl <target>`
+  - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
+  - Runs `tclsh build_targets.tcl` in `mpsoc/pl/images/<image>/<target>/scripts/`.
+  - Runs Vivado synthesis + implementation and exports the XSA to `MPSOC_XSA_FILE`.
+- `build_ps <target>`
+  - Selects the target, then runs `install_yocto`, `build_yocto_repo`,
+    `config_yocto_project`, `build_yocto_project`, `create_bootbin`, and
+    `deploy_buildartifacts` in order.
+  - Publishes the final TFTP/netboot artifacts; used standalone or by `build_all`.
+- `image_build <image> <target>`
+  - Loads and validates the image composition, then runs `build_all <target>`.
+- `install_yocto`
+  - Checks Ubuntu host packages needed by Vivado/Yocto.
+  - Installs any missing packages with `apt-get`.
+  - Downloads/ensures the Google `repo` tool in `~/.bin/repo`.
+- `build_yocto_repo <target>`
+  - Selects the target and ensures `MPSOC_YOCTO_DIR` exists.
+  - Runs `repo init -u <manifest> -b <branch>` if `.repo` is missing.
+  - Runs `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/kr260_yocto`).
+- `config_yocto_project <target>`
+  - Sources `${MPSOC_YOCTO_DIR}/setupsdk`.
+  - Renders `mpsoc-common.conf.in` and the target
+    `conf/mpsoc-target.conf.in` into `conf/mpsoc-local.conf`.
+  - Adds the managed `include conf/mpsoc-local.conf` to `conf/local.conf`.
+  - Adds `mpsoc/ps/common/meta-mpsoc` via `bitbake-layers add-layer` when missing.
+- `build_yocto_project <target>`
+  - Verifies the Yocto tree is configured and `setupsdk` exists.
+  - Sources `setupsdk` and runs `bitbake ${MPSOC_YOCTO_IMAGE_NAME}` to build the
+    image, kernel, U-Boot, device tree, bitstream, and apps.
+  - Publishes TFTP artifacts (`Image`, `system.dtb`, `system.bit`, boot scripts,
+    rootfs, boot firmware) and refreshes the NFS export when present.
+  - Optional `MPSOC_CLEAN_HEADERS=1` runs
+    `bitbake -c cleanall linux-libc-headers` first.
+- `create_bootbin <target>`
+  - Sources `setupsdk`.
+  - Runs `bitbake xilinx-bootbin`.
+  - Assembles FSBL + PMUFW + bitstream + ATF + U-Boot into `boot.bin` and
+    verifies the deploy output.
+- `deploy_buildartifacts <target>`
+  - Finds deploy artifacts (`Image`, `system.dtb`, `system.bit`, rootfs,
+    `boot.bin`), extracting the bitstream from the XSA if needed.
+  - Renders `boot.scr`/`boot-sd.scr`/`boot-local.scr` with `mkimage`.
+  - Copies artifacts to the TFTP/netboot directory (using `sudo` if the
+    directory is not writable).
+  - Refreshes the NFS export unless `MPSOC_NFS_AUTO_REFRESH=0`.
 
-```bash
-source setupProj.sh
-build_yocto_project kr260       # rebuild changed PS recipe(s) + publish artifacts
-image_test mpsoc_0_top kr260    # verify on the board over SSH
-```
+### Deploy / boot commands
 
-`build_yocto_project` rebuilds only what changed and automatically publishes
-the updated netboot artifacts/NFS root. Use `build_ps kr260` for a full PS
-build (config, boot firmware, and final publish).
+- `netboot <target>`
+  - Publishes netboot artifacts and prints manual U-Boot network boot steps.
+- `pxe_server <target>`
+  - Publishes artifacts, configures the host TFTP and NFS server (prompted/sudo),
+    republishes artifacts, and prints boot instructions.
+- `boot_scr <target> [output]`
+  - Renders the target boot script template (`MPSOC_BOOT_SCRIPT`) with current
+    profile values and converts it with `mkimage`; default output is
+    `${MPSOC_YOCTO_DIR:-/tmp}/boot.scr`.
+- `boot <target> <mode> [device|boot_dir]`
+  - Switches boot mode: `local`, `netboot`, `netboot-sd`, `qspi`, or `status`.
+  - Delegates card boot-script updates to `sd`, QSPI staging to `qspi`, and
+    status reporting to `boot_status`.
+- `boot_status <target>`
+  - Reports which deploy-dir and published netboot artifacts are present
+    (`Image`, DTB, bitstream, `.wic`, `boot.bin`, rootfs, and boot scripts) and
+    prints mode-switching commands.
+- `sd <target> [device] [--local|--netboot|--netboot-sd|--wic] [--update-boot]`
+  - Flashes the target `.wic` to an SD/USB device, or with `--update-boot`
+    mounts the existing boot partition and updates only its boot script.
+  - Accepts the device via argument, `MPSOC_SD_DEV`, or an interactive prompt.
+- `qspi <target> [boot_dir]`
+  - Stages `boot.bin` as `qspi_update.bin` (building `boot.bin` if needed) plus
+    the kernel/DTB/bitstream/boot files on a mounted FAT boot partition for the
+    QSPI auto-update flow.
+- `kr260_provision <target> [boot_dir]` / `qspi_recover <target> [boot_dir]`
+  - Stages a PL-disabled rescue DTB, `boot.bin`, and `flash_unlock`/`flashcp`
+    tools, then runs the prompted serial QSPI recovery flow.
+- `nfs <target>`
+  - Installs/configures the NFS server if needed and populates
+    `MPSOC_NFS_EXPORT_DIR` from the target rootfs tarball (prompted/sudo).
 
-Example: add a print loop to
-`mpsoc/ps/modules/my_module/sw/apps/my_module_cli.cpp`:
+### Test / CI commands
 
-```cpp
-for (int k = 0; k < 10; ++k) {
-    std::cout << "    Hello world!\n";
-}
-```
-
-After running the commands above, `my_module` on the board prints the
-`Hello world!` lines before `RESULT: PASS`.
-
-### Update PL VHDL
-
-After editing VHDL under `mpsoc/pl/modules/` or the target wrapper/block
-diagram:
-
-```bash
-source setupProj.sh
-build_pl kr260      # Vivado -> new XSA
-build_ps kr260      # rebuild DTB/bitstream/boot.bin and publish artifacts
-image_test mpsoc_0_top kr260    # verify on the board over SSH
-```
-
-`build_all kr260` runs the same `build_pl` + `build_ps` sequence in one command.
-Update boot media with `qspi kr260` or `sd kr260` only if the board boots from
-QSPI/SD rather than the published netboot/NFS artifacts.
+- `module_test <module>`
+  - Validates module metadata/contracts when `module.json` exists.
+  - Runs the module GHDL simulation if `sim/run_ghdl.sh` is executable, module
+    Python SW tests with `--simulate`, and compiles module C++ libraries/apps.
+  - Produces a `PASS` line on success.
+- `validate <target>`
+  - Selects the target and validates module metadata/contracts and image
+    composition (`image.conf`, module requirements, overlays).
+  - Checks PL/PS module and image SW sources for board-specific names.
+- `ci <target>`
+  - Runs local host-side checks only (no hosted workflow, no Vivado/Yocto/hw).
+  - Checks documented build functions exist, shell syntax, host Python tests,
+    all module tests, image app compilation, and calls `validate <target>`.
+  - Requires an implemented target (currently `kr260`).
+- `image_test <image> <target>`
+  - Loads the image, selects/validates the target, and runs each semicolon-separated
+    command in `MPSOC_IMAGE_TEST_COMMANDS` on the board over SSH.
+  - Reports a `PASS` line when every remote command succeeds.

@@ -49,8 +49,8 @@ mpsoc/
       meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
     python/                   Shared webserver/GUI, module_registry.py, host tests
 doc/
-  build.md                    Build command descriptions and deploy steps
-  commands.md                 Script hierarchy and command guide
+  build.md                    Build overview and use cases
+  commands.md                 Script hierarchy and command descriptions
   tests.md                    Hardware test procedures
   simulation.md               GHDL simulation steps
   boot.md                     QSPI/SD/network boot options

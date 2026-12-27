@@ -20,45 +20,52 @@ build_all <target>
     └── deploy_buildartifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
 ```
 
-## Build command descriptions
 
-- `build_pl`
-  - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
-  - Runs `tclsh build_targets.tcl` in `mpsoc/pl/images/<image>/<target>/scripts/`.
-  - Runs Vivado synthesis + implementation and exports the XSA to `MPSOC_XSA_FILE`.
-- `install_yocto`
-  - Checks Ubuntu host packages needed by Vivado/Yocto.
-  - Installs any missing packages with `apt-get`.
-  - Downloads/ensures the Google `repo` tool in `~/.bin/repo`.
-- `build_yocto_repo`
-  - Runs `repo init -u <manifest> -b <branch>` if `.repo` is missing.
-  - Runs `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/kr260_yocto`).
-- `config_yocto_project`
-  - Sources `${MPSOC_YOCTO_DIR}/setupsdk`.
-  - Renders `mpsoc-common.conf.in` and `mpsoc-target.conf.in` into
-    `build/conf/mpsoc-local.conf`.
-  - Adds the managed `include conf/mpsoc-local.conf` to `build/conf/local.conf`.
-  - Adds `mpsoc/ps/common/meta-mpsoc` via `bitbake-layers add-layer`.
-- `build_yocto_project`
-  - Verifies the Yocto tree is configured.
-  - Sources `setupsdk`.
-  - Runs `bitbake ${MPSOC_YOCTO_IMAGE_NAME}` to build image, kernel, U-Boot,
-    device tree, bitstream, and apps.
-  - Publishes TFTP artifacts (`Image`, `system.dtb`, `system.bit`, boot scripts,
-    rootfs, boot firmware).
-  - Refreshes `/srv/nfs/kr260_rootfs` when present.
-- `create_bootbin`
-  - Sources `setupsdk`.
-  - Runs `bitbake xilinx-bootbin`.
-  - Assembles FSBL + PMUFW + bitstream + ATF + U-Boot into `boot.bin`.
-- `deploy_buildartifacts`
-  - Renders `boot.scr` and `boot-sd.scr` with `mkimage`.
-  - Copies `Image`, `system.dtb`, `system.bit`, rootfs, and boot firmware to the
-    TFTP/netboot directory.
-  - Refreshes the NFS export (skipped when invoked from `build_ps` after the
-    image publish).
+See [commands.md](commands.md) for the complete command hierarchy and detailed
+descriptions.
 
-## Changing code
+## Use cases
 
-For minimal edit/build/test command sequences (PS C++ and PL VHDL), see
-[commands.md](commands.md#use-cases).
+### Update PS C++: add a Hello World print
+
+1. Edit `mpsoc/ps/modules/my_module/sw/apps/my_module_cli.cpp` and add a print
+   loop, for example:
+
+   ```cpp
+   for (int k = 0; k < 10; ++k) {
+       std::cout << "    Hello world!\n";
+   }
+   ```
+
+2. Rebuild and publish the updated PS software:
+
+   ```bash
+   source setupProj.sh
+   build_yocto_project kr260       # rebuild changed PS recipe(s) + publish artifacts
+   image_test mpsoc_0_top kr260    # verify on the board over SSH
+   ```
+
+   `build_yocto_project` rebuilds only what changed and automatically publishes
+   the updated netboot artifacts/NFS root. Reboot the board first if it boots
+   from an SD rootfs; an NFS root sees the refreshed rootfs after the publish.
+   Use `build_ps kr260` for a full PS build (config, boot firmware, and final
+   publish).
+
+   The image test runs `my_module --load 0x1000 --iterations 5` on the board.
+   Expected output includes the `Hello world!` lines before `RESULT: PASS`.
+
+### Update PL VHDL
+
+After editing VHDL under `mpsoc/pl/modules/` or the target wrapper/block
+diagram:
+
+```bash
+source setupProj.sh
+build_pl kr260      # Vivado -> new XSA
+build_ps kr260      # rebuild DTB/bitstream/boot.bin and publish artifacts
+image_test mpsoc_0_top kr260    # verify on the board over SSH
+```
+
+`build_all kr260` runs the same `build_pl` + `build_ps` sequence in one command.
+Update boot media with `qspi kr260` or `sd kr260` only if the board boots from
+QSPI/SD rather than the published netboot/NFS artifacts.
