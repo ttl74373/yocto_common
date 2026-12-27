@@ -64,18 +64,6 @@ Examples:
 EOF
 }
 
-mpsoc_build_boot_scr() {
-  mpsoc_select_target "${1:-}" || return 1
-  local out="${2:-${MPSOC_YOCTO_DIR:-/tmp}/boot.scr}"
-  mpsoc_make_boot_scr "${MPSOC_BOOT_SCRIPT}" "${out}" || return 1
-  mpsoc_log "Wrote ${out}"
-}
-
-mpsoc_build_pl_run() {
-  mpsoc_select_target "${1:-}" || return 1
-  mpsoc_pl_build "${MPSOC_TARGET}"
-}
-
 mpsoc_build_ps_run() {
   mpsoc_select_target "${1:-}" || return 1
   local target="${MPSOC_TARGET}"
@@ -112,7 +100,7 @@ mpsoc_build_all_run() {
 
 # Canonical top-level commands.
 build_all() { mpsoc_build_all_run "$@"; }
-build_pl() { mpsoc_build_pl_run "$@"; }
+build_pl() { mpsoc_pl_build "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
 image_build() { mpsoc_image_build_run "$@"; }
 install_yocto() { mpsoc_install_dependencies "$@"; }
@@ -122,19 +110,8 @@ build_yocto_project() { mpsoc_build_image "$@"; }
 create_bootbin() { mpsoc_build_bootbin "$@"; }
 deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
 
-netboot() { mpsoc_netboot_run "$@"; }
-pxe_server() { mpsoc_pxe_server_setup "$@"; }
-boot_scr() { mpsoc_build_boot_scr "$@"; }
-boot() { mpsoc_boot_run "$@"; }
-boot_status() { mpsoc_boot_status_run "$@"; }
-sd() { mpsoc_sd_flash "$@"; }
-qspi() { mpsoc_stage_qspi_update "$@"; }
 kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }
 qspi_recover() { mpsoc_stage_qspi_recovery "$@"; }
-nfs() { mpsoc_nfs_setup "$@"; }
-serial() { mpsoc_serial_console "$@"; }
-board() { mpsoc_board_prompts "$@"; }
-hello() { mpsoc_hello_run "$@"; }
 my_module() {
   mpsoc_select_target "${1:-}" || return 1
   if ! declare -F mpsoc_my_module_run >/dev/null 2>&1; then
@@ -143,13 +120,8 @@ my_module() {
   fi
   mpsoc_my_module_run "$@"
 }
-webserver() { mpsoc_webserver_run "$@"; }
-webserver_restart() { mpsoc_webserver_restart_run "$@"; }
-webserver_test() { mpsoc_webserver_test_run "$@"; }
 module_test() { mpsoc_module_test_run "$@"; }
 validate() { mpsoc_validate_run "$@"; }
-ci() { mpsoc_ci_run "$@"; }
-image_test() { mpsoc_image_test_run "$@"; }
 
 _mpsoc_complete_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"

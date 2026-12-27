@@ -29,7 +29,7 @@ mpsoc_boot_file_state() {
   fi
 }
 
-mpsoc_boot_status_run() {
+boot_status() {
   mpsoc_select_target "${1:-}" || return 1
   local deploy_dir netboot_dir
   deploy_dir=$(mpsoc_deploy_dir)
@@ -89,10 +89,10 @@ mpsoc_boot_card_mode() {
   else
     mpsoc_netboot_publish "${target}" || return 1
   fi
-  mpsoc_sd_flash "${target}" --update-boot "${mode_flag}" "$@"
+  sd "${target}" --update-boot "${mode_flag}" "$@"
 }
 
-mpsoc_boot_run() {
+boot() {
   local target="${1:-}" mode="${2:-}"
   case "${target}" in
     -h|--help|help)
@@ -107,10 +107,10 @@ mpsoc_boot_run() {
   shift 2 || true
   case "${mode}" in
     status)
-      mpsoc_boot_status_run "${target}"
+      boot_status "${target}"
       ;;
     qspi)
-      mpsoc_stage_qspi_update "${target}" "$@"
+      qspi "${target}" "$@"
       ;;
     local|sd|offline)
       mpsoc_boot_card_mode "${target}" "--local" "$@"

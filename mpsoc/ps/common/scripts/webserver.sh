@@ -2,7 +2,7 @@ mpsoc_webserver_url() {
   printf 'http://%s:%s/\n' "$(mpsoc_board_addr)" "${MPSOC_WEBSERVER_PORT:-8080}"
 }
 
-mpsoc_webserver_run() {
+webserver() {
   mpsoc_select_target "${1:-}" || return 1
   local url
   url=$(mpsoc_webserver_url)
@@ -31,7 +31,7 @@ EOF
   done
 
   if [ "${restart}" = "1" ]; then
-    mpsoc_webserver_restart_run "${MPSOC_TARGET}" || return 1
+    webserver_restart "${MPSOC_TARGET}" || return 1
   fi
 
   mpsoc_log ">>> my_module webserver: ${url}"
@@ -46,7 +46,7 @@ EOF
   fi
 }
 
-mpsoc_webserver_restart_run() {
+webserver_restart() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
   local board_addr
@@ -56,7 +56,7 @@ mpsoc_webserver_restart_run() {
     "systemctl restart mpsoc-webserver && systemctl --no-pager --lines=1 status mpsoc-webserver"
 }
 
-mpsoc_webserver_test_run() {
+webserver_test() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
   local remote_cmd board_addr

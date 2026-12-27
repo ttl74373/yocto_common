@@ -1,4 +1,4 @@
-mpsoc_sd_flash() {
+sd() {
   local target="" boot_mode="wic" boot_only=0 dev_arg=""
   if [ -n "${1:-}" ] && [ "${1#-}" = "$1" ]; then
     target="$1"

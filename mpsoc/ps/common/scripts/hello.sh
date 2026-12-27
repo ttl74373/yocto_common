@@ -1,4 +1,4 @@
-mpsoc_serial_console() {
+serial() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd minicom || {
     mpsoc_err "minicom is not installed. Install it with: sudo apt-get install minicom"
@@ -8,7 +8,7 @@ mpsoc_serial_console() {
   minicom -D "${MPSOC_SERIAL_DEV}"
 }
 
-mpsoc_board_prompts() {
+board() {
   mpsoc_select_target "${1:-}" || return 1
   local board_addr
   board_addr=$(mpsoc_board_addr)
@@ -66,7 +66,7 @@ mpsoc_board_prompts() {
 EOF
 }
 
-mpsoc_hello_run() {
+hello() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_require_cmd ssh || return 1
   local remote_cmd board_addr

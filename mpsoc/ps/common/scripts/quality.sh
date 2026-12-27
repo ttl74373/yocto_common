@@ -114,7 +114,7 @@ mpsoc_image_build_run() {
   mpsoc_build_all_run "${target}"
 }
 
-mpsoc_image_test_run() {
+image_test() {
   local image="${1:-}"
   local target="${2:-}"
   if [ -z "${image}" ] || [ -z "${target}" ]; then
@@ -138,7 +138,7 @@ mpsoc_image_test_run() {
   mpsoc_log ">>> PASS: image ${image}"
 }
 
-mpsoc_ci_run() {
+ci() {
   local target="${1:-}"
   if [ -z "${target}" ]; then
     mpsoc_err "Usage: ci <target>"
