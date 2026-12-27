@@ -1,5 +1,9 @@
 # Shared PL conventions
 
+The host-side PL build launcher is `mpsoc/pl/common/scripts/pl.sh`
+(`mpsoc_pl_build`); it loads the selected target profile and runs the target
+wrapper's `scripts/build_targets.tcl` (which invokes `syn_par.tcl`).
+
 Reusable modules are split with the module name as the shared key: PL artifacts
 live under `mpsoc/pl/modules/<module_name>/` (`rtl/`, `sim/`, and the generated
 overlay at the module root) and PS artifacts live under

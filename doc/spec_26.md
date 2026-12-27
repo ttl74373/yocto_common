@@ -31,3 +31,13 @@ each with a candidate approachs to restructuring the md docs
 
   * move script.md to commands.md
   * move hwtest.md to tests.md
+
+
+
+### Tasks
+* review
+doc/commands.md
+* update layering to be more consistent with concern and intent
+for example
+build_pl <target> -> main.sh:mpsoc_build_pl_run -> pl.sh:mpsoc_pl_build — build PL and emit XSA
+pl.sh is in the ps directory which doesn't make immediate sense

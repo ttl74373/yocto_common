@@ -25,7 +25,7 @@ fi
 unset _MPSOC_VIVADO_SETTINGS
 
 _MPSOC_COMMON_LIB="${DIR_MPSOC}/ps/common/scripts"
-for _mpsoc_lib in common.sh modules.sh images.sh quality.sh pl.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh webserver.sh main.sh; do
+for _mpsoc_lib in common.sh modules.sh images.sh quality.sh yocto.sh deploy.sh sdcard.sh qspi.sh boot.sh hello.sh webserver.sh main.sh; do
   # shellcheck disable=SC1090
   source "${_MPSOC_COMMON_LIB}/${_mpsoc_lib}" || {
     echo "ERROR: failed to load ${_MPSOC_COMMON_LIB}/${_mpsoc_lib}" >&2
@@ -33,6 +33,14 @@ for _mpsoc_lib in common.sh modules.sh images.sh quality.sh pl.sh yocto.sh deplo
   }
 done
 unset _mpsoc_lib _MPSOC_COMMON_LIB
+
+_MPSOC_PL_COMMON_LIB="${DIR_MPSOC}/pl/common/scripts"
+# shellcheck disable=SC1090
+source "${_MPSOC_PL_COMMON_LIB}/pl.sh" || {
+  echo "ERROR: failed to load ${_MPSOC_PL_COMMON_LIB}/pl.sh" >&2
+  return 1 2>/dev/null || exit 1
+}
+unset _MPSOC_PL_COMMON_LIB
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   echo "This script is meant to be sourced: source setupProj.sh"

@@ -23,6 +23,7 @@ mpsoc/
           src/mpsoc_0_top_kr260.xdc
         zcu102/ genesyszuev5/ # planned target placeholders
     common/                   Shared PL docs/conventions
+      scripts/pl.sh           PL build launcher (Vivado Tcl)
   ps/
     modules/                  Reusable PS modules (same names as PL modules)
       my_module/
@@ -42,7 +43,7 @@ mpsoc/
           README.md           KR260 target notes
         zcu102/ genesyszuev5/ # planned target placeholders
     common/                   Shared scripts, config templates, Yocto layer + shared apps
-      scripts/                Build/boot helpers, modules.sh, images.sh, quality.sh, module_meta.py
+      scripts/                PS/host build/boot helpers, modules.sh, images.sh, quality.sh, module_meta.py
       conf/                   Common local.conf fragment template
       apps/                   mpsoc-dma (shared non-module kernel helper)
       meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
