@@ -211,7 +211,7 @@ the desired boot script in one step.
 
 ### Boot media checklist
 
-Run `board kr260` and `boot_status kr260` before booting:
+Run `boot_status kr260` before booting:
 
 - QSPI firmware (`boot.bin`) was built from the same XSA as the DTB/bitstream.
 - The card boot partition has `boot.scr` for the selected mode (and for local
@@ -220,4 +220,4 @@ Run `board kr260` and `boot_status kr260` before booting:
   `MPSOC_HOST_TFTP_IP` configured, `tftpd-hpa` serves the TFTP root, and the
   NFS export exists (`/etc/exports`).
 - The board and host are on the same subnet; if the board got a DHCP address,
-  use that address for SSH/`hello` (`MPSOC_BOARD_HOST=<board-ip>`).
+  use that address for SSH (`MPSOC_BOARD_HOST=<board-ip>`).

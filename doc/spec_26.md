@@ -250,3 +250,7 @@ the portable command driver, and each target needs its own wrapper files.
 * Updated `doc/commands.md` to show the collapsed dispatch paths.
 * Verified `source setupProj.sh`, command availability, `boot_status kr260`,
   `boot_scr`, `validate kr260`, and `ci kr260`.
+
+
+### Tasks
+* get rid of all Hardware / board helpers in command.md and their associated scripts

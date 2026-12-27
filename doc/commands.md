@@ -58,19 +58,11 @@ setupProj.sh
 │ ├ qspi <target> ... -> ps/common/scripts/qspi.sh:qspi — stage boot.bin as QSPI update marker
 │ ├ kr260_provision / qspi_recover -> ps/common/scripts/qspi.sh:mpsoc_stage_qspi_recovery — stage/run serial QSPI rescue flow
 │ └ nfs <target> -> ps/common/scripts/deploy.sh:nfs — configure NFS root export
-├ Tests / CI
+└ Tests / CI
 │ ├ module_test <module> -> ps/common/scripts/quality.sh:mpsoc_module_test_run — metadata, GHDL sim, SW tests, C++ compile
 │ ├ validate <target> -> ps/common/scripts/quality.sh:mpsoc_validate_run — validate modules/image composition/board leakage
 │ ├ ci <target> -> ps/common/scripts/quality.sh:ci — local host-side checks (no Vivado/Yocto/hw)
 │ └ image_test <image> <target> -> ps/common/scripts/quality.sh:image_test — run image's on-board test commands
-└ Hardware / board helpers
-  ├ serial <target> -> ps/common/scripts/hello.sh:serial — open serial console via minicom
-  ├ board <target> -> ps/common/scripts/hello.sh:board — print board setup/programming steps
-  ├ hello <target> -> ps/common/scripts/hello.sh:hello — run mpsoc-hello selftest over SSH
-  ├ my_module <target> [opts] -> ps/modules/my_module/scripts/ps/modules/my_module/scripts/my_module.sh:mpsoc_my_module_run — run my_module counter app over SSH
-  ├ webserver <target> -> ps/common/scripts/webserver.sh:webserver — print/open webserver URL (optional restart)
-  ├ webserver_restart <target> -> ps/common/scripts/webserver.sh:webserver_restart — restart webserver service over SSH
-  └ webserver_test <target> -> ps/common/scripts/webserver.sh:webserver_test — run test-my-module over SSH
 ```
 
 ## Use cases

@@ -59,10 +59,6 @@ boot kr260 local                      # switch card to local SD boot
 boot kr260 netboot                    # switch card to TFTP + NFS root
 kr260_provision kr260                 # one-time first bring-up (old/locked QSPI)
 qspi kr260 /media/$USER/boot          # routine QSPI update after new firmware
-board kr260
-hello kr260
-webserver kr260 --open
-webserver_test kr260
 pxe_server kr260                      # one-time host TFTP+NFS setup
 netboot kr260                         # publish + print U-Boot boot steps
 ```
@@ -134,10 +130,10 @@ The KR260 target fragment (`conf/mpsoc-target.conf.in`) sets:
    ssh root@192.168.1.179       # use the board's actual IP; default profile is 192.168.0.50
    ```
 
-5. Run the PL hello-world test from the host:
+5. Run the PL hello-world test on the board:
 
    ```bash
-   hello kr260
+   ssh root@kr260.local mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
    ```
 
    Expected: AXI-Lite and AXI-DMA loopback both PASS and `RESULT: PASS`.

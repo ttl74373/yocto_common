@@ -126,14 +126,24 @@ image_test() {
   unset MPSOC_MODULES
   mpsoc_select_target "${target}" || return 1
   mpsoc_validate_image "${MPSOC_IMAGE}" || return 1
-  local cmd
-  for cmd in ${MPSOC_IMAGE_TEST_COMMANDS:-}; do
-    if ! declare -F "${cmd}" >/dev/null 2>&1; then
-      mpsoc_err "Image ${image} references unknown test command: ${cmd}"
-      return 1
-    fi
+  mpsoc_require_cmd ssh || return 1
+  local board_addr commands=() raw_cmds cmd
+  board_addr=$(mpsoc_board_addr)
+  IFS=';' read -r -a raw_cmds <<< "${MPSOC_IMAGE_TEST_COMMANDS:-}"
+  for cmd in "${raw_cmds[@]}"; do
+    # trim surrounding whitespace
+    cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+    cmd="${cmd%"${cmd##*[![:space:]]}"}"
+    [ -n "${cmd}" ] || continue
+    commands+=("${cmd}")
+  done
+  if [ "${#commands[@]}" -eq 0 ]; then
+    mpsoc_err "Image ${image} defines no MPSOC_IMAGE_TEST_COMMANDS"
+    return 1
+  fi
+  for cmd in "${commands[@]}"; do
     mpsoc_log ">>> Image test: ${cmd} (${MPSOC_IMAGE} on ${MPSOC_TARGET})"
-    "${cmd}" "${MPSOC_TARGET}" || return 1
+    ssh "${MPSOC_BOARD_USER}@${board_addr}" "${cmd}" || return 1
   done
   mpsoc_log ">>> PASS: image ${image}"
 }

@@ -38,15 +38,6 @@ Product tests / CI:
   image_test <image> <target>
                                   Run the image's configured on-board test commands
 
-Hardware / test:
-  serial <target>           Open minicom on the target serial port
-  board <target>            Print ELI5 board setup steps
-  hello <target>            Run mpsoc-hello selftest on the board over SSH
-  my_module <target> [opts] Run my_module example on the board over SSH
-  webserver <target>        Show/open the my_module register GUI URL
-  webserver_restart <target>   Restart mpsoc-webserver.service on the board
-  webserver_test <target>   Run the register write/read/verify test over SSH
-
 Environment overrides:
   MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
   MPSOC_ASSUME_YES=1              Auto-confirm prompts (use carefully)
@@ -58,9 +49,8 @@ Environment overrides:
 Examples:
   source setupProj.sh
   build_all kr260
-  hello kr260
-  my_module kr260 --load 0x1000 --iterations 5
-  webserver kr260 --open
+  validate kr260
+  ci kr260
 EOF
 }
 
@@ -112,14 +102,6 @@ deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
 
 kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }
 qspi_recover() { mpsoc_stage_qspi_recovery "$@"; }
-my_module() {
-  mpsoc_select_target "${1:-}" || return 1
-  if ! declare -F mpsoc_my_module_run >/dev/null 2>&1; then
-    mpsoc_err "Module 'my_module' helper is not available for target ${MPSOC_TARGET}."
-    return 1
-  fi
-  mpsoc_my_module_run "$@"
-}
 module_test() { mpsoc_module_test_run "$@"; }
 validate() { mpsoc_validate_run "$@"; }
 
@@ -154,8 +136,7 @@ if command -v complete >/dev/null 2>&1; then
                    config_yocto_project build_yocto_project create_bootbin \
                    deploy_buildartifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
-                   qspi_recover nfs serial board hello my_module webserver \
-                   webserver_restart webserver_test validate ci; do
+                   qspi_recover nfs validate ci; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
   for _mpsoc_cmd in image_build image_test; do

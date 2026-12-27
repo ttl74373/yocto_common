@@ -11,7 +11,6 @@ mpsoc/ps/modules/my_module/
   sw/cpp/my_module.cpp         reusable C++ DT/UIO/register library
   sw/tests/test_my_module.py   CLI register test (--simulate on host)
   sw/apps/my_module_cli.cpp    thin C++ demo app using the library
-  scripts/my_module.sh         host SSH helper and mpsoc command
 ```
 
 The PL/RTL side, generated `my_module.dtso` overlay, and register map live in
@@ -112,16 +111,11 @@ and `IMAGE_INSTALL` is updated accordingly. Note the hyphen in the recipe/packag
 name: BitBake treats `_` as the name/version separator, so the recipe filename
 must be `my-module_1.0.bb` rather than `my_module_1.0.bb`.
 
-Run from the host over SSH:
+Run on the board (or over SSH):
 
 ```bash
-source setupProj.sh
-my_module kr260 --load 0x1000 --iterations 5
+ssh root@kr260.local my_module --load 0x1000 --iterations 5
 ```
-
-`mpsoc/ps/modules/my_module/scripts/my_module.sh` defines the `my_module` host
-command; `setupProj.sh` sources `modules.sh`, which loads helper scripts for the
-modules enabled by `MPSOC_MODULES`. `main.sh` exposes `my_module`.
 
 ### Webserver debug section
 
@@ -136,7 +130,7 @@ full register table):
 - `static/app.js`: `updateCounter()`, `loadCounter()`, and refresh/listener wiring.
 - `static/style.css`: `.counter-panel` and `.counter-load-row` styles.
 
-Open it with `webserver kr260 --open` or use the JSON API:
+Open the GUI URL in a browser or use the JSON API:
 
 ```bash
 curl http://<board-ip>:8080/api/registers
@@ -172,10 +166,9 @@ writable directory served by your TFTP server (or configure sudo) and run
 After booting the board with the new image/DTB/bitstream:
 
 ```bash
-my_module kr260 --load 0x1000 --iterations 5
-hello kr260
-webserver_test kr260
-webserver kr260 --open
+ssh root@kr260.local my_module --load 0x1000 --iterations 5
+ssh root@kr260.local mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
+ssh root@kr260.local test-my-module
 ```
 
 Expected `my_module` output:
@@ -219,8 +212,6 @@ ci kr260                  # all host-side CI checks
    `register_name`/`selftest`, C++ apps/webserver, `mpsoc-hello`, and the GHDL
    testbench.
 6. Create a thin Yocto recipe in `meta-mpsoc` that points at the module's
-   `sw/` sources, add it to `IMAGE_INSTALL`, and add the host helper under
-   `ps/modules/<name>/scripts/` plus a `main.sh` wrapper.
+   `sw/` sources, add it to `IMAGE_INSTALL`, and install any on-board apps/tests.
 7. Verify in this order: GHDL simulation, host Python tests/C++ compile, PL
-   build, Yocto build, boot, then `my_module`/`hello`/webserver on
-   the board.
+   build, Yocto build, boot, then the on-board apps/tests.
