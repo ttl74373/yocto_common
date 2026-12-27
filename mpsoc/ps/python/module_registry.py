@@ -13,9 +13,12 @@ def descriptor_roots() -> list[Path]:
     for item in env.split(os.pathsep):
         if item:
             roots.append(Path(item))
+    env_ps = os.environ.get("MPSOC_PS_MODULES_DIR", "")
+    if env_ps:
+        roots.append(Path(env_ps))
     roots.append(Path("/usr/share/mpsoc/modules"))
     repo_mpsoc = Path(__file__).resolve().parents[2]
-    roots.append(repo_mpsoc / "modules")
+    roots.append(repo_mpsoc / "ps" / "modules")
     return roots
 
 

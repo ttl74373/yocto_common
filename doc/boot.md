@@ -118,7 +118,7 @@ kr260_provision kr260
 ```
 
 See [setup.md](setup.md) step 5 and
-[mpsoc/ps/kr260/README.md](../mpsoc/ps/kr260/README.md) for details on the
+[mpsoc/ps/images/mpsoc_0_top/kr260/README.md](../mpsoc/ps/images/mpsoc_0_top/kr260/README.md) for details on the
 Image Selector/Golden/Image A/B layout and the `SError` symptom caused by
 mismatched firmware.
 

@@ -2,18 +2,13 @@ help() {
   cat <<'EOF'
 MPSOC product helpers (source setupProj.sh first)
 
-Targets:
-  list_targets              List available target profiles
-  select_target <target>    Load a target profile (kr260)
-  status <target>            Show the target settings
-
 Build hierarchy:
   build_all <target>              End to end: build_pl then build_ps
   build_pl <target>               Build PL only (Vivado -> XSA); standalone
   build_ps <target>               Build PS only: install_yocto -> build_yocto_repo
                                   -> config_yocto_project -> build_yocto_project
                                   -> create_bootbin -> deploy_buildartifacts; standalone
-  system_build <system> <target>  Select system and run build_all
+  image_build <image> <target>  Select image and run build_all
 
 Build primitives:
   install_yocto                   Install Ubuntu host dependencies and repo tool
@@ -38,10 +33,10 @@ Deploy / boot:
 
 Product tests / CI:
   module_test <module>      Validate metadata + GHDL + SW unit tests + C++ compile
-  validate <target>         Validate module contracts, system composition, no board leakage
-  ci <target>               Run all host-side CI checks
-  system_test <system> <target>
-                                  Run the system's configured on-board test commands
+  validate <target>         Validate module contracts, image composition, no board leakage
+  ci <target>               Run local host-side CI checks (implemented targets; no Vivado/Yocto/hw)
+  image_test <image> <target>
+                                  Run the image's configured on-board test commands
 
 Hardware / test:
   serial <target>           Open minicom on the target serial port
@@ -67,36 +62,6 @@ Examples:
   my_module kr260 --load 0x1000 --iterations 5
   webserver kr260 --open
 EOF
-}
-
-status() {
-  mpsoc_select_target "${1:-}" || return 1
-  mpsoc_log "Target:        ${MPSOC_TARGET}"
-  mpsoc_log "Description:   ${MPSOC_TARGET_DESCRIPTION:-}"
-  mpsoc_log "Machine:       ${MPSOC_MACHINE}"
-  mpsoc_log "Yocto dir:     ${MPSOC_YOCTO_DIR}"
-  mpsoc_log "Yocto image:   ${MPSOC_IMAGE_NAME}"
-  mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
-  mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
-  mpsoc_log "System:        ${MPSOC_SYSTEM:-}"
-  mpsoc_log "Modules:       ${MPSOC_MODULES:-}"
-  mpsoc_log "Modules dir:   $(mpsoc_modules_dir)"
-  mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
-  mpsoc_log "Boot firmware: $(mpsoc_deploy_dir)/boot.bin"
-  mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"
-  mpsoc_log "TFTP dir:      ${MPSOC_TFTP_DIR}"
-  mpsoc_log "Netboot dir:   $(mpsoc_netboot_dir)"
-  mpsoc_log "Local SD scr:  $(mpsoc_netboot_dir)/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"
-  mpsoc_log "Host TFTP IP:  ${MPSOC_HOST_TFTP_IP}"
-  mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR} (auto refresh: ${MPSOC_NFS_AUTO_REFRESH:-1})"
-  mpsoc_log "Board host:    ${MPSOC_BOARD_HOST}"
-  mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
-  mpsoc_log "Serial device: ${MPSOC_SERIAL_DEV}"
-  mpsoc_log "AXI-Lite base: ${MPSOC_AXI_LITE_BASE}"
-  mpsoc_log "AXI-Lite regs: ${MPSOC_AXI_LITE_REG_COUNT:-9}"
-  mpsoc_log "Webserver:     $(mpsoc_webserver_url)"
-  mpsoc_log "DMA base:      ${MPSOC_DMA_BASE}"
-  mpsoc_log "DMA device:    ${MPSOC_DMA_DEV}"
 }
 
 mpsoc_build_boot_scr() {
@@ -146,12 +111,10 @@ mpsoc_build_all_run() {
 }
 
 # Canonical top-level commands.
-list_targets() { mpsoc_list_targets "$@"; }
-select_target() { mpsoc_select_target "$@"; }
 build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_build_pl_run "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
-system_build() { mpsoc_system_build_run "$@"; }
+image_build() { mpsoc_image_build_run "$@"; }
 install_yocto() { mpsoc_install_dependencies "$@"; }
 build_yocto_repo() { mpsoc_repo_init_sync "$@"; }
 config_yocto_project() { mpsoc_configure_yocto "$@"; }
@@ -186,7 +149,7 @@ webserver_test() { mpsoc_webserver_test_run "$@"; }
 module_test() { mpsoc_module_test_run "$@"; }
 validate() { mpsoc_validate_run "$@"; }
 ci() { mpsoc_ci_run "$@"; }
-system_test() { mpsoc_system_test_run "$@"; }
+image_test() { mpsoc_image_test_run "$@"; }
 
 _mpsoc_complete_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -199,12 +162,12 @@ _mpsoc_complete_targets() {
   fi
 }
 
-_mpsoc_complete_system_targets() {
+_mpsoc_complete_image_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   if [ "${COMP_CWORD}" -eq 1 ]; then
-    local systems
-    systems=$(mpsoc_list_systems 2>/dev/null || true)
-    COMPREPLY=($(compgen -W "${systems}" -- "${cur}"))
+    local images
+    images=$(mpsoc_list_images 2>/dev/null || true)
+    COMPREPLY=($(compgen -W "${images}" -- "${cur}"))
   elif [ "${COMP_CWORD}" -eq 2 ]; then
     local targets
     targets=$(mpsoc_list_targets 2>/dev/null || true)
@@ -220,12 +183,11 @@ if command -v complete >/dev/null 2>&1; then
                    deploy_buildartifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
                    qspi_recover nfs serial board hello my_module webserver \
-                   webserver_restart webserver_test validate ci select_target \
-                   status; do
+                   webserver_restart webserver_test validate ci; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
-  for _mpsoc_cmd in system_build system_test; do
-    complete -F _mpsoc_complete_system_targets "${_mpsoc_cmd}" 2>/dev/null || true
+  for _mpsoc_cmd in image_build image_test; do
+    complete -F _mpsoc_complete_image_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
   unset _mpsoc_cmd
 fi

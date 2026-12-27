@@ -9,13 +9,13 @@ Python adapter/library, rather than hardcoding module metadata in the server.
 
 | Component | Location | Installed as |
 | --- | --- | --- |
-| Module descriptor | `mpsoc/modules/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
-| Register library | `mpsoc/modules/my_module/sw/python/my_module.py` | `/usr/lib/mpsoc-python/` |
+| Module descriptor | `mpsoc/ps/modules/my_module/module.json` | `/usr/share/mpsoc/modules/my_module/` |
+| Register library | `mpsoc/ps/modules/my_module/sw/python/my_module.py` | `/usr/lib/mpsoc-python/` |
 | Shared module registry | `mpsoc/ps/python/module_registry.py` | `/usr/lib/mpsoc-python/` |
 | Webserver + API | `mpsoc/ps/python/webserver.py` | `/usr/bin/mpsoc-webserver` |
 | Browser GUI | `mpsoc/ps/python/static/` | `/usr/lib/mpsoc-python/static/` |
-| CLI register test | `mpsoc/modules/my_module/sw/tests/test_my_module.py` | `/usr/bin/test-my-module` |
-| DT overlay | `mpsoc/modules/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
+| CLI register test | `mpsoc/ps/modules/my_module/sw/tests/test_my_module.py` | `/usr/bin/test-my-module` |
+| DT overlay | `mpsoc/pl/modules/my_module/my_module.dtso` | built to `my_module.dtbo`; bundled into `system.dtb` |
 | Yocto recipe | `mpsoc/ps/common/meta-mpsoc/recipes-apps/mpsoc-webserver/` | `mpsoc-webserver` package + systemd unit |
 
 The image enables and starts `mpsoc-webserver.service` automatically on TCP
@@ -24,7 +24,7 @@ registers.
 
 ## Register discovery
 
-The module Python library (`mpsoc/modules/my_module/sw/python/my_module.py`)
+The module Python library (`mpsoc/ps/modules/my_module/sw/python/my_module.py`)
 reads `module.json` for its register map/interface and discovers the block by
 scanning `/proc/device-tree` for:
 
@@ -32,7 +32,7 @@ scanning `/proc/device-tree` for:
 - Compatible strings `xlnx,my-module*` or `xlnx,mpsoc-axi-regs*`.
 
 The XSA device-tree generator creates the node; the module overlay
-`mpsoc/modules/my_module/my_module.dtso` is generated from `module.json` plus
+`mpsoc/pl/modules/my_module/my_module.dtso` is generated from `module.json` plus
 the board profile base/size (`MPSOC_AXI_LITE_BASE`/`SIZE`) and bundled into the
 final board DTB by the `meta-mpsoc` `device-tree` bbappend. The base address and
 size come from the node's `reg` property. Register count defaults to 9 from
@@ -123,8 +123,8 @@ register back and report a mismatch as an error.
 The server supports an in-memory simulated register block:
 
 ```bash
-PYTHONPATH=mpsoc/modules/my_module/sw/python python3 mpsoc/ps/python/webserver.py --simulate --host 127.0.0.1 --port 8080
-python3 mpsoc/modules/my_module/sw/tests/test_my_module.py --simulate
+PYTHONPATH=mpsoc/ps/modules/my_module/sw/python python3 mpsoc/ps/python/mpsoc_webserver.py --simulate --host 127.0.0.1 --port 8080
+python3 mpsoc/ps/modules/my_module/sw/tests/test_my_module.py --simulate
 ```
 
 ## Debugging

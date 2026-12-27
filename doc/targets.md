@@ -4,18 +4,19 @@
 
 | Item | Value |
 | --- | --- |
-| Profile | `mpsoc/ps/kr260/profile.sh` |
-| System | `mpsoc_demo` (`mpsoc/systems/mpsoc_demo/system.conf`) |
-| Modules | `my_module` (`mpsoc/modules/my_module/module.json`) |
-| PL scripts | `mpsoc/pl/kr260/scripts/` |
+| Target wrapper | `mpsoc/ps/images/mpsoc_0_top/kr260/` (`profile.sh`, `conf/`, `boot/`) |
+| Image | `mpsoc_0_top` (`mpsoc/ps/images/mpsoc_0_top/image.conf`) |
+| Modules | `my_module` (`mpsoc/ps/modules/my_module/module.json`) |
+| PL image wrapper | `mpsoc/pl/images/mpsoc_0_top/kr260/` (`scripts/syn_par.tcl`, `src/mpsoc_0_top_kr260.vhd`) |
+| PL top module | `mpsoc/pl/modules/mpsoc_0_top/rtl/mpsoc_0_top.vhd` |
 | Machine | `k26-smk-kr` |
 | Yocto manifest | `https://github.com/Xilinx/yocto-manifests.git` branch `rel-v2024.2` |
 | Yocto build dir | `~/kr260_yocto` |
 | Image | `core-image-minimal` |
-| XSA output | `mpsoc/pl/kr260/scripts/design_1_wrapper.xsa` |
+| XSA output | `mpsoc/pl/images/mpsoc_0_top/kr260/scripts/mpsoc_0_top_kr260.xsa` |
 | PL bitstream | `system.bit` (extracted from the XSA, deployed to boot partition and TFTP; also embedded in `boot.bin`) |
 | QSPI boot firmware | `boot.bin` from `create_bootbin kr260` (FSBL/PMUFW/bitstream/ATF/U-Boot), ~9.6 MB; update QSPI when XSA changes |
-| Yocto conf template | `mpsoc/ps/kr260/conf/mpsoc-target.conf.in` |
+| Yocto conf template | `mpsoc/ps/images/mpsoc_0_top/kr260/conf/mpsoc-target.conf.in` |
 | XSA wiring | `MPSOC_XSA_PATH` + `meta-mpsoc` `external-hdf` override, `mpsoc-bitstream` recipe (`system.bit` + `virtual/bitstream`) |
 | Boot script | `meta-mpsoc` overrides `u-boot-xlnx-scr` to attempt `fpga loadb` before `booti` (best-effort if `boot.bin` already configured PL) |
 | Initramfs | Disabled (`INITRAMFS_IMAGE = ""`) for the SD-rootfs + TFTP boot flow |
@@ -34,14 +35,14 @@
 | AXI DMA control | `0x80030000` |
 | DMA device | `/dev/mpsoc_dma` |
 
-See `mpsoc/ps/kr260/README.md`.
+See `mpsoc/ps/images/mpsoc_0_top/kr260/README.md`.
 
 ## ZCU102 (planned)
 
-Placeholder profile: `mpsoc/ps/zcu102/profile.sh` (`MPSOC_IMPLEMENTED=0`).
+Placeholder profile: `mpsoc/ps/images/mpsoc_0_top/zcu102/profile.sh` (`MPSOC_IMPLEMENTED=0`).
 No PL scripts, Yocto machine config, or hello-world address map yet.
 
 ## Genesys ZU-5EV (planned)
 
-Placeholder profile: `mpsoc/ps/genesyszuev5/profile.sh` (`MPSOC_IMPLEMENTED=0`).
+Placeholder profile: `mpsoc/ps/images/mpsoc_0_top/genesyszuev5/profile.sh` (`MPSOC_IMPLEMENTED=0`).
 No PL scripts, Yocto machine config, or hello-world address map yet.

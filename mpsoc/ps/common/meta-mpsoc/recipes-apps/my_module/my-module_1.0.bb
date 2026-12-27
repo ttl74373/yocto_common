@@ -5,7 +5,7 @@ register, and prints counter reads in a loop."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-FILESEXTRAPATHS:prepend := "${MPSOC_MODULES_DIR}/my_module/sw:"
+FILESEXTRAPATHS:prepend := "${MPSOC_PS_MODULES_DIR}/my_module/sw:"
 SRC_URI = " \
     file://cpp/include/my_module.hpp \
     file://cpp/my_module.cpp \

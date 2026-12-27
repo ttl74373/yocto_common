@@ -14,7 +14,7 @@ The repo already has most of the network-boot plumbing:
   rendered `boot.scr` to `MPSOC_TFTP_DIR`.
 - `mpsoc_nfs_setup` installs `nfs-kernel-server`, unpacks the rootfs tarball to
   `MPSOC_NFS_EXPORT_DIR`, adds `/etc/exports`, and installs the NFS `boot.scr`
-  generated from `mpsoc/ps/<target>/boot/cmd-nfs.scr`.
+  generated from `mpsoc/ps/images/<image>/<target>/boot/cmd-nfs.scr`.
 - `cmd.scr` / `cmd-nfs.scr` already fetch the bitstream, kernel, and DTB over
   TFTP and either use SD root or NFS root.
 - `mpsoc_configure_yocto` keeps PL, bitstream, and DTB generated from the same

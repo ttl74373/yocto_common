@@ -8,7 +8,7 @@ SSH into the board or use the serial console:
 ssh root@kr260.local
 ```
 
-### System apps
+### Image apps
 
 - Full integration self-test (AXI-Lite `my_module` + Xilinx AXI DMA loopback):
 

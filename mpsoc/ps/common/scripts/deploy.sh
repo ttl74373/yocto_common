@@ -92,8 +92,8 @@ mpsoc_publish_file() {
 }
 
 mpsoc_find_rootfs_archive() {
-  mpsoc_try_find_deploy_file "${MPSOC_IMAGE_NAME}-${MPSOC_MACHINE}*.rootfs.tar.gz" || \
-    mpsoc_try_find_deploy_file "${MPSOC_IMAGE_NAME}-${MPSOC_MACHINE}*.tar.gz"
+  mpsoc_try_find_deploy_file "${MPSOC_YOCTO_IMAGE_NAME}-${MPSOC_MACHINE}*.rootfs.tar.gz" || \
+    mpsoc_try_find_deploy_file "${MPSOC_YOCTO_IMAGE_NAME}-${MPSOC_MACHINE}*.tar.gz"
 }
 
 mpsoc_nfs_refresh_export() {
