@@ -12,8 +12,7 @@ media:
 
 This doc explains the supported boot methods, which one to use for each
 use case, and the product commands that create or switch between them. The
-low-level build steps are in [build.md](build.md) and the ELI5 walkthrough is
-in [setup.md](setup.md).
+low-level build steps are in [build.md](build.md).
 
 ## Choosing a boot method
 
@@ -117,10 +116,10 @@ prompted rescue flow instead:
 kr260_provision kr260
 ```
 
-See [setup.md](setup.md) step 5 and
-[mpsoc/ps/images/mpsoc_0_top/kr260/README.md](../mpsoc/ps/images/mpsoc_0_top/kr260/README.md) for details on the
-Image Selector/Golden/Image A/B layout and the `SError` symptom caused by
-mismatched firmware.
+See
+[mpsoc/ps/images/mpsoc_0_top/kr260/README.md](../mpsoc/ps/images/mpsoc_0_top/kr260/README.md)
+for details on the Image Selector/Golden/Image A/B layout and the `SError`
+symptom caused by mismatched firmware.
 
 ### 2. SD/USB local boot
 
@@ -163,8 +162,7 @@ source 0x20000000
 ```
 
 The `boot.scr` runs `dhcp`, loads `system.bit`, `Image`, and `system.dtb` over
-TFTP, and mounts the NFS root. See [pxeboot_plan.md](pxeboot_plan.md) for the
-design rationale and [setup.md](setup.md) step 9 for server setup details.
+TFTP, and mounts the NFS root.
 
 ## Switching between methods
 

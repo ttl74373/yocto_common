@@ -13,3 +13,21 @@ info that isn't clear who it's helping
 ### Tasks
 * in the docs dir create 3 subdirs
 each with a candidate approachs to restructuring the md docs
+
+
+
+
+### Tasks
+* in root README 
+  * get rid of these docs and links
+    * targets
+    * apps
+    * setup.md
+    * userful_overrides.md
+    * pxeboot_plan
+    * more_documentation
+    * modules.md
+    * architecture.md
+
+  * move script.md to commands.md
+  * move hwtest.md to tests.md

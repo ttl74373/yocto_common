@@ -112,6 +112,18 @@ image_test mpsoc_0_top kr260    # verify on the board over SSH
 the updated netboot artifacts/NFS root. Use `build_ps kr260` for a full PS
 build (config, boot firmware, and final publish).
 
+Example: add a print loop to
+`mpsoc/ps/modules/my_module/sw/apps/my_module_cli.cpp`:
+
+```cpp
+for (int k = 0; k < 10; ++k) {
+    std::cout << "    Hello world!\n";
+}
+```
+
+After running the commands above, `my_module` on the board prints the
+`Hello world!` lines before `RESULT: PASS`.
+
 ### Update PL VHDL
 
 After editing VHDL under `mpsoc/pl/modules/` or the target wrapper/block

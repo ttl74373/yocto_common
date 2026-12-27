@@ -48,16 +48,16 @@ mpsoc/
       meta-mpsoc/             Yocto layer: thin recipes, bitstream, boot.scr, BOOT.bin
     python/                   Shared webserver/GUI, module_registry.py, host tests
 doc/
-  setup.md                    ELI5 build/boot/test walkthrough
-  architecture.md             How modules/images/targets fit together
-  targets.md                  Per-board quick reference + adding a board checklist
-  build.md                    One-shot build + detailed step-by-step flow
-  useful_overrides.md         Environment variable overrides
+  build.md                    Build command descriptions and deploy steps
+  commands.md                 Script hierarchy and command guide
+  tests.md                    Hardware test procedures
+  simulation.md               GHDL simulation steps
+  boot.md                     QSPI/SD/network boot options
   prerequisites.md            Host/software/hardware prerequisites
-  available_targets.md        Implemented and planned target list
-  modules.md                  Module/image layout, metadata, tests, CI, how to add
-  scripts.md                  Script hierarchy and command dispatch
-  more_documentation.md       Links to the detailed docs
+  repository_layout.md        This repository layout
+  apps_dma.md                 DMA test documentation
+  apps_webserver.md           Webserver documentation
+  spec_*.md                   Historical issue specs/notes
 ```
 
 Targets select an image through the target wrapper profile (`MPSOC_IMAGE`);
