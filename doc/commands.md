@@ -8,22 +8,6 @@ public command names in `main.sh` are thin dispatchers over the internal
 
 ```text
 setupProj.sh
-├ sets DIR_YOCTO_COMMON, DIR_MPSOC, PATH — initialize repo paths
-├ sources Vivado settings (MPSOC_XILINX_TOOLS_PATH or /opt/Xilinx/Vivado/2024.2) — enable Xilinx tools
-├ sources mpsoc/ps/common/scripts/*.sh — load helper libraries in this order
-│ ├ common.sh — logging, target loading, templates, common helpers
-│ ├ modules.sh — PL/PS module discovery and module script loading
-│ ├ images.sh — image discovery/loading/validation and target wrappers
-│ ├ quality.sh — module_test, validate, ci, image_build, image_test
-│ ├ pl.sh — PL build launcher (Vivado Tcl)
-│ ├ yocto.sh — host deps, repo sync, Yocto config, bitbake, boot.bin
-│ ├ deploy.sh — TFTP/NFS publish, boot scripts, netboot/PXE setup
-│ ├ sdcard.sh — SD card flash/update
-│ ├ qspi.sh — QSPI update/recovery staging
-│ ├ boot.sh — boot mode status/switching
-│ ├ hello.sh — serial console, board help, on-target hello test
-│ ├ webserver.sh — webserver URL/restart/register test helpers
-│ └ main.sh — public commands, help, shell completion
 ├ Build
 │ ├ build_all <target> -> main.sh:mpsoc_build_all_run — build PL then PS end-to-end
 │ │ ├ build_pl <target> -> main.sh:mpsoc_build_pl_run -> pl.sh:mpsoc_pl_build — build PL and emit XSA
