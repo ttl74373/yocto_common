@@ -59,11 +59,33 @@ setupProj.sh
 │ │ │       └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
 │ │ └ build_ps <target> -> main.sh:mpsoc_build_ps_run — build Yocto image/firmware and publish artifacts
 │ │   ├ install_yocto -> yocto.sh:mpsoc_install_dependencies — install host deps and repo tool
-│ │   ├ build_yocto_repo -> yocto.sh:mpsoc_repo_init_sync — repo init/sync Xilinx Yocto manifest
-│ │   ├ config_yocto_project -> yocto.sh:mpsoc_configure_yocto — render local.conf and add meta-mpsoc layer
-│ │   ├ build_yocto_project -> yocto.sh:mpsoc_build_image — bitbake image/kernel/DTB and publish artifacts
-│ │   ├ create_bootbin -> yocto.sh:mpsoc_build_bootbin — build QSPI boot.bin via bitbake
-│ │   └ deploy_buildartifacts -> deploy.sh:mpsoc_deploy_tftp — publish TFTP/boot artifacts (plus NFS refresh)
+│ │   │ ├ dpkg-query -W -f='${Status}' <pkg> — check required Ubuntu packages
+│ │   │ ├ sudo apt-get update && sudo apt-get install -y <missing> — install missing packages (conditional)
+│ │   │ └ curl .../repo > ~/.bin/repo && chmod a+rx — fetch Google repo tool (if missing)
+│ │   ├ build_yocto_repo -> yocto.sh:mpsoc_repo_init_sync — init/sync Xilinx Yocto manifest
+│ │   │ ├ repo init -u <MPSOC_YOCTO_MANIFEST_URL> -b <MPSOC_YOCTO_MANIFEST_BRANCH> — init manifest (if .repo absent)
+│ │   │ └ repo sync — fetch/update Yocto layers
+│ │   ├ config_yocto_project -> yocto.sh:mpsoc_configure_yocto — configure Yocto build and layer
+│ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ mpsoc_render_template + cat > conf/mpsoc-local.conf — render common+target config
+│ │   │ ├ append 'include conf/mpsoc-local.conf' to conf/local.conf — add managed include (if absent)
+│ │   │ └ bitbake-layers show-layers / add-layer <meta-mpsoc> — add meta-mpsoc layer (if absent)
+│ │   ├ build_yocto_project -> yocto.sh:mpsoc_build_image — bitbake image/kernel/DTB + publish artifacts
+│ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ bitbake -c cleanall linux-libc-headers — clean libc headers (if MPSOC_CLEAN_HEADERS=1)
+│ │   │ ├ mpsoc_prepare_host_tar — use legacy host tar when needed for pseudo 1.9.0
+│ │   │ ├ bitbake <MPSOC_YOCTO_IMAGE_NAME> — build image, kernel, DTB, apps
+│ │   │ └ mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
+│ │   ├ create_bootbin -> yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
+│ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ bitbake xilinx-bootbin — build FSBL/PMUFW/bitstream/ATF/U-Boot bundle
+│ │   │ └ verify boot.bin in deploy dir — confirm BOOT.bin output
+│ │   └ deploy_buildartifacts -> deploy.sh:mpsoc_deploy_tftp — publish TFTP/boot artifacts and NFS refresh
+│ │     ├ find deploy files — locate Image, system.dtb, system.bit, rootfs, boot.bin
+│ │     ├ unzip -p <XSA> '*.bit' — extract bitstream fallback if deploy copy missing
+│ │     ├ render boot templates + mkimage -A arm64 -T script -C none — build boot.scr/boot-sd.scr/boot-local.scr
+│ │     ├ cp/mv -> $MPSOC_NETBOOT_DIR — publish artifacts (sudo if dir not writable)
+│ │     └ sudo tar -xzf rootfs.tar.gz -C $MPSOC_NFS_EXPORT_DIR + sudo exportfs -ra — refresh NFS root (if enabled)
 │ └ image_build <image> <target> -> quality.sh:mpsoc_image_build_run — validate image then run build_all
 ├ Deploy / boot
 │ ├ netboot <target> -> deploy.sh:mpsoc_netboot_run — publish netboot artifacts and print boot steps
