@@ -42,6 +42,10 @@ source "${_MPSOC_PL_COMMON_LIB}/pl.sh" || {
 }
 unset _MPSOC_PL_COMMON_LIB
 
+# Force the next command to reload the selected target profile so fresh
+# script/profile updates are not masked by stale shell state.
+unset MPSOC_TARGET MPSOC_MACHINE
+
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   echo "This script is meant to be sourced: source setupProj.sh"
   echo "Then run: help"
