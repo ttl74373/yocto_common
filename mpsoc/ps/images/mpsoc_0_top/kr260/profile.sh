@@ -6,7 +6,7 @@ MPSOC_MACHINE="k26-smk-kr"
 MPSOC_HOSTNAME="${MPSOC_HOSTNAME:-kr260}"
 MPSOC_YOCTO_MANIFEST_URL="https://github.com/Xilinx/yocto-manifests.git"
 MPSOC_YOCTO_MANIFEST_BRANCH="rel-v2024.2"
-MPSOC_YOCTO_DIR="${MPSOC_YOCTO_DIR:-${HOME}/kr260_yocto}"
+MPSOC_YOCTO_DIR="${MPSOC_YOCTO_DIR:-${HOME}/yocto-work}"
 MPSOC_XILINX_TOOLS_PATH="${MPSOC_XILINX_TOOLS_PATH:-/opt/Xilinx/Vivado/2024.2/settings64.sh}"
 
 MPSOC_PL_SCRIPT_DIR="${MPSOC_PL_SCRIPT_DIR:-${DIR_MPSOC}/pl/images/mpsoc_0_top/kr260/scripts}"
