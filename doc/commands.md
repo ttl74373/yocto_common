@@ -1,7 +1,6 @@
 # Commands
 * All user-facing commands come from sourcing `setupProj.sh` once in bash
 * Commands are hierarchically related as follows
-* Script paths below are relative to `mpsoc/`
 ```text
 setupProj.sh
 ├ Build
