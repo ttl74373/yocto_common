@@ -120,6 +120,80 @@ mpsoc_prepare_host_tar() {
   mpsoc_log "    Using legacy tar for BitBake hosttools: ${legacy_tar}"
 }
 
+# Skip regeneration when the machine config and all standard domain DTS files
+# already exist and are newer than the SDT system-top.dts input.
+mpsoc_machineconf_needs_generate() {
+  local build_dir="${MPSOC_YOCTO_DIR}/build"
+  local conf_dir="${build_dir}/conf"
+  local machine="${MPSOC_MACHINE}"
+  [ -f "${MPSOC_SDT_DIR}/system-top.dts" ] || return 0
+  [ -f "${conf_dir}/machine/${machine}.conf" ] || return 0
+  [ -f "${conf_dir}/dts/${machine}/cortexa53-linux.dts" ] || return 0
+  [ -f "${conf_dir}/dts/${machine}/${machine}-cortexa53-fsbl.dts" ] || return 0
+  [ -f "${conf_dir}/dts/${machine}/${machine}-microblaze-pmu.dts" ] || return 0
+  [ -f "${conf_dir}/multiconfig/${machine}-cortexa53-fsbl.conf" ] || return 0
+  [ -f "${conf_dir}/multiconfig/${machine}-microblaze-pmu.conf" ] || return 0
+  [ "${MPSOC_SDT_DIR}/system-top.dts" -nt "${conf_dir}/dts/${machine}/cortexa53-linux.dts" ] && return 0
+  return 1
+}
+
+# Run gen-machineconf parse-sdt inside an already-sourced setupsdk environment
+# to generate the machine conf, Linux/FSBL/PMU domain DTS, and multiconfigs.
+mpsoc_machineconf_generate() {
+  local force="${1:-0}"
+  if [ "${force}" != "1" ] && ! mpsoc_machineconf_needs_generate; then
+    return 0
+  fi
+  if [ -z "${MPSOC_SDT_DIR:-}" ] || [ ! -f "${MPSOC_SDT_DIR}/system-top.dts" ]; then
+    mpsoc_err "SDT artifacts not found at ${MPSOC_SDT_DIR:-<unset>}; run 'build_pl ${MPSOC_TARGET}' first."
+    return 1
+  fi
+  mpsoc_require_cmd gen-machineconf || {
+    mpsoc_err "gen-machineconf not found in PATH; source the Xilinx Yocto setupsdk environment first."
+    return 1
+  }
+
+  local build_dir="${MPSOC_YOCTO_DIR}/build"
+  local conf_dir="${build_dir}/conf"
+  local out_dir="${build_dir}/mpsoc-sdt-gen"
+  local tmp_local args=()
+  tmp_local=$(mktemp) || return 1
+  args=(parse-sdt --hw-description "${MPSOC_SDT_DIR}" -c "${conf_dir}" \
+        -l "${tmp_local}" --machine-name "${MPSOC_MACHINE}" --output "${out_dir}")
+  if [ -n "${MPSOC_SDT_REQUIRE_MACHINE:-}" ]; then
+    args+=(--require-machine "${MPSOC_SDT_REQUIRE_MACHINE}")
+  fi
+  if [ -n "${MPSOC_SOC_FAMILY:-}" ]; then
+    args+=(--soc-family "${MPSOC_SOC_FAMILY}")
+  fi
+
+  mpsoc_log ">>> Generating SDT machine configuration ${MPSOC_MACHINE} (gen-machineconf parse-sdt)..."
+  # Start from a clean output/config state so changed profile values (such as
+  # MACHINE) are not masked by gen-machineconf's cached system config.
+  rm -rf "${out_dir}"
+  if ! gen-machineconf "${args[@]}"; then
+    rm -f "${tmp_local}"
+    mpsoc_err "gen-machineconf parse-sdt failed."
+    return 1
+  fi
+  rm -f "${tmp_local}"
+
+  local required
+  for required in \
+    "${conf_dir}/machine/${MPSOC_MACHINE}.conf" \
+    "${conf_dir}/dts/${MPSOC_MACHINE}/cortexa53-linux.dts" \
+    "${conf_dir}/dts/${MPSOC_MACHINE}/${MPSOC_MACHINE}-cortexa53-fsbl.dts" \
+    "${conf_dir}/dts/${MPSOC_MACHINE}/${MPSOC_MACHINE}-microblaze-pmu.dts" \
+    "${conf_dir}/multiconfig/${MPSOC_MACHINE}-cortexa53-fsbl.conf" \
+    "${conf_dir}/multiconfig/${MPSOC_MACHINE}-microblaze-pmu.conf"; do
+    if [ ! -s "${required}" ]; then
+      mpsoc_err "gen-machineconf did not produce ${required}"
+      return 1
+    fi
+  done
+  mpsoc_log ">>> Generated SDT machine configuration: ${conf_dir}/machine/${MPSOC_MACHINE}.conf"
+}
+
 mpsoc_configure_yocto() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
@@ -135,6 +209,7 @@ mpsoc_configure_yocto() {
     mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
+  mpsoc_sdt_generate 0 || return 1
 
   mpsoc_log ">>> Configuring Yocto build for ${MPSOC_TARGET} (${MPSOC_MACHINE})..."
   (
@@ -146,6 +221,7 @@ mpsoc_configure_yocto() {
       mpsoc_err "conf/local.conf not found after sourcing setupsdk."
       exit 1
     }
+    mpsoc_machineconf_generate 1 || exit 1
     mpsoc_render_template "${common_template}" conf/mpsoc-common.conf || exit 1
     mpsoc_render_template "${target_template}" conf/mpsoc-target.conf || exit 1
     cat conf/mpsoc-common.conf conf/mpsoc-target.conf >conf/mpsoc-local.conf || exit 1
@@ -191,6 +267,7 @@ mpsoc_build_image() {
     return 1
   fi
   mpsoc_require_xsa || return 1
+  mpsoc_sdt_generate 0 || return 1
   mpsoc_yocto_check_configured || return 1
 
   mpsoc_log ">>> Building Yocto image ${MPSOC_YOCTO_IMAGE_NAME} for ${MPSOC_MACHINE}..."
@@ -200,6 +277,7 @@ mpsoc_build_image() {
     # shellcheck disable=SC1091
     set --
     source ./setupsdk || exit 1
+    mpsoc_machineconf_generate 0 || exit 1
     if [ "${MPSOC_CLEAN_HEADERS:-0}" = "1" ]; then
       mpsoc_log "    Cleaning linux-libc-headers before build (MPSOC_CLEAN_HEADERS=1)"
       bitbake -c cleanall linux-libc-headers || exit 1
@@ -233,6 +311,7 @@ mpsoc_build_bootbin() {
     return 1
   fi
   mpsoc_require_xsa || return 1
+  mpsoc_sdt_generate 0 || return 1
 
   mpsoc_log ">>> Building QSPI boot firmware (BOOT.bin) for ${MPSOC_MACHINE}..."
   (
@@ -240,6 +319,7 @@ mpsoc_build_bootbin() {
     # shellcheck disable=SC1091
     set --
     source ./setupsdk || exit 1
+    mpsoc_machineconf_generate 0 || exit 1
     mpsoc_prepare_host_tar || exit 1
     date
     time bitbake xilinx-bootbin

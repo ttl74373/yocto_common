@@ -258,3 +258,8 @@ the portable command driver, and each target needs its own wrapper files.
 
 * move build command descriptions from build.md, into command.md, and also add descriptions for all others in that file
 * move build use cases from commands.md to build.md, and combine the c++ use case with the test to add helloworld
+
+
+* there is a warning when building fresh
+WARNING: XSCT has been deprecated. It will still be available for several releases. In the future, it's recommended to start new projects with SDT workflow.
+* fix

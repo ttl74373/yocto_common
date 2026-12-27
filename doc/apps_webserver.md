@@ -133,7 +133,7 @@ Common failures:
 
 - **Browser cannot connect, but `curl` works**: use `http://` explicitly and
   include `:8080`; Firefox may try HTTPS. Confirm the board's current IP
-  (`getent hosts k26-smk-kr` can return multiple/stale addresses).
+  (`getent hosts kr260.local` can return multiple/stale addresses).
 - **`mpsoc-webserver` not found or service missing**: the board is still running
   an older root filesystem. Reflash the `.wic` with `sd <target>` or
   install the new `mpsoc-webserver` package.

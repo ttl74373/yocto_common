@@ -1,6 +1,10 @@
 # Target-specific Yocto settings for KR260.
 MACHINE = "@MPSOC_MACHINE@"
 hostname:pn-base-files = "@MPSOC_HOSTNAME@"
+
+# This flow boots a static bitstream included in BOOT.bin and system.bit (not
+# FPGA manager overlays), so keep the bitstream in the boot.bin BIF.
+MACHINE_FEATURES:remove = "fpga-overlay"
 MPSOC_XSA_PATH = "@MPSOC_XSA_FILE@"
 MPSOC_KERNEL_IMAGE_NAME = "@MPSOC_KERNEL_IMAGE_NAME@"
 MPSOC_DTB_NAME = "@MPSOC_DTB_NAME@"
@@ -16,4 +20,3 @@ MPSOC_QSPI_UPDATE_OFFSET = "@MPSOC_QSPI_UPDATE_OFFSET@"
 # dependency with the kernel initramfs bundle.
 INITRAMFS_IMAGE = ""
 IMAGE_BOOT_FILES:@MPSOC_MACHINE@ = "${MPSOC_KERNEL_IMAGE_NAME} ${MPSOC_DTB_NAME} ${MPSOC_BITSTREAM_NAME} boot.scr devicetree/SMK-*.dtb;devicetree/ devicetree/*.dtbo;devicetree/"
-EXTRA_IMAGEDEPENDS:append = " virtual/hdf"
