@@ -155,7 +155,6 @@ load/increment check plus the existing AXI DMA loopback test.
 
 ```bash
 source setupProj.sh
-status kr260
 
 # RTL simulation (fast check)
 (cd mpsoc/pl/modules/my_module/sim && ./run_ghdl.sh)

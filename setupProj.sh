@@ -43,5 +43,5 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   exit 0
 fi
 
-mpsoc_log ">>> yocto_common loaded. Targets: $(list_targets | tr '\n' ' ')"
+mpsoc_log ">>> yocto_common loaded."
 mpsoc_log "    Run 'help' for commands (or 'build_all kr260')."

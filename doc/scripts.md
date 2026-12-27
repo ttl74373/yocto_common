@@ -23,26 +23,13 @@ setupProj.sh
   ├ boot.sh        boot mode status/switching
   ├ hello.sh       serial console, board help, on-target hello test
   ├ webserver.sh   webserver URL/restart/register test helpers
-  └ main.sh        public commands, help, status, shell completion
-```
-
-When a target is selected, common code additionally loads:
-
-```text
-mpsoc/ps/images/<image>/<target>/profile.sh     target wrapper settings
-mpsoc/ps/images/<image>/image.conf              image composition manifest
-mpsoc/ps/modules/<module>/scripts/*.sh          host helpers for enabled modules
+  └ main.sh        public commands, help, shell completion
 ```
 
 ## Command hierarchy
 
 ```text
 setupProj.sh
-├ Targets and images
-│ ├ list_targets -> common.sh:mpsoc_list_targets — list available targets
-│ ├ list_images -> images.sh:mpsoc_list_images — list available images
-│ ├ select_target -> common.sh:mpsoc_select_target — load target profile and image config
-│ └ status -> main.sh:status — select target and print resolved settings
 ├ Build
 │ ├ build_all <target> -> main.sh:mpsoc_build_all_run — build PL then PS end-to-end
 │ │ ├ build_pl <target> -> main.sh:mpsoc_build_pl_run -> pl.sh:mpsoc_pl_build — build PL and emit XSA
@@ -112,15 +99,33 @@ setupProj.sh
   └ webserver_test <target> -> webserver.sh:mpsoc_webserver_test_run — run test-my-module over SSH
 ```
 
-## Module and image hooks
+## Use case: Update PS C++
 
-- Module path helpers and script loading: `modules.sh` (`mpsoc_load_module_scripts`).
-- Image/target discovery and validation: `images.sh` (`mpsoc_target_profile_path`,
-  `mpsoc_load_image`, `mpsoc_validate_image`).
-- Metadata validation/rendering: `module_meta.py validate`, `render-dt`, and
-  `describe`; called from `quality.sh` and available as a direct host tool.
-- Module tests invoked by `module_test`/`ci`: GHDL `sim/run_ghdl.sh`, Python
-  `sw/tests/test_*.py`, and C++ compile of `sw/cpp` + `sw/apps`.
-- Image tests invoked by `image_test`: commands listed in
-  `MPSOC_IMAGE_TEST_COMMANDS` from `image.conf` (for example `hello` and
-  `my_module`).
+After editing C++ under `mpsoc/ps/modules/<module>/sw/` or
+`mpsoc/ps/images/<image>/sw/app/`:
+
+```bash
+source setupProj.sh
+build_yocto_project kr260       # rebuild changed PS recipe(s) + publish artifacts
+image_test mpsoc_0_top kr260    # verify on the board over SSH
+```
+
+`build_yocto_project` rebuilds only what changed and automatically publishes
+the updated netboot artifacts/NFS root. Use `build_ps kr260` for a full PS
+build (config, boot firmware, and final publish).
+
+## Use case: Update PL VHDL
+
+After editing VHDL under `mpsoc/pl/modules/` or the target wrapper/block
+diagram:
+
+```bash
+source setupProj.sh
+build_pl kr260      # Vivado -> new XSA
+build_ps kr260      # rebuild DTB/bitstream/boot.bin and publish artifacts
+image_test mpsoc_0_top kr260    # verify on the board over SSH
+```
+
+`build_all kr260` runs the same `build_pl` + `build_ps` sequence in one command.
+Update boot media with `qspi kr260` or `sd kr260` only if the board boots from
+QSPI/SD rather than the published netboot/NFS artifacts.

@@ -2,12 +2,6 @@ help() {
   cat <<'EOF'
 MPSOC product helpers (source setupProj.sh first)
 
-Targets and images:
-  list_targets              List available target profiles
-  list_images               List available images
-  select_target <target>    Load a target profile (kr260)
-  status <target>            Show the target settings
-
 Build hierarchy:
   build_all <target>              End to end: build_pl then build_ps
   build_pl <target>               Build PL only (Vivado -> XSA); standalone
@@ -70,39 +64,6 @@ Examples:
 EOF
 }
 
-status() {
-  mpsoc_select_target "${1:-}" || return 1
-  mpsoc_log "Target:        ${MPSOC_TARGET}"
-  mpsoc_log "Description:   ${MPSOC_TARGET_DESCRIPTION:-}"
-  mpsoc_log "Machine:       ${MPSOC_MACHINE}"
-  mpsoc_log "Yocto dir:     ${MPSOC_YOCTO_DIR}"
-  mpsoc_log "Yocto image:   ${MPSOC_YOCTO_IMAGE_NAME}"
-  mpsoc_log "XSA file:      ${MPSOC_XSA_FILE}"
-  mpsoc_log "PL scripts:    ${MPSOC_PL_SCRIPT_DIR}"
-  mpsoc_log "Image:         ${MPSOC_IMAGE:-}"
-  mpsoc_log "Image dir:     $(mpsoc_image_dir "${MPSOC_IMAGE:-}")"
-  mpsoc_log "PL image dir:  $(mpsoc_pl_image_dir "${MPSOC_IMAGE:-}")"
-  mpsoc_log "PL top module: ${MPSOC_IMAGE_TOP:-}"
-  mpsoc_log "Modules:       ${MPSOC_MODULES:-}"
-  mpsoc_log "Modules dir:   $(mpsoc_modules_dir)"
-  mpsoc_log "Deploy dir:    $(mpsoc_deploy_dir)"
-  mpsoc_log "Boot firmware: $(mpsoc_deploy_dir)/boot.bin"
-  mpsoc_log "Bitstream:     ${MPSOC_BITSTREAM_NAME} @ ${MPSOC_BITSTREAM_ADDR}"
-  mpsoc_log "TFTP dir:      ${MPSOC_TFTP_DIR}"
-  mpsoc_log "Netboot dir:   $(mpsoc_netboot_dir)"
-  mpsoc_log "Local SD scr:  $(mpsoc_netboot_dir)/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"
-  mpsoc_log "Host TFTP IP:  ${MPSOC_HOST_TFTP_IP}"
-  mpsoc_log "NFS export:    ${MPSOC_NFS_EXPORT_DIR} (auto refresh: ${MPSOC_NFS_AUTO_REFRESH:-1})"
-  mpsoc_log "Board host:    ${MPSOC_BOARD_HOST}"
-  mpsoc_log "Board IP:      ${MPSOC_BOARD_IP}"
-  mpsoc_log "Serial device: ${MPSOC_SERIAL_DEV}"
-  mpsoc_log "AXI-Lite base: ${MPSOC_AXI_LITE_BASE}"
-  mpsoc_log "AXI-Lite regs: ${MPSOC_AXI_LITE_REG_COUNT:-9}"
-  mpsoc_log "Webserver:     $(mpsoc_webserver_url)"
-  mpsoc_log "DMA base:      ${MPSOC_DMA_BASE}"
-  mpsoc_log "DMA device:    ${MPSOC_DMA_DEV}"
-}
-
 mpsoc_build_boot_scr() {
   mpsoc_select_target "${1:-}" || return 1
   local out="${2:-${MPSOC_YOCTO_DIR:-/tmp}/boot.scr}"
@@ -150,9 +111,6 @@ mpsoc_build_all_run() {
 }
 
 # Canonical top-level commands.
-list_targets() { mpsoc_list_targets "$@"; }
-list_images() { mpsoc_list_images "$@"; }
-select_target() { mpsoc_select_target "$@"; }
 build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_build_pl_run "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
@@ -225,8 +183,7 @@ if command -v complete >/dev/null 2>&1; then
                    deploy_buildartifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
                    qspi_recover nfs serial board hello my_module webserver \
-                   webserver_restart webserver_test validate ci select_target \
-                   status list_images; do
+                   webserver_restart webserver_test validate ci; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
   for _mpsoc_cmd in image_build image_test; do

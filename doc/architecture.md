@@ -189,8 +189,8 @@ PS target wrapper folder (`mpsoc/ps/images/<image>/<board>/`):
 
 ## Target profile mechanism
 
-`source setupProj.sh` loads the common libraries. Any top-level command first
-calls `select_target`, which locates the target wrapper profile at
+`source setupProj.sh` loads the common libraries. Any target-taking command
+first calls `mpsoc_select_target`, which locates the target wrapper profile at
 `mpsoc/ps/images/<image>/<target>/profile.sh` and validates required variables.
 Common code must never mention a board name, machine name, or device path
 directly.
@@ -254,8 +254,8 @@ device-tree node and share the module's register access code
    if the board needs a different driver/access mechanism.
 6. Add `mpsoc/ps/images/<image>/<board>/README.md` and update
    `doc/targets.md`.
-7. Validate with `status <board>`, `build_pl <board>`, Yocto build and boot,
-   then `hello <board>`.
+7. Validate with `build_pl <board>`, Yocto build and boot, then
+   `hello <board>` (and `validate <board>` where supported).
 
 Common-script rule: before finishing a board port, search for hardcoded target
 names/paths in `mpsoc/ps/common` (for example `grep -R kr260 mpsoc/ps/common`)

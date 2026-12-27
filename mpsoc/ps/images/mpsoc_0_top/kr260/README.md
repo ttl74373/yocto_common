@@ -50,7 +50,6 @@ Quick reference for the AMD/Xilinx Kria KR260 debut target.
 
 ```bash
 source setupProj.sh
-status kr260
 build_pl kr260
 build_all kr260
 create_bootbin kr260

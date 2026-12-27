@@ -58,7 +58,6 @@ Useful commands:
 
 ```bash
 source setupProj.sh
-list_images
 validate kr260
 module_test my_module
 image_build mpsoc_0_top kr260

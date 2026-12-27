@@ -310,7 +310,7 @@ mpsoc_select_target() {
 
 mpsoc_require_target() {
   if [ -z "${MPSOC_TARGET:-}" ] || [ -z "${MPSOC_MACHINE:-}" ]; then
-    mpsoc_err "No target loaded. Run select_target <target> first."
+    mpsoc_err "No target loaded. Run a target-taking command (for example build_all <target>) first."
     return 1
   fi
 }
