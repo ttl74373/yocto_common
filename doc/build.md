@@ -10,14 +10,14 @@ build_all kr260
 
 ```text
 build_all <target>
-+- build_pl <target>            # run Vivado tclsh build_targets.tcl -> XSA
-`- build_ps <target>
-   +- install_yocto            # apt-get missing host packages; ensure repo tool
-   +- build_yocto_repo         # repo init + repo sync into MPSOC_YOCTO_DIR
-   +- config_yocto_project     # source setupsdk; render local.conf fragments; add meta-mpsoc layer
-   +- build_yocto_project      # source setupsdk; bitbake IMAGE; publish TFTP + refresh NFS root
-   +- create_bootbin           # source setupsdk; bitbake xilinx-bootbin -> BOOT.bin
-   `- deploy_buildartifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
+├── build_pl <target>            # run Vivado tclsh build_targets.tcl -> XSA
+└── build_ps <target>
+    ├── install_yocto            # apt-get missing host packages; ensure repo tool
+    ├── build_yocto_repo         # repo init + repo sync into MPSOC_YOCTO_DIR
+    ├── config_yocto_project     # source setupsdk; render local.conf fragments; add meta-mpsoc layer
+    ├── build_yocto_project      # source setupsdk; bitbake IMAGE; publish TFTP + refresh NFS root
+    ├── create_bootbin           # source setupsdk; bitbake xilinx-bootbin -> BOOT.bin
+    └── deploy_buildartifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
 ```
 
 
