@@ -38,15 +38,6 @@ Product tests / CI:
   image_test <image> <target>
                                   Run the image's configured on-board test commands
 
-Hardware / test:
-  serial <target>           Open minicom on the target serial port
-  board <target>            Print ELI5 board setup steps
-  hello <target>            Run mpsoc-hello selftest on the board over SSH
-  my_module <target> [opts] Run my_module example on the board over SSH
-  webserver <target>        Show/open the my_module register GUI URL
-  webserver_restart <target>   Restart mpsoc-webserver.service on the board
-  webserver_test <target>   Run the register write/read/verify test over SSH
-
 Environment overrides:
   MPSOC_NONINTERACTIVE=1          Prefer defaults / avoid prompts
   MPSOC_ASSUME_YES=1              Auto-confirm prompts (use carefully)
@@ -58,22 +49,9 @@ Environment overrides:
 Examples:
   source setupProj.sh
   build_all kr260
-  hello kr260
-  my_module kr260 --load 0x1000 --iterations 5
-  webserver kr260 --open
+  validate kr260
+  ci kr260
 EOF
-}
-
-mpsoc_build_boot_scr() {
-  mpsoc_select_target "${1:-}" || return 1
-  local out="${2:-${MPSOC_YOCTO_DIR:-/tmp}/boot.scr}"
-  mpsoc_make_boot_scr "${MPSOC_BOOT_SCRIPT}" "${out}" || return 1
-  mpsoc_log "Wrote ${out}"
-}
-
-mpsoc_build_pl_run() {
-  mpsoc_select_target "${1:-}" || return 1
-  mpsoc_pl_build "${MPSOC_TARGET}"
 }
 
 mpsoc_build_ps_run() {
@@ -112,7 +90,7 @@ mpsoc_build_all_run() {
 
 # Canonical top-level commands.
 build_all() { mpsoc_build_all_run "$@"; }
-build_pl() { mpsoc_build_pl_run "$@"; }
+build_pl() { mpsoc_pl_build "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
 image_build() { mpsoc_image_build_run "$@"; }
 install_yocto() { mpsoc_install_dependencies "$@"; }
@@ -122,34 +100,10 @@ build_yocto_project() { mpsoc_build_image "$@"; }
 create_bootbin() { mpsoc_build_bootbin "$@"; }
 deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
 
-netboot() { mpsoc_netboot_run "$@"; }
-pxe_server() { mpsoc_pxe_server_setup "$@"; }
-boot_scr() { mpsoc_build_boot_scr "$@"; }
-boot() { mpsoc_boot_run "$@"; }
-boot_status() { mpsoc_boot_status_run "$@"; }
-sd() { mpsoc_sd_flash "$@"; }
-qspi() { mpsoc_stage_qspi_update "$@"; }
 kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }
 qspi_recover() { mpsoc_stage_qspi_recovery "$@"; }
-nfs() { mpsoc_nfs_setup "$@"; }
-serial() { mpsoc_serial_console "$@"; }
-board() { mpsoc_board_prompts "$@"; }
-hello() { mpsoc_hello_run "$@"; }
-my_module() {
-  mpsoc_select_target "${1:-}" || return 1
-  if ! declare -F mpsoc_my_module_run >/dev/null 2>&1; then
-    mpsoc_err "Module 'my_module' helper is not available for target ${MPSOC_TARGET}."
-    return 1
-  fi
-  mpsoc_my_module_run "$@"
-}
-webserver() { mpsoc_webserver_run "$@"; }
-webserver_restart() { mpsoc_webserver_restart_run "$@"; }
-webserver_test() { mpsoc_webserver_test_run "$@"; }
 module_test() { mpsoc_module_test_run "$@"; }
 validate() { mpsoc_validate_run "$@"; }
-ci() { mpsoc_ci_run "$@"; }
-image_test() { mpsoc_image_test_run "$@"; }
 
 _mpsoc_complete_targets() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -182,8 +136,7 @@ if command -v complete >/dev/null 2>&1; then
                    config_yocto_project build_yocto_project create_bootbin \
                    deploy_buildartifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
-                   qspi_recover nfs serial board hello my_module webserver \
-                   webserver_restart webserver_test validate ci; do
+                   qspi_recover nfs validate ci; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true
   done
   for _mpsoc_cmd in image_build image_test; do

@@ -305,6 +305,9 @@ mpsoc_select_target() {
     mpsoc_err "Missing target argument. Available targets: $(mpsoc_list_targets | tr '\n' ' ')"
     return 2
   fi
+  if [ "${MPSOC_TARGET:-}" = "${target}" ] && [ -n "${MPSOC_MACHINE:-}" ]; then
+    return 0
+  fi
   mpsoc_load_target "${target}"
 }
 

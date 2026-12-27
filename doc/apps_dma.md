@@ -35,30 +35,22 @@ For debugging or old DTBs, overrides still work:
 - `mpsoc_dma` module parameter `dma_base=0x...` (DMA override)
 - `mpsoc-hello --dma-dev <path>` (default `/dev/mpsoc_dma`)
 
-The target profile's `MPSOC_AXI_LITE_BASE`/`MPSOC_DMA_BASE` values are no longer
-passed by the normal host helper; they remain fallback/debug defaults.
+The target profile's `MPSOC_AXI_LITE_BASE`/`MPSOC_DMA_BASE` values remain
+fallback/debug defaults.
 
 The KR260 PL design puts the AXI DMA in simple mode with 64-bit MM/stream
 widths, loops `M_AXIS_MM2S` directly into `S_AXIS_S2MM`, and maps the DMA DDR
 master path through PS `S_AXI_HP0_FPD`.
 
-## Run from the host
-
-```bash
-source setupProj.sh
-hello kr260
-# if the board uses a different/DHCP address:
-MPSOC_BOARD_IP=192.168.1.170 hello kr260
-```
-
-This SSHes to the board and runs the installed self-test; AXI-Lite and DMA
-addresses are discovered from the device tree.
-
 ## Run on the board
 
 ```bash
+ssh root@kr260.local
 mpsoc-hello selftest --dma-dev /dev/mpsoc_dma
 ```
+
+Adjust the hostname/IP as needed. AXI-Lite and DMA addresses are discovered from
+the device tree.
 
 Useful options:
 

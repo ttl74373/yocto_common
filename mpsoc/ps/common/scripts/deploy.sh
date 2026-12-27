@@ -1,3 +1,10 @@
+boot_scr() {
+  mpsoc_select_target "${1:-}" || return 1
+  local out="${2:-${MPSOC_YOCTO_DIR:-/tmp}/boot.scr}"
+  mpsoc_make_boot_scr "${MPSOC_BOOT_SCRIPT}" "${out}" || return 1
+  mpsoc_log "Wrote ${out}"
+}
+
 mpsoc_try_find_deploy_file() {
   local pattern="$1"
   local deploy_dir
@@ -271,7 +278,7 @@ mpsoc_deploy_tftp() {
   mpsoc_netboot_publish "$@"
 }
 
-mpsoc_nfs_setup() {
+nfs() {
   mpsoc_select_target "${1:-}" || return 1
   local export_dir="${MPSOC_NFS_EXPORT_DIR:-/srv/nfs/${MPSOC_TARGET_NAME}_rootfs}"
   local export_subnet="${MPSOC_NFS_EXPORT_SUBNET:-$(mpsoc_nfs_export_subnet)}"
@@ -398,20 +405,20 @@ ${MPSOC_NFS_EXPORT_DIR} over NFS.
 EOF
 }
 
-mpsoc_netboot_run() {
+netboot() {
   mpsoc_select_target "${1:-}" || return 1
   local target="${MPSOC_TARGET}"
   mpsoc_netboot_publish "${target}" || return 1
   mpsoc_netboot_instructions "${target}"
 }
 
-mpsoc_pxe_server_setup() {
+pxe_server() {
   mpsoc_select_target "${1:-}" || return 1
   local target="${MPSOC_TARGET}"
   mpsoc_log ">>> Setting up router-DHCP TFTP + NFS netboot server for ${target}..."
   mpsoc_netboot_publish "${target}" || return 1
   MPSOC_NFS_AUTO_REFRESH=0 mpsoc_tftp_server_setup "${target}" || return 1
-  mpsoc_nfs_setup "${target}" || return 1
+  nfs "${target}" || return 1
   MPSOC_NFS_AUTO_REFRESH=0 mpsoc_netboot_publish "${target}" || return 1
   mpsoc_netboot_instructions "${target}"
 }

@@ -61,23 +61,16 @@ Then browse to:
 http://<board-ip>:8080/
 ```
 
-Use `http://`, not `https://`. From the host:
-
-```bash
-source setupProj.sh
-MPSOC_BOARD_IP=192.168.1.170 webserver kr260 --open
-```
+Use `http://`, not `https://`.
 
 The GUI shows the base address, register count, magic value, and a table of all
 registers with current values, hex/decimal input boxes, and write buttons.
 
-## Host helpers
+## Restart/test from the host
 
 ```bash
-webserver kr260                  # print the URL
-webserver kr260 --open           # open with xdg-open
-webserver_restart kr260          # restart the service over SSH
-webserver_test kr260             # run test-my-module over SSH
+ssh root@<board-ip> "systemctl restart mpsoc-webserver"
+ssh root@<board-ip> test-my-module
 ```
 
 ## Command-line test
@@ -93,8 +86,8 @@ test-my-module --base 0x80020000 --count 9
 This reads the device tree (or uses `--base` fallback), checks the magic
 register, writes several patterns to each writable register, verifies readback,
 restores the original values, and prints `RESULT: PASS` or `RESULT: FAIL`.
-`webserver_test <target>` runs `test-my-module` on the board
-without overriding the device-tree base/count.
+Run `test-my-module` on the board without overriding the device-tree base/count
+as shown above.
 
 ## HTTP API
 

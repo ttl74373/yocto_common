@@ -18,7 +18,7 @@ mpsoc_qspi_find_boot_dir() {
   return 1
 }
 
-mpsoc_stage_qspi_update() {
+qspi() {
   mpsoc_select_target "${1:-}" || return 1
   local boot_dir="${2:-}"
   if [ -z "${boot_dir}" ]; then
