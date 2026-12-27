@@ -36,6 +36,12 @@ validate kr260     # metadata/contracts + image composition
 ci kr260           # shell checks, Python tests, GHDL, C++ compiles, validation
 ```
 
+`ci` is a local host-side check only (no hosted CI workflow is configured) and
+currently supports only implemented targets such as `kr260`; `zcu102` and
+`genesyszuev5` are placeholders. It does not run Vivado, Yocto, or hardware
+tests—use `build_all kr260` for PL/PS builds and the hardware helpers (or
+`image_test mpsoc_0_top kr260`) for board tests.
+
 ## 0. Load the build commands
 
 ```bash

@@ -65,3 +65,6 @@ image_build mpsoc_0_top kr260
 image_test mpsoc_0_top kr260
 ci kr260
 ```
+
+`ci kr260` is a local host-side check for implemented targets only; it does not
+run Vivado, Yocto, or board tests.

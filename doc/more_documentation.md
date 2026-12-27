@@ -12,6 +12,7 @@
   metadata, reusable C++/Python libraries, test layers/CI commands, and how to
   add a module/image based on `mpsoc/pl/modules/my_module/` + `mpsoc/ps/modules/my_module/` and
   `mpsoc/ps/images/mpsoc_0_top/`.
+- [doc/scripts.md](scripts.md) — script hierarchy, command dispatch, and PL/module/image hooks.
 - [mpsoc/ps/images/mpsoc_0_top/kr260/README.md](../mpsoc/ps/images/mpsoc_0_top/kr260/README.md) — KR260-specific setup.
 - [doc/pxeboot_plan.md](pxeboot_plan.md) — plan and tradeoffs for issue #7
   (PXE/network boot and NFS root development flow).

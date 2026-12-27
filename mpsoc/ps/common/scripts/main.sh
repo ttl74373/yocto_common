@@ -40,7 +40,7 @@ Deploy / boot:
 Product tests / CI:
   module_test <module>      Validate metadata + GHDL + SW unit tests + C++ compile
   validate <target>         Validate module contracts, image composition, no board leakage
-  ci <target>               Run all host-side CI checks
+  ci <target>               Run local host-side CI checks (implemented targets; no Vivado/Yocto/hw)
   image_test <image> <target>
                                   Run the image's configured on-board test commands
 

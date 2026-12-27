@@ -104,8 +104,9 @@ PS common:
 - `scripts/main.sh`: canonical top-level commands (`build_all`, `build_pl`, `build_ps`, `build_*`, `image_build`, `validate`, `ci`, ...).
 - `scripts/module_meta.py`: module metadata validation and DT overlay generation.
 - `scripts/images.sh`: image.conf discovery/loading/validation.
-- `scripts/quality.sh`: `module_test`, `validate`, `ci`,
-  `image_build`, and `image_test`.
+- `scripts/quality.sh`: `module_test`, `validate`, local host-side `ci`
+  (implemented targets only; no hosted CI workflow and no Vivado/Yocto/hardware
+  runs), `image_build`, and `image_test`.
 - `conf/mpsoc-common.conf.in`: common Yocto `local.conf` fragment template
   (renders `@MPSOC_IMAGE_PACKAGES@` from the selected image).
 - `images/<image>/sw/app/`: image integration apps/services (for example

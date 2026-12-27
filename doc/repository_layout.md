@@ -56,6 +56,7 @@ doc/
   prerequisites.md            Host/software/hardware prerequisites
   available_targets.md        Implemented and planned target list
   modules.md                  Module/image layout, metadata, tests, CI, how to add
+  scripts.md                  Script hierarchy and command dispatch
   more_documentation.md       Links to the detailed docs
 ```
 

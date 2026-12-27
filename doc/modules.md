@@ -117,9 +117,13 @@ and `${MPSOC_IMAGES_DIR}/<image>/...`.
   `image_test <image> <target>` (runs `MPSOC_IMAGE_TEST_COMMANDS`).
 * Board: existing `hello`, `my_module`, `webserver*`, and boot
   checks.
-* CI: `ci <target>` runs shell syntax checks, Python host tests, all
-  module tests, image app compiles, and validation without needing Vivado or
-  a board.
+* Local CI: `ci <target>` is a local host-side check; there is no hosted CI
+  workflow configured in this repo. It requires an implemented target
+  (currently `kr260`; `zcu102` and `genesyszuev5` are placeholders and fail
+  target selection). It runs shell syntax checks, Python host tests, all module
+  tests, image app compiles, and `validate <target>`. It does **not** run
+  Vivado, Yocto, or hardware tests; use `build_all <target>`,
+  `image_test <image> <target>`, and the hardware helpers for those.
 
 ## Adding a module
 
