@@ -143,7 +143,6 @@ path = sys.argv[1]
 text = open(path).read()
 for header in (
     "pl-bus {",
-    "zyxclmm_drm {",
     "interrupt-controller@80010000 {",
     "dma@80030000 {",
     "gpio@80000000 {",
@@ -153,6 +152,14 @@ for header in (
         raise SystemExit("node not found in DTB: " + header)
     brace = text.index("{", idx)
     text = text[:brace + 1] + '\n\t\tstatus = "disabled";' + text[brace + 1:]
+
+for header in (
+    "zyxclmm_drm {",
+):
+    idx = text.find(header)
+    if idx >= 0:
+        brace = text.index("{", idx)
+        text = text[:brace + 1] + '\n\t\tstatus = "disabled";' + text[brace + 1:]
 
 for header in (
     "my_module@80020000 {",

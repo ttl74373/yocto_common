@@ -10,6 +10,11 @@ EXTRA_DT_FILES += "${@' '.join(m + '.dtso' for m in (d.getVar('MPSOC_IMAGE_MODUL
 devicetree_do_compile:append() {
     import subprocess
 
+    # Only the Linux domain DTB carries the PL node overlay; the FSBL/PMU
+    # multiconfig device trees are bare-metal and have no /pl-bus node.
+    if d.getVar("BB_CURRENT_MC") != "default":
+        return
+
     b = d.getVar("B") or "."
     overlays = []
     for module in (d.getVar("MPSOC_IMAGE_MODULES") or "").split():
