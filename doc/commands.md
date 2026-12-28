@@ -8,15 +8,15 @@ setupProj.sh
 │ │ ├ build_pl <target> -> pl/common/scripts/pl.sh:mpsoc_pl_build — build PL and emit XSA
 │ │ │ ├ mpsoc_select_target <target> -> ps/common/scripts/common.sh:mpsoc_select_target — load profile, image.conf, module scripts
 │ │ │ ├ exports MPSOC_PL_MODULES_DIR, MPSOC_IMAGE*, MPSOC_MODULES, etc. — pass build env to Vivado/Tcl
-│ │ │ ├ cd "$MPSOC_PL_SCRIPT_DIR" — enter target wrapper scripts directory
-│ │ │ │ └ tclsh build_targets.tcl — invoke target PL wrapper
-│ │ │ │   └ vivado -mode batch -source syn_par.tcl — build Vivado project and XSA
-│ │ │ │     ├ adds module RTL from mpsoc/pl/modules/<module>/rtl/ — include enabled module RTL
-│ │ │ │     ├ adds target VHDL top from src/<image>_<target>.vhd — instantiate target wrapper chain
-│ │ │ │     ├ adds target XDC from src/<image>_<target>.xdc — apply board constraints
-│ │ │ │     ├ sources target ip/block_diagram.tcl — create design_1 block diagram
-│ │ │ │     ├ generates wrapper for design_1.bd — create block diagram HDL wrapper
-│ │ │ │     └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
+│ │ │ └ cd "$MPSOC_PL_SCRIPT_DIR" — enter target wrapper scripts directory
+│ │ │   └ tclsh build_targets.tcl — invoke target PL wrapper
+│ │ │     └ vivado -mode batch -source syn_par.tcl — build Vivado project and XSA
+│ │ │       ├ adds module RTL from mpsoc/pl/modules/<module>/rtl/ — include enabled module RTL
+│ │ │       ├ adds target VHDL top from src/<image>_<target>.vhd — instantiate target wrapper chain
+│ │ │       ├ adds target XDC from src/<image>_<target>.xdc — apply board constraints
+│ │ │       ├ sources target ip/block_diagram.tcl — create design_1 block diagram
+│ │ │       ├ generates wrapper for design_1.bd — create block diagram HDL wrapper
+│ │ │       └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
 │ │ └ build_ps <target> -> ps/common/scripts/main.sh:mpsoc_build_ps_run — build Yocto image/firmware and publish artifacts
 │ │   ├ install_host_deps -> ps/common/scripts/yocto.sh:mpsoc_install_dependencies — install host deps and repo tool
 │ │   │ ├ dpkg-query -W -f='${Status}' <pkg> — check required Ubuntu packages
@@ -42,6 +42,7 @@ setupProj.sh
 │ │   │ └ mpsoc_netboot_publish -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
 │ │   ├ build_bootbin -> ps/common/scripts/yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ mpsoc_prepare_host_tar — use legacy host tar when needed for pseudo 1.9.0
 │ │   │ ├ bitbake xilinx-bootbin — build FSBL/PMUFW/bitstream/ATF/U-Boot bundle
 │ │   │ └ verify boot.bin in deploy dir — confirm BOOT.bin output
 │ │   └ publish_boot_artifacts -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish TFTP/boot artifacts and NFS refresh
@@ -62,10 +63,10 @@ setupProj.sh
 │ ├ kr260_provision / qspi_recover -> ps/common/scripts/qspi.sh:mpsoc_stage_qspi_recovery — stage/run serial QSPI rescue flow
 │ └ nfs <target> -> ps/common/scripts/deploy.sh:nfs — configure NFS root export
 └ Tests / CI
-│ ├ module_test <module> -> ps/common/scripts/quality.sh:mpsoc_module_test_run — metadata, GHDL sim, SW tests, C++ compile
-│ ├ validate <target> -> ps/common/scripts/quality.sh:mpsoc_validate_run — validate modules/image composition/board leakage
-│ ├ ci <target> -> ps/common/scripts/quality.sh:ci — local host-side checks (no Vivado/Yocto/hw)
-│ └ image_test <image> <target> -> ps/common/scripts/quality.sh:image_test — run image's on-board test commands
+  ├ module_test <module> -> ps/common/scripts/quality.sh:mpsoc_module_test_run — metadata, GHDL sim, SW tests, C++ compile
+  ├ validate <target> -> ps/common/scripts/quality.sh:mpsoc_validate_run — validate modules/image composition/board leakage
+  ├ ci <target> -> ps/common/scripts/quality.sh:ci — local host-side checks (no Vivado/Yocto/hw)
+  └ image_test <image> <target> -> ps/common/scripts/quality.sh:image_test — run image's on-board test commands
 ```
 
 
