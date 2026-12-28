@@ -5,18 +5,20 @@
 setupProj.sh
 ├ Build
 │ ├ build_all <target> -> ps/common/scripts/main.sh:mpsoc_build_all_run — build PL then PS end-to-end
-│ │ ├ build_pl <target> -> pl/common/scripts/pl.sh:mpsoc_pl_build — build PL and emit XSA
+│ │ ├ build_pl <target> -> pl/common/scripts/pl.sh:mpsoc_pl_build — build PL, emit XSA and SDT artifacts
 │ │ │ ├ mpsoc_select_target <target> -> ps/common/scripts/common.sh:mpsoc_select_target — load profile, image.conf, module scripts
 │ │ │ ├ exports MPSOC_PL_MODULES_DIR, MPSOC_IMAGE*, MPSOC_MODULES, etc. — pass build env to Vivado/Tcl
-│ │ │ └ cd "$MPSOC_PL_SCRIPT_DIR" — enter target wrapper scripts directory
-│ │ │   └ tclsh build_targets.tcl — invoke target PL wrapper
-│ │ │     └ vivado -mode batch -source syn_par.tcl — build Vivado project and XSA
-│ │ │       ├ adds module RTL from mpsoc/pl/modules/<module>/rtl/ — include enabled module RTL
-│ │ │       ├ adds target VHDL top from src/<image>_<target>.vhd — instantiate target wrapper chain
-│ │ │       ├ adds target XDC from src/<image>_<target>.xdc — apply board constraints
-│ │ │       ├ sources target ip/block_diagram.tcl — create design_1 block diagram
-│ │ │       ├ generates wrapper for design_1.bd — create block diagram HDL wrapper
-│ │ │       └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
+│ │ │ ├ cd "$MPSOC_PL_SCRIPT_DIR" — enter target wrapper scripts directory
+│ │ │ │ └ tclsh build_targets.tcl — invoke target PL wrapper
+│ │ │ │   └ vivado -mode batch -source syn_par.tcl — build Vivado project and XSA
+│ │ │ │     ├ adds module RTL from mpsoc/pl/modules/<module>/rtl/ — include enabled module RTL
+│ │ │ │     ├ adds target VHDL top from src/<image>_<target>.vhd — instantiate target wrapper chain
+│ │ │ │     ├ adds target XDC from src/<image>_<target>.xdc — apply board constraints
+│ │ │ │     ├ sources target ip/block_diagram.tcl — create design_1 block diagram
+│ │ │ │     ├ generates wrapper for design_1.bd — create block diagram HDL wrapper
+│ │ │ │     └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
+│ │ │ └ mpsoc_sdt_generate 1 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — convert XSA to SDT artifacts
+│ │ │   └ xsct sdtgen — generate system-top.dts, pl.dtsi, psu_init.c/h
 │ │ └ build_ps <target> -> ps/common/scripts/main.sh:mpsoc_build_ps_run — build Yocto image/firmware and publish artifacts
 │ │   ├ install_yocto -> ps/common/scripts/yocto.sh:mpsoc_install_dependencies — install host deps and repo tool
 │ │   │ ├ dpkg-query -W -f='${Status}' <pkg> — check required Ubuntu packages
@@ -25,19 +27,31 @@ setupProj.sh
 │ │   ├ build_yocto_repo -> ps/common/scripts/yocto.sh:mpsoc_repo_init_sync — init/sync Xilinx Yocto manifest
 │ │   │ ├ repo init -u <MPSOC_YOCTO_MANIFEST_URL> -b <MPSOC_YOCTO_MANIFEST_BRANCH> — init manifest (if .repo absent)
 │ │   │ └ repo sync — fetch/update Yocto layers
-│ │   ├ config_yocto_project -> ps/common/scripts/yocto.sh:mpsoc_configure_yocto — configure Yocto build and layer
+│ │   ├ config_yocto_project -> ps/common/scripts/yocto.sh:mpsoc_configure_yocto — generate SDT config and configure Yocto build/layer
+│ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
+│ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ mpsoc_machineconf_generate 1 -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — run gen-machineconf parse-sdt
+│ │   │ │ └ gen-machineconf parse-sdt — generate machine conf, Linux/FSBL/PMU DTS and multiconfigs
 │ │   │ ├ mpsoc_render_template + cat > conf/mpsoc-local.conf — render common+target config
 │ │   │ ├ append 'include conf/mpsoc-local.conf' to conf/local.conf — add managed include (if absent)
 │ │   │ └ bitbake-layers show-layers / add-layer <meta-mpsoc> — add meta-mpsoc layer (if absent)
 │ │   ├ build_yocto_project -> ps/common/scripts/yocto.sh:mpsoc_build_image — bitbake image/kernel/DTB + publish artifacts
+│ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
+│ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ mpsoc_machineconf_generate 0 -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — refresh generated machine DTS if needed
+│ │   │ │ └ gen-machineconf parse-sdt — regenerate machine conf, domain DTS and multiconfigs
 │ │   │ ├ bitbake -c cleanall linux-libc-headers — clean libc headers (if MPSOC_CLEAN_HEADERS=1)
 │ │   │ ├ mpsoc_prepare_host_tar — use legacy host tar when needed for pseudo 1.9.0
 │ │   │ ├ bitbake <MPSOC_YOCTO_IMAGE_NAME> — build image, kernel, DTB, apps
 │ │   │ └ mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
 │ │   ├ create_bootbin -> ps/common/scripts/yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
+│ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
+│ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
+│ │   │ ├ mpsoc_machineconf_generate 0 -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — refresh generated machine DTS if needed
+│ │   │ │ └ gen-machineconf parse-sdt — regenerate machine conf, domain DTS and multiconfigs
 │ │   │ ├ bitbake xilinx-bootbin — build FSBL/PMUFW/bitstream/ATF/U-Boot bundle
 │ │   │ └ verify boot.bin in deploy dir — confirm BOOT.bin output
 │ │   └ deploy_buildartifacts -> ps/common/scripts/deploy.sh:mpsoc_deploy_tftp — publish TFTP/boot artifacts and NFS refresh
@@ -76,6 +90,7 @@ setupProj.sh
   - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
   - Runs `tclsh build_targets.tcl` in `mpsoc/pl/images/<image>/<target>/scripts/`.
   - Runs Vivado synthesis + implementation and exports the XSA to `MPSOC_XSA_FILE`.
+  - Runs `sdtgen` to generate System Device Tree artifacts in `MPSOC_SDT_DIR`.
 - `build_ps <target>`
   - Selects the target, then runs `install_yocto`, `build_yocto_repo`,
     `config_yocto_project`, `build_yocto_project`, `create_bootbin`, and
@@ -92,13 +107,16 @@ setupProj.sh
   - Runs `repo init -u <manifest> -b <branch>` if `.repo` is missing.
   - Runs `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/yocto-work`).
 - `config_yocto_project <target>`
-  - Sources `${MPSOC_YOCTO_DIR}/setupsdk`.
+  - Generates/refreshes System Device Tree artifacts from the target XSA.
+  - Sources `${MPSOC_YOCTO_DIR}/setupsdk` and runs `gen-machineconf parse-sdt`
+    to generate the machine conf, Linux/FSBL/PMU DTS, and FSBL/PMU multiconfigs.
   - Renders `mpsoc-common.conf.in` and the target
     `conf/mpsoc-target.conf.in` into `conf/mpsoc-local.conf`.
   - Adds the managed `include conf/mpsoc-local.conf` to `conf/local.conf`.
   - Adds `mpsoc/ps/common/meta-mpsoc` via `bitbake-layers add-layer` when missing.
 - `build_yocto_project <target>`
   - Verifies the Yocto tree is configured and `setupsdk` exists.
+  - Refreshes SDT artifacts/machine DTS when the XSA or SDT artifacts changed.
   - Sources `setupsdk` and runs `bitbake ${MPSOC_YOCTO_IMAGE_NAME}` to build the
     image, kernel, U-Boot, device tree, bitstream, and apps.
   - Publishes TFTP artifacts (`Image`, `system.dtb`, `system.bit`, boot scripts,
@@ -106,6 +124,7 @@ setupProj.sh
   - Optional `MPSOC_CLEAN_HEADERS=1` runs
     `bitbake -c cleanall linux-libc-headers` first.
 - `create_bootbin <target>`
+  - Refreshes SDT artifacts/machine DTS when the XSA or SDT artifacts changed.
   - Sources `setupsdk`.
   - Runs `bitbake xilinx-bootbin`.
   - Assembles FSBL + PMUFW + bitstream + ATF + U-Boot into `boot.bin` and
