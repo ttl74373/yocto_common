@@ -5,18 +5,18 @@ MPSOC product helpers (source setupProj.sh first)
 Build hierarchy:
   build_all <target>              End to end: build_pl then build_ps
   build_pl <target>               Build PL only (Vivado -> XSA); standalone
-  build_ps <target>               Build PS only: install_yocto -> build_yocto_repo
-                                  -> config_yocto_project -> build_yocto_project
-                                  -> create_bootbin -> deploy_buildartifacts; standalone
+  build_ps <target>               Build PS only: install_host_deps -> sync_yocto_repo
+                                  -> configure_yocto_build -> build_yocto_image
+                                  -> build_bootbin -> publish_boot_artifacts; standalone
   image_build <image> <target>  Select image and run build_all
 
 Build primitives:
-  install_yocto                   Install Ubuntu host dependencies and repo tool
-  build_yocto_repo <target>       repo init/sync the Xilinx Yocto manifest
-  config_yocto_project <target>   Source setupsdk; render local.conf fragments; add meta-mpsoc layer
-  build_yocto_project <target>    Bitbake the Yocto image; publish TFTP and refresh NFS root
-  create_bootbin <target>         Bitbake xilinx-bootbin -> BOOT.bin
-  deploy_buildartifacts <target>  Render boot scripts; publish TFTP/NFS artifacts
+  install_host_deps                   Install Ubuntu host dependencies and repo tool
+  sync_yocto_repo <target>       repo init/sync the Xilinx Yocto manifest
+  configure_yocto_build <target>   Source setupsdk; render local.conf fragments; add meta-mpsoc layer
+  build_yocto_image <target>    Bitbake the Yocto image; publish TFTP and refresh NFS root
+  build_bootbin <target>         Bitbake xilinx-bootbin -> BOOT.bin
+  publish_boot_artifacts <target>  Render boot scripts; publish TFTP/NFS artifacts
 
 Deploy / boot:
   netboot <target>          Publish netboot artifacts and print U-Boot boot steps
@@ -57,13 +57,13 @@ EOF
 mpsoc_build_ps_run() {
   mpsoc_select_target "${1:-}" || return 1
   local target="${MPSOC_TARGET}"
-  install_yocto || return 1
-  build_yocto_repo "${target}" || return 1
-  config_yocto_project "${target}" || return 1
-  build_yocto_project "${target}" || return 1
-  create_bootbin "${target}" || return 1
+  install_host_deps || return 1
+  sync_yocto_repo "${target}" || return 1
+  configure_yocto_build "${target}" || return 1
+  build_yocto_image "${target}" || return 1
+  build_bootbin "${target}" || return 1
   mpsoc_log ">>> Publishing final artifacts to TFTP/netboot dir: $(mpsoc_netboot_dir)"
-  MPSOC_NFS_AUTO_REFRESH=0 deploy_buildartifacts "${target}" || return 1
+  MPSOC_NFS_AUTO_REFRESH=0 publish_boot_artifacts "${target}" || return 1
   mpsoc_log ">>> PS build complete for ${target}."
   mpsoc_log "    Images:    $(mpsoc_deploy_dir)"
   mpsoc_log "    TFTP dir:  $(mpsoc_netboot_dir)"
@@ -93,12 +93,12 @@ build_all() { mpsoc_build_all_run "$@"; }
 build_pl() { mpsoc_pl_build "$@"; }
 build_ps() { mpsoc_build_ps_run "$@"; }
 image_build() { mpsoc_image_build_run "$@"; }
-install_yocto() { mpsoc_install_dependencies "$@"; }
-build_yocto_repo() { mpsoc_repo_init_sync "$@"; }
-config_yocto_project() { mpsoc_configure_yocto "$@"; }
-build_yocto_project() { mpsoc_build_image "$@"; }
-create_bootbin() { mpsoc_build_bootbin "$@"; }
-deploy_buildartifacts() { mpsoc_netboot_publish "$@"; }
+install_host_deps() { mpsoc_install_dependencies "$@"; }
+sync_yocto_repo() { mpsoc_repo_init_sync "$@"; }
+configure_yocto_build() { mpsoc_configure_yocto "$@"; }
+build_yocto_image() { mpsoc_build_image "$@"; }
+build_bootbin() { mpsoc_build_bootbin "$@"; }
+publish_boot_artifacts() { mpsoc_netboot_publish "$@"; }
 
 kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }
 qspi_recover() { mpsoc_stage_qspi_recovery "$@"; }
@@ -132,9 +132,9 @@ _mpsoc_complete_image_targets() {
 }
 
 if command -v complete >/dev/null 2>&1; then
-  for _mpsoc_cmd in build_all build_pl build_ps build_yocto_repo \
-                   config_yocto_project build_yocto_project create_bootbin \
-                   deploy_buildartifacts netboot pxe_server \
+  for _mpsoc_cmd in build_all build_pl build_ps sync_yocto_repo \
+                   configure_yocto_build build_yocto_image build_bootbin \
+                   publish_boot_artifacts netboot pxe_server \
                    boot_status boot boot_scr sd qspi kr260_provision \
                    qspi_recover nfs validate ci; do
     complete -F _mpsoc_complete_targets "${_mpsoc_cmd}" 2>/dev/null || true

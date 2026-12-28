@@ -158,9 +158,9 @@ ci() {
   mpsoc_select_target "${target}" || return 1
 
   local build_cmd
-  for build_cmd in build_all build_pl build_ps install_yocto build_yocto_repo \
-                   config_yocto_project build_yocto_project create_bootbin \
-                   deploy_buildartifacts; do
+  for build_cmd in build_all build_pl build_ps install_host_deps sync_yocto_repo \
+                   configure_yocto_build build_yocto_image build_bootbin \
+                   publish_boot_artifacts; do
     if ! declare -F "${build_cmd}" >/dev/null 2>&1; then
       mpsoc_err "CI: missing documented build command: ${build_cmd}"
       return 1

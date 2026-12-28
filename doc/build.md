@@ -12,12 +12,12 @@ build_all kr260
 build_all <target>
 ├── build_pl <target>            # run Vivado tclsh build_targets.tcl -> XSA
 └── build_ps <target>
-    ├── install_yocto            # apt-get missing host packages; ensure repo tool
-    ├── build_yocto_repo         # repo init + repo sync into MPSOC_YOCTO_DIR
-    ├── config_yocto_project     # source setupsdk; render local.conf fragments; add meta-mpsoc layer
-    ├── build_yocto_project      # source setupsdk; bitbake IMAGE; publish TFTP + refresh NFS root
-    ├── create_bootbin           # source setupsdk; bitbake xilinx-bootbin -> BOOT.bin
-    └── deploy_buildartifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
+    ├── install_host_deps            # apt-get missing host packages; ensure repo tool
+    ├── sync_yocto_repo         # repo init + repo sync into MPSOC_YOCTO_DIR
+    ├── configure_yocto_build     # source setupsdk; render local.conf fragments; add meta-mpsoc layer
+    ├── build_yocto_image      # source setupsdk; bitbake IMAGE; publish TFTP + refresh NFS root
+    ├── build_bootbin           # source setupsdk; bitbake xilinx-bootbin -> BOOT.bin
+    └── publish_boot_artifacts    # render boot.scr/boot-sd.scr; publish TFTP artifacts
 ```
 
 
@@ -41,11 +41,11 @@ descriptions.
 
    ```bash
    source setupProj.sh
-   build_yocto_project kr260       # rebuild changed PS recipe(s) + publish artifacts
+   build_yocto_image kr260       # rebuild changed PS recipe(s) + publish artifacts
    image_test mpsoc_0_top kr260    # verify on the board over SSH
    ```
 
-   `build_yocto_project` rebuilds only what changed and automatically publishes
+   `build_yocto_image` rebuilds only what changed and automatically publishes
    the updated netboot artifacts/NFS root. Reboot the board first if it boots
    from an SD rootfs; an NFS root sees the refreshed rootfs after the publish.
    Use `build_ps kr260` for a full PS build (config, boot firmware, and final

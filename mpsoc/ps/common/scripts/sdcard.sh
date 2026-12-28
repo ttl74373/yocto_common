@@ -72,7 +72,7 @@ EOF
     fi
     if [ -z "${boot_script_src}" ] || [ ! -f "${boot_script_src}" ]; then
       mpsoc_err "Boot script not found for mode '${boot_mode}' in ${netboot_dir}"
-      mpsoc_err "Run 'netboot ${MPSOC_TARGET}' or 'deploy_buildartifacts ${MPSOC_TARGET}' first to publish it."
+      mpsoc_err "Run 'netboot ${MPSOC_TARGET}' or 'publish_boot_artifacts ${MPSOC_TARGET}' first to publish it."
       return 1
     fi
   fi

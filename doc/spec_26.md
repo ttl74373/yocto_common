@@ -140,11 +140,11 @@ Cons:
   calls `mpsoc_pl_build`, which then selects the target again. That is one extra
   layer plus duplicate target loading with no added behavior.
 - `mpsoc_build_ps_run` calls the public wrapper functions
-  (`install_yocto`, `build_yocto_repo`, ...), so target loading can happen
+  (`install_host_deps`, `sync_yocto_repo`, ...), so target loading can happen
   repeatedly through the chain; it also mixes orchestration with the public
   command layer.
 - The `_run` naming is only used on some commands, making the hierarchy look
-  deeper/less predictable than it is (`build_pl` has 3 hops, `install_yocto`
+  deeper/less predictable than it is (`build_pl` has 3 hops, `install_host_deps`
   has 2, `hello` has 2, `ci` has 2).
 
 Assessment: keep an orchestration function where a command truly composes
@@ -167,7 +167,7 @@ Pros:
 - Many functions are genuinely reused internally, where the layer is clearly
   valuable: `mpsoc_select_target` (called across scripts),
   `mpsoc_make_boot_scr`/`mpsoc_extract_bitstream` (shared deploy/qspi helpers),
-  `mpsoc_build_bootbin` (called by public `create_bootbin` and `qspi`),
+  `mpsoc_build_bootbin` (called by public `build_bootbin` and `qspi`),
   `mpsoc_netboot_publish` (called by yocto build, deploy, boot),
   `mpsoc_build_boot_scr`, `mpsoc_module_test_run`/`mpsoc_validate_run` (used by
   public commands and `ci`).

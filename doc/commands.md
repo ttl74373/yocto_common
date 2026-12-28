@@ -18,14 +18,14 @@ setupProj.sh
 │ │ │ │     ├ generates wrapper for design_1.bd — create block diagram HDL wrapper
 │ │ │ │     └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
 │ │ └ build_ps <target> -> ps/common/scripts/main.sh:mpsoc_build_ps_run — build Yocto image/firmware and publish artifacts
-│ │   ├ install_yocto -> ps/common/scripts/yocto.sh:mpsoc_install_dependencies — install host deps and repo tool
+│ │   ├ install_host_deps -> ps/common/scripts/yocto.sh:mpsoc_install_dependencies — install host deps and repo tool
 │ │   │ ├ dpkg-query -W -f='${Status}' <pkg> — check required Ubuntu packages
 │ │   │ ├ sudo apt-get update && sudo apt-get install -y <missing> — install missing packages (conditional)
 │ │   │ └ curl .../repo > ~/.bin/repo && chmod a+rx — fetch Google repo tool (if missing)
-│ │   ├ build_yocto_repo -> ps/common/scripts/yocto.sh:mpsoc_repo_init_sync — init/sync Xilinx Yocto manifest
+│ │   ├ sync_yocto_repo -> ps/common/scripts/yocto.sh:mpsoc_repo_init_sync — init/sync Xilinx Yocto manifest
 │ │   │ ├ repo init -u <MPSOC_YOCTO_MANIFEST_URL> -b <MPSOC_YOCTO_MANIFEST_BRANCH> — init manifest (if .repo absent)
 │ │   │ └ repo sync — fetch/update Yocto layers
-│ │   ├ config_yocto_project -> ps/common/scripts/yocto.sh:mpsoc_configure_yocto — generate SDT config and configure Yocto build/layer
+│ │   ├ configure_yocto_build -> ps/common/scripts/yocto.sh:mpsoc_configure_yocto — generate SDT config and configure Yocto build/layer
 │ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
 │ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
@@ -34,17 +34,17 @@ setupProj.sh
 │ │   │ ├ mpsoc_render_template + cat > conf/mpsoc-local.conf — render common+target config
 │ │   │ ├ append 'include conf/mpsoc-local.conf' to conf/local.conf — add managed include (if absent)
 │ │   │ └ bitbake-layers show-layers / add-layer <meta-mpsoc> — add meta-mpsoc layer (if absent)
-│ │   ├ build_yocto_project -> ps/common/scripts/yocto.sh:mpsoc_build_image — bitbake image/kernel/DTB + publish artifacts
+│ │   ├ build_yocto_image -> ps/common/scripts/yocto.sh:mpsoc_build_image — bitbake image/kernel/DTB + publish artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
 │ │   │ ├ bitbake -c cleanall linux-libc-headers — clean libc headers (if MPSOC_CLEAN_HEADERS=1)
 │ │   │ ├ mpsoc_prepare_host_tar — use legacy host tar when needed for pseudo 1.9.0
 │ │   │ ├ bitbake <MPSOC_YOCTO_IMAGE_NAME> — build image, kernel, DTB, apps
 │ │   │ └ mpsoc_netboot_publish -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
-│ │   ├ create_bootbin -> ps/common/scripts/yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
+│ │   ├ build_bootbin -> ps/common/scripts/yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
 │ │   │ ├ bitbake xilinx-bootbin — build FSBL/PMUFW/bitstream/ATF/U-Boot bundle
 │ │   │ └ verify boot.bin in deploy dir — confirm BOOT.bin output
-│ │   └ deploy_buildartifacts -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish TFTP/boot artifacts and NFS refresh
+│ │   └ publish_boot_artifacts -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish TFTP/boot artifacts and NFS refresh
 │ │     ├ find deploy files — locate Image, system.dtb, system.bit, rootfs, boot.bin
 │ │     ├ unzip -p <XSA> '*.bit' — extract bitstream fallback if deploy copy missing
 │ │     ├ render boot templates + mkimage -A arm64 -T script -C none — build boot.scr/boot-sd.scr/boot-local.scr
@@ -81,21 +81,21 @@ setupProj.sh
   - Runs `tclsh build_targets.tcl` in `mpsoc/pl/images/<image>/<target>/scripts/`.
   - Runs Vivado synthesis + implementation and exports the XSA to `MPSOC_XSA_FILE`.
 - `build_ps <target>`
-  - Selects the target, then runs `install_yocto`, `build_yocto_repo`,
-    `config_yocto_project`, `build_yocto_project`, `create_bootbin`, and
-    `deploy_buildartifacts` in order.
+  - Selects the target, then runs `install_host_deps`, `sync_yocto_repo`,
+    `configure_yocto_build`, `build_yocto_image`, `build_bootbin`, and
+    `publish_boot_artifacts` in order.
   - Publishes the final TFTP/netboot artifacts; used standalone or by `build_all`.
 - `image_build <image> <target>`
   - Loads and validates the image composition, then runs `build_all <target>`.
-- `install_yocto`
+- `install_host_deps`
   - Checks Ubuntu host packages needed by Vivado/Yocto.
   - Installs any missing packages with `apt-get`.
   - Downloads/ensures the Google `repo` tool in `~/.bin/repo`.
-- `build_yocto_repo <target>`
+- `sync_yocto_repo <target>`
   - Selects the target and ensures `MPSOC_YOCTO_DIR` exists.
   - Runs `repo init -u <manifest> -b <branch>` if `.repo` is missing.
   - Runs `repo sync` in `MPSOC_YOCTO_DIR` (for example `~/yocto-work`).
-- `config_yocto_project <target>`
+- `configure_yocto_build <target>`
   - Generates/refreshes System Device Tree artifacts from the target XSA.
   - Sources `${MPSOC_YOCTO_DIR}/setupsdk` and runs `gen-machineconf parse-sdt`
     to generate the machine conf, Linux/FSBL/PMU DTS, and FSBL/PMU multiconfigs.
@@ -103,7 +103,7 @@ setupProj.sh
     `conf/mpsoc-target.conf.in` into `conf/mpsoc-local.conf`.
   - Adds the managed `include conf/mpsoc-local.conf` to `conf/local.conf`.
   - Adds `mpsoc/ps/common/meta-mpsoc` via `bitbake-layers add-layer` when missing.
-- `build_yocto_project <target>`
+- `build_yocto_image <target>`
   - Verifies the Yocto tree is configured and `setupsdk` exists.
   - Sources `setupsdk` and runs `bitbake ${MPSOC_YOCTO_IMAGE_NAME}` to build the
     image, kernel, U-Boot, device tree, bitstream, and apps.
@@ -111,12 +111,12 @@ setupProj.sh
     rootfs, boot firmware) and refreshes the NFS export when present.
   - Optional `MPSOC_CLEAN_HEADERS=1` runs
     `bitbake -c cleanall linux-libc-headers` first.
-- `create_bootbin <target>`
+- `build_bootbin <target>`
   - Sources `setupsdk`.
   - Runs `bitbake xilinx-bootbin`.
   - Assembles FSBL + PMUFW + bitstream + ATF + U-Boot into `boot.bin` and
     verifies the deploy output.
-- `deploy_buildartifacts <target>`
+- `publish_boot_artifacts <target>`
   - Finds deploy artifacts (`Image`, `system.dtb`, `system.bit`, rootfs,
     `boot.bin`), extracting the bitstream from the XSA if needed.
   - Renders `boot.scr`/`boot-sd.scr`/`boot-local.scr` with `mkimage`.

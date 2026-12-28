@@ -155,13 +155,13 @@ source setupProj.sh
 
 # Rebuild PL/XSA and Yocto image/DTB/rootfs
 build_pl kr260
-config_yocto_project kr260
-build_yocto_project kr260
+configure_yocto_build kr260
+build_yocto_image kr260
 ```
 
 If `/var/lib/tftpboot` is not writable without sudo, set `MPSOC_NETBOOT_DIR` to a
 writable directory served by your TFTP server (or configure sudo) and run
-`deploy_buildartifacts kr260`.
+`publish_boot_artifacts kr260`.
 
 After booting the board with the new image/DTB/bitstream:
 

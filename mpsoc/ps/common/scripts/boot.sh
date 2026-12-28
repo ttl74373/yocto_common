@@ -82,7 +82,7 @@ mpsoc_boot_card_mode() {
     netboot_dir=$(mpsoc_netboot_dir)
     if ! mpsoc_publish_local_boot_scr "${netboot_dir}"; then
       mpsoc_err "Local SD boot script not found in $(mpsoc_deploy_dir)."
-      mpsoc_err "Build the image with 'build_yocto_project ${MPSOC_TARGET}' first."
+      mpsoc_err "Build the image with 'build_yocto_image ${MPSOC_TARGET}' first."
       return 1
     fi
     mpsoc_log ">>> Local SD boot script ready: ${netboot_dir}/${MPSOC_LOCAL_BOOT_SCR_NAME:-boot-local.scr}"

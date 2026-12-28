@@ -157,7 +157,7 @@ and should it be moved into modules?
   `ps/${MPSOC_TARGET}/conf/mpsoc-target.conf.in` to
   `ps/images/${MPSOC_IMAGE}/${MPSOC_TARGET}/conf/mpsoc-target.conf.in`.
 * `build_all kr260` passed end-to-end (Vivado PL build, Yocto build,
-  `create_bootbin`, artifact publish). Because `/var/lib/tftpboot` and the NFS
+  `build_bootbin`, artifact publish). Because `/var/lib/tftpboot` and the NFS
   root refresh require sudo (not available non-interactively), verification ran
   with `MPSOC_TFTP_DIR=/home/randy/kr260_tftp_verify`,
   `MPSOC_NETBOOT_DIR=/home/randy/kr260_tftp_verify`, and

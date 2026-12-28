@@ -43,7 +43,7 @@ mpsoc_install_dependencies() {
 mpsoc_repo_init_sync() {
   mpsoc_select_target "${1:-}" || return 1
   if ! type -P repo >/dev/null 2>&1; then
-    mpsoc_err "The 'repo' tool is not installed. Run 'install_yocto' first."
+    mpsoc_err "The 'repo' tool is not installed. Run 'install_host_deps' first."
     return 1
   fi
   mpsoc_log ">>> Initializing and syncing Yocto manifest for ${MPSOC_TARGET}..."
@@ -185,7 +185,7 @@ mpsoc_configure_yocto() {
     return 1
   fi
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'sync_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
   mpsoc_sdt_generate 0 || return 1
@@ -233,7 +233,7 @@ mpsoc_yocto_check_configured() {
   if [ ! -f "${conf_dir}/mpsoc-local.conf" ] ||
      ! grep -qs '^include conf/mpsoc-local.conf' "${conf_dir}/local.conf" ||
      ! grep -qs 'meta-mpsoc' "${conf_dir}/bblayers.conf"; then
-    mpsoc_err "Yocto is not configured for ${MPSOC_TARGET}. Run 'config_yocto_project ${MPSOC_TARGET}' then 'build_yocto_project ${MPSOC_TARGET}'."
+    mpsoc_err "Yocto is not configured for ${MPSOC_TARGET}. Run 'configure_yocto_build ${MPSOC_TARGET}' then 'build_yocto_image ${MPSOC_TARGET}'."
     return 1
   fi
 }
@@ -242,7 +242,7 @@ mpsoc_build_image() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'sync_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
   mpsoc_require_xsa || return 1
@@ -284,7 +284,7 @@ mpsoc_build_bootbin() {
   mpsoc_select_target "${1:-}" || return 1
   mpsoc_source_xilinx 1 || return 1
   if [ ! -f "${MPSOC_YOCTO_DIR}/setupsdk" ]; then
-    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'build_yocto_repo ${MPSOC_TARGET}' first."
+    mpsoc_err "'setupsdk' not found in ${MPSOC_YOCTO_DIR}. Run 'sync_yocto_repo ${MPSOC_TARGET}' first."
     return 1
   fi
   mpsoc_require_xsa || return 1
