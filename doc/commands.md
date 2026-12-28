@@ -31,27 +31,19 @@ setupProj.sh
 │ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
 │ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
-│ │   │ ├ mpsoc_machineconf_generate 1 -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — run gen-machineconf parse-sdt
+│ │   │ ├ mpsoc_machineconf_generate -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — run gen-machineconf parse-sdt
 │ │   │ │ └ gen-machineconf parse-sdt — generate machine conf, Linux/FSBL/PMU DTS and multiconfigs
 │ │   │ ├ mpsoc_render_template + cat > conf/mpsoc-local.conf — render common+target config
 │ │   │ ├ append 'include conf/mpsoc-local.conf' to conf/local.conf — add managed include (if absent)
 │ │   │ └ bitbake-layers show-layers / add-layer <meta-mpsoc> — add meta-mpsoc layer (if absent)
 │ │   ├ build_yocto_project -> ps/common/scripts/yocto.sh:mpsoc_build_image — bitbake image/kernel/DTB + publish artifacts
-│ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
-│ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
-│ │   │ ├ mpsoc_machineconf_generate 0 -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — refresh generated machine DTS if needed
-│ │   │ │ └ gen-machineconf parse-sdt — regenerate machine conf, domain DTS and multiconfigs
 │ │   │ ├ bitbake -c cleanall linux-libc-headers — clean libc headers (if MPSOC_CLEAN_HEADERS=1)
 │ │   │ ├ mpsoc_prepare_host_tar — use legacy host tar when needed for pseudo 1.9.0
 │ │   │ ├ bitbake <MPSOC_YOCTO_IMAGE_NAME> — build image, kernel, DTB, apps
 │ │   │ └ mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
 │ │   ├ create_bootbin -> ps/common/scripts/yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
-│ │   │ ├ mpsoc_sdt_generate 0 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — regenerate SDT artifacts if XSA changed
-│ │   │ │ └ xsct sdtgen — convert XSA to System Device Tree artifacts
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
-│ │   │ ├ mpsoc_machineconf_generate 0 -> ps/common/scripts/yocto.sh:mpsoc_machineconf_generate — refresh generated machine DTS if needed
-│ │   │ │ └ gen-machineconf parse-sdt — regenerate machine conf, domain DTS and multiconfigs
 │ │   │ ├ bitbake xilinx-bootbin — build FSBL/PMUFW/bitstream/ATF/U-Boot bundle
 │ │   │ └ verify boot.bin in deploy dir — confirm BOOT.bin output
 │ │   └ deploy_buildartifacts -> ps/common/scripts/deploy.sh:mpsoc_deploy_tftp — publish TFTP/boot artifacts and NFS refresh
@@ -116,7 +108,6 @@ setupProj.sh
   - Adds `mpsoc/ps/common/meta-mpsoc` via `bitbake-layers add-layer` when missing.
 - `build_yocto_project <target>`
   - Verifies the Yocto tree is configured and `setupsdk` exists.
-  - Refreshes SDT artifacts/machine DTS when the XSA or SDT artifacts changed.
   - Sources `setupsdk` and runs `bitbake ${MPSOC_YOCTO_IMAGE_NAME}` to build the
     image, kernel, U-Boot, device tree, bitstream, and apps.
   - Publishes TFTP artifacts (`Image`, `system.dtb`, `system.bit`, boot scripts,
@@ -124,7 +115,6 @@ setupProj.sh
   - Optional `MPSOC_CLEAN_HEADERS=1` runs
     `bitbake -c cleanall linux-libc-headers` first.
 - `create_bootbin <target>`
-  - Refreshes SDT artifacts/machine DTS when the XSA or SDT artifacts changed.
   - Sources `setupsdk`.
   - Runs `bitbake xilinx-bootbin`.
   - Assembles FSBL + PMUFW + bitstream + ATF + U-Boot into `boot.bin` and
