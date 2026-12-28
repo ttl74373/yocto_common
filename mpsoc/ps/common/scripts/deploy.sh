@@ -274,10 +274,6 @@ mpsoc_netboot_publish() {
   mpsoc_nfs_refresh_export "${MPSOC_TARGET}" || return 1
 }
 
-mpsoc_deploy_tftp() {
-  mpsoc_netboot_publish "$@"
-}
-
 nfs() {
   mpsoc_select_target "${1:-}" || return 1
   local export_dir="${MPSOC_NFS_EXPORT_DIR:-/srv/nfs/${MPSOC_TARGET_NAME}_rootfs}"

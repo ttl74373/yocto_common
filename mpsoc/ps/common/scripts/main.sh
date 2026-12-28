@@ -98,7 +98,7 @@ build_yocto_repo() { mpsoc_repo_init_sync "$@"; }
 config_yocto_project() { mpsoc_configure_yocto "$@"; }
 build_yocto_project() { mpsoc_build_image "$@"; }
 create_bootbin() { mpsoc_build_bootbin "$@"; }
-deploy_buildartifacts() { mpsoc_deploy_tftp "$@"; }
+deploy_buildartifacts() { mpsoc_netboot_publish "$@"; }
 
 kr260_provision() { mpsoc_stage_qspi_recovery "$@"; }
 qspi_recover() { mpsoc_stage_qspi_recovery "$@"; }

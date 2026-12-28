@@ -5,7 +5,7 @@
 setupProj.sh
 ├ Build
 │ ├ build_all <target> -> ps/common/scripts/main.sh:mpsoc_build_all_run — build PL then PS end-to-end
-│ │ ├ build_pl <target> -> pl/common/scripts/pl.sh:mpsoc_pl_build — build PL, emit XSA and SDT artifacts
+│ │ ├ build_pl <target> -> pl/common/scripts/pl.sh:mpsoc_pl_build — build PL and emit XSA
 │ │ │ ├ mpsoc_select_target <target> -> ps/common/scripts/common.sh:mpsoc_select_target — load profile, image.conf, module scripts
 │ │ │ ├ exports MPSOC_PL_MODULES_DIR, MPSOC_IMAGE*, MPSOC_MODULES, etc. — pass build env to Vivado/Tcl
 │ │ │ ├ cd "$MPSOC_PL_SCRIPT_DIR" — enter target wrapper scripts directory
@@ -17,8 +17,6 @@ setupProj.sh
 │ │ │ │     ├ sources target ip/block_diagram.tcl — create design_1 block diagram
 │ │ │ │     ├ generates wrapper for design_1.bd — create block diagram HDL wrapper
 │ │ │ │     └ writes <image>_<target>.xsa to MPSOC_XSA_FILE — export hardware platform XSA
-│ │ │ └ mpsoc_sdt_generate 1 -> pl/common/scripts/pl.sh:mpsoc_sdt_generate — convert XSA to SDT artifacts
-│ │ │   └ xsct sdtgen — generate system-top.dts, pl.dtsi, psu_init.c/h
 │ │ └ build_ps <target> -> ps/common/scripts/main.sh:mpsoc_build_ps_run — build Yocto image/firmware and publish artifacts
 │ │   ├ install_yocto -> ps/common/scripts/yocto.sh:mpsoc_install_dependencies — install host deps and repo tool
 │ │   │ ├ dpkg-query -W -f='${Status}' <pkg> — check required Ubuntu packages
@@ -41,12 +39,12 @@ setupProj.sh
 │ │   │ ├ bitbake -c cleanall linux-libc-headers — clean libc headers (if MPSOC_CLEAN_HEADERS=1)
 │ │   │ ├ mpsoc_prepare_host_tar — use legacy host tar when needed for pseudo 1.9.0
 │ │   │ ├ bitbake <MPSOC_YOCTO_IMAGE_NAME> — build image, kernel, DTB, apps
-│ │   │ └ mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
+│ │   │ └ mpsoc_netboot_publish -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish Image/DTB/bitstream/boot scripts/rootfs automatically
 │ │   ├ create_bootbin -> ps/common/scripts/yocto.sh:mpsoc_build_bootbin — build QSPI boot firmware
 │ │   │ ├ source ./setupsdk — initialize Xilinx Yocto SDK environment
 │ │   │ ├ bitbake xilinx-bootbin — build FSBL/PMUFW/bitstream/ATF/U-Boot bundle
 │ │   │ └ verify boot.bin in deploy dir — confirm BOOT.bin output
-│ │   └ deploy_buildartifacts -> ps/common/scripts/deploy.sh:mpsoc_deploy_tftp — publish TFTP/boot artifacts and NFS refresh
+│ │   └ deploy_buildartifacts -> ps/common/scripts/deploy.sh:mpsoc_netboot_publish — publish TFTP/boot artifacts and NFS refresh
 │ │     ├ find deploy files — locate Image, system.dtb, system.bit, rootfs, boot.bin
 │ │     ├ unzip -p <XSA> '*.bit' — extract bitstream fallback if deploy copy missing
 │ │     ├ render boot templates + mkimage -A arm64 -T script -C none — build boot.scr/boot-sd.scr/boot-local.scr
@@ -82,7 +80,6 @@ setupProj.sh
   - Sources Xilinx/Vivado settings (`MPSOC_XILINX_TOOLS_PATH`).
   - Runs `tclsh build_targets.tcl` in `mpsoc/pl/images/<image>/<target>/scripts/`.
   - Runs Vivado synthesis + implementation and exports the XSA to `MPSOC_XSA_FILE`.
-  - Runs `sdtgen` to generate System Device Tree artifacts in `MPSOC_SDT_DIR`.
 - `build_ps <target>`
   - Selects the target, then runs `install_yocto`, `build_yocto_repo`,
     `config_yocto_project`, `build_yocto_project`, `create_bootbin`, and

@@ -119,5 +119,4 @@ mpsoc_pl_build() {
     return 1
   fi
   mpsoc_log ">>> PL build complete: ${MPSOC_XSA_FILE}"
-  mpsoc_sdt_generate 1 || return 1
 }
